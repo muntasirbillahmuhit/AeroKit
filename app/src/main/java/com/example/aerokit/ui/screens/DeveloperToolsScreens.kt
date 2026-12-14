@@ -8,8 +8,6 @@ import android.os.Build
 import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -18,17 +16,17 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.aerokit.data.CodeSymbology
+import com.example.aerokit.data.QrBarcodeEngine
 import com.example.aerokit.data.WidgetDataRepository
 import com.example.aerokit.ui.icons.AeroTool
 import com.example.aerokit.ui.theme.LiquidGlassCard
 import com.example.aerokit.ui.theme.LiquidGlassChip
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -138,85 +136,81 @@ fun QrGeneratorScreen(onBackClick: () -> Unit) {
     val scope = rememberCoroutineScope()
 
     var content by rememberSaveable { mutableStateOf("https://aerokit.app") }
+    var symbologyName by rememberSaveable { mutableStateOf(CodeSymbology.QR_CODE.name) }
+    var errorCorrectionName by rememberSaveable { mutableStateOf(ErrorCorrectionLevel.M.name) }
     var savedMsg by remember { mutableStateOf<String?>(null) }
 
-    val qrBitmap = remember(content) {
-        if (content.isBlank()) null else generateQrCodeBitmap(content, 512, margin = 1)
+    val symbology = remember(symbologyName) {
+        CodeSymbology.entries.firstOrNull { it.name == symbologyName } ?: CodeSymbology.QR_CODE
+    }
+    val errorCorrection = remember(errorCorrectionName) {
+        ErrorCorrectionLevel.entries.firstOrNull { it.name == errorCorrectionName } ?: ErrorCorrectionLevel.M
     }
 
     val exportQrLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("image/png")
     ) { destUri ->
-        val bmp = qrBitmap
-        if (destUri != null && bmp != null) {
+        if (destUri != null) {
+            val bmp = QrBarcodeEngine.encodeCodeBitmap(
+                rawPayload = content,
+                symbology = symbology,
+                errorCorrection = errorCorrection
+            ).getOrNull() ?: return@rememberLauncherForActivityResult
             scope.launch(Dispatchers.IO) {
-                context.contentResolver.openOutputStream(destUri)?.use { out ->
-                    bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
-                }
-                withContext(Dispatchers.Main) {
-                    savedMsg = "QR code exported as PNG."
+                try {
+                    context.contentResolver.openOutputStream(destUri)?.use { out ->
+                        bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+                    }
+                    withContext(Dispatchers.Main) {
+                        savedMsg = "${symbology.label} exported as PNG."
+                    }
+                } finally {
+                    bmp.recycle()
                 }
             }
         }
     }
 
     ToolScreenScaffold(
-        title = "QR Generator",
-        subtitle = "Generate & export scannable QR codes",
+        title = "QR & Barcode Generator",
+        subtitle = "Generate & export QR, Code 128, EAN & 2D codes",
         tool = AeroTool.QR_GENERATOR,
         onBackClick = onBackClick
     ) {
-        item {
-            OutlinedTextField(
-                value = content,
-                onValueChange = { content = it; savedMsg = null },
-                label = { Text("Text, URL, or payload") },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp)
-            )
-        }
-
-        qrBitmap?.let { bmp ->
-            item {
-                LiquidGlassCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 26.dp,
-                    elevated = true,
-                    contentPadding = PaddingValues(24.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(220.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(Color.White)
-                                .padding(12.dp)
-                        ) {
-                            Image(
-                                bitmap = bmp.asImageBitmap(),
-                                contentDescription = "Generated QR code",
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Button(
-                            onClick = { exportQrLauncher.launch("aerokit_qr_${System.currentTimeMillis()}.png") },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Text("Export QR as PNG")
-                        }
-                        savedMsg?.let {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                        }
-                    }
+        qrBarcodeGeneratorItems(
+            payload = content,
+            onPayloadChange = {
+                content = it
+                savedMsg = null
+            },
+            symbology = symbology,
+            onSymbologyChange = { nextFormat ->
+                symbologyName = nextFormat.name
+                savedMsg = null
+                if (nextFormat.validateInput(content) != null || content.isBlank()) {
+                    content = nextFormat.samplePayload
                 }
+            },
+            errorCorrection = errorCorrection,
+            onErrorCorrectionChange = {
+                errorCorrectionName = it.name
+                savedMsg = null
+            },
+            exportNotice = savedMsg,
+            onExportPngClick = {
+                val prefix = symbology.name.lowercase()
+                exportQrLauncher.launch("aerokit_${prefix}_${System.currentTimeMillis()}.png")
+            },
+            onShareTextClick = {
+                try {
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, content)
+                    }
+                    context.startActivity(Intent.createChooser(intent, "Share Code Content"))
+                } catch (_: Exception) {}
             }
-        }
+        )
     }
 }
 
