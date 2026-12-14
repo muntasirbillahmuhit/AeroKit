@@ -658,6 +658,15 @@ object AeroVectors {
         }
     }
 
+    val BubbleLevel: ImageVector by lazy {
+        strokeIcon("AeroBubbleLevel") {
+            roundedRect(3f, 8f, 18f, 8f, 4f)
+            moveTo(9f, 8f); lineTo(9f, 16f)
+            moveTo(15f, 8f); lineTo(15f, 16f)
+            circle(12f, 12f, 2f)
+        }
+    }
+
     val SoundMeter: ImageVector by lazy {
         strokeIcon("AeroSoundMeter") {
             // 5-bar acoustic waveform representing ambient sound level

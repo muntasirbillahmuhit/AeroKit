@@ -179,7 +179,8 @@ enum class AeroTool(
 
     QR_GENERATOR("qr_generator", "QR Generator", AeroCategory.DEVELOPER, AeroVectors.QrGenerator),
     QR_SCANNER("qr_scanner", "QR Scanner & Studio", AeroCategory.DEVELOPER, AeroVectors.QrScanner),
-    COMPASS_LEVEL("compass_level", "Compass & Bubble Level", AeroCategory.PRODUCTIVITY, AeroVectors.Compass),
+    COMPASS("compass", "Digital Compass", AeroCategory.PRODUCTIVITY, AeroVectors.Compass),
+    BUBBLE_LEVEL("bubble_level", "Bubble Level", AeroCategory.PRODUCTIVITY, AeroVectors.BubbleLevel),
     SOUND_METER("sound_meter", "Sound Meter", AeroCategory.PRODUCTIVITY, AeroVectors.SoundMeter),
     LIGHT_METER("light_meter", "Light Meter", AeroCategory.PRODUCTIVITY, AeroVectors.LightMeter),
     HAPTIC_TESTER("haptic_tester", "Haptic & Vibration Tester", AeroCategory.DEVELOPER, AeroVectors.HapticTester),
@@ -227,7 +228,8 @@ enum class AeroTool(
                 "note" in lower -> NOTES
                 "qr" in lower && "scan" in lower -> QR_SCANNER
                 "qr" in lower -> QR_GENERATOR
-                "compass" in lower || "bubble" in lower || "level" in lower -> COMPASS_LEVEL
+                "compass" in lower || "heading" in lower -> COMPASS
+                "bubble" in lower || "level" in lower || "tilt" in lower -> BUBBLE_LEVEL
                 "decibel" in lower || "sound" in lower || "noise" in lower -> SOUND_METER
                 "light" in lower || "lux" in lower || "illuminance" in lower -> LIGHT_METER
                 "haptic" in lower || "vibrat" in lower || "motor" in lower -> HAPTIC_TESTER

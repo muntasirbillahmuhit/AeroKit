@@ -46,7 +46,8 @@ sealed class Screen(val route: String) {
     object PomodoroTimer : Screen("tool/pomodoro_timer")
     object Calendar : Screen("tool/calendar")
     object DailyTasks : Screen("tool/daily_tasks")
-    object CompassLevel : Screen("tool/compass_level")
+    object Compass : Screen("tool/compass")
+    object BubbleLevel : Screen("tool/bubble_level")
     object SoundMeter : Screen("tool/sound_meter")
     object LightMeter : Screen("tool/light_meter")
 

@@ -317,8 +317,11 @@ class MainActivity : ComponentActivity() {
                             composable(Screen.DailyTasks.route) {
                                 DailyTasksScreen(onBackClick = { navController.popBackStack() })
                             }
-                            composable(Screen.CompassLevel.route) {
-                                CompassLevelScreen(onBackClick = { navController.popBackStack() })
+                            composable(Screen.Compass.route) {
+                                CompassScreen(onBackClick = { navController.popBackStack() })
+                            }
+                            composable(Screen.BubbleLevel.route) {
+                                BubbleLevelScreen(onBackClick = { navController.popBackStack() })
                             }
                             composable(Screen.SoundMeter.route) {
                                 SoundMeterScreen(onBackClick = { navController.popBackStack() })

@@ -151,4 +151,39 @@ class SpeedTestHistoryRepositoryTest {
         assertTrue(shared.contains("Node B (Sponsor B)"))
         assertTrue(shared.contains("Stability: 96%"))
     }
+
+    @Test
+    fun testBuildSpeedTestThemeJsonLightAndDark() {
+        val lightScheme = androidx.compose.material3.lightColorScheme(
+            primary = androidx.compose.ui.graphics.Color(0xFF1D6FF2),
+            background = androidx.compose.ui.graphics.Color(0xFFEFF4FB)
+        )
+        val lightJson = org.json.JSONObject(
+            com.example.aerokit.ui.screens.buildSpeedTestThemeJson(
+                darkTheme = false,
+                dynamicColor = true,
+                colorScheme = lightScheme
+            )
+        )
+        assertFalse(lightJson.getBoolean("darkTheme"))
+        assertTrue(lightJson.getBoolean("dynamicColor"))
+        assertEquals("#1D6FF2", lightJson.getString("primary"))
+        assertEquals("#EFF4FB", lightJson.getString("bgTop"))
+
+        val darkScheme = androidx.compose.material3.darkColorScheme(
+            primary = androidx.compose.ui.graphics.Color(0xFF5FA4FF),
+            background = androidx.compose.ui.graphics.Color(0xFF090E18)
+        )
+        val darkJson = org.json.JSONObject(
+            com.example.aerokit.ui.screens.buildSpeedTestThemeJson(
+                darkTheme = true,
+                dynamicColor = false,
+                colorScheme = darkScheme
+            )
+        )
+        assertTrue(darkJson.getBoolean("darkTheme"))
+        assertFalse(darkJson.getBoolean("dynamicColor"))
+        assertEquals("#5FA4FF", darkJson.getString("primary"))
+        assertEquals("#090E18", darkJson.getString("bgTop"))
+    }
 }

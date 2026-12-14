@@ -364,13 +364,22 @@ object ToolRegistry {
             shortSubtitle = "Daily checklist"
         ),
         AeroToolItem(
-            id = "compass_level",
-            name = "Compass & Bubble Level",
-            description = "Measure magnetic heading and dual-axis surface tilt using device orientation sensors.",
+            id = "compass",
+            name = "Digital Compass",
+            description = "Measure magnetic heading, target bearing lock, and field intensity via device orientation sensors.",
             categoryId = CATEGORY_PRODUCTIVITY,
-            icon = AeroTool.COMPASS_LEVEL,
-            route = Screen.CompassLevel.route,
-            shortSubtitle = "Compass & tilt"
+            icon = AeroTool.COMPASS,
+            route = Screen.Compass.route,
+            shortSubtitle = "Heading & bearing"
+        ),
+        AeroToolItem(
+            id = "bubble_level",
+            name = "Bubble Level",
+            description = "Measure dual-axis pitch, roll, and surface tilt using gravity and accelerometer sensors.",
+            categoryId = CATEGORY_PRODUCTIVITY,
+            icon = AeroTool.BUBBLE_LEVEL,
+            route = Screen.BubbleLevel.route,
+            shortSubtitle = "Pitch, roll & tilt"
         ),
         AeroToolItem(
             id = "sound_meter",

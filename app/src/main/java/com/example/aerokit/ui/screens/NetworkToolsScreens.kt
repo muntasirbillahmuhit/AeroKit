@@ -18,6 +18,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -29,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +47,9 @@ import com.example.aerokit.ui.icons.AeroVectors
 import com.example.aerokit.ui.theme.LiquidGlassBackdrop
 import com.example.aerokit.ui.theme.LiquidGlassCard
 import com.example.aerokit.ui.theme.LiquidGlassChip
+import com.example.aerokit.ui.theme.LocalAeroDarkTheme
+import com.example.aerokit.ui.theme.LocalAeroDynamicColor
+import com.example.aerokit.ui.theme.QuickThemeSwitcherButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -53,14 +58,39 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicReference
 
 private const val SPEEDTEST_HOST = "appassets.aerokit.local"
 
+private fun Color.toCssHex(): String = String.format(Locale.US, "#%06X", toArgb() and 0xFFFFFF)
+
+internal fun buildSpeedTestThemeJson(
+    darkTheme: Boolean,
+    dynamicColor: Boolean,
+    colorScheme: ColorScheme
+): String {
+    return JSONObject().apply {
+        put("darkTheme", darkTheme)
+        put("dynamicColor", dynamicColor)
+        put("bgTop", colorScheme.background.toCssHex())
+        put("bgMid", colorScheme.surface.toCssHex())
+        put("bgBot", colorScheme.surfaceVariant.toCssHex())
+        put("primary", colorScheme.primary.toCssHex())
+        put("secondary", colorScheme.secondary.toCssHex())
+        put("tertiary", colorScheme.tertiary.toCssHex())
+        put("error", colorScheme.error.toCssHex())
+    }.toString()
+}
+
 private class AeroSpeedBridge(
     private val context: Context,
+    private val themeJsonRef: AtomicReference<String>,
     private val onOpenHistory: () -> Unit
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    @JavascriptInterface
+    fun getThemeConfigJson(): String = themeJsonRef.get()
 
     @JavascriptInterface
     fun getNetworkInfoJson(): String {
@@ -151,14 +181,34 @@ private class AeroSpeedBridge(
 @Composable
 fun SpeedTestScreen(onBackClick: () -> Unit) {
     val context = LocalContext.current
-    val webBgColor = android.graphics.Color.parseColor("#070B14")
+    val darkTheme = LocalAeroDarkTheme.current
+    val dynamicColor = LocalAeroDynamicColor.current
+    val colorScheme = MaterialTheme.colorScheme
+    val themeConfigJson = remember(darkTheme, dynamicColor, colorScheme) {
+        buildSpeedTestThemeJson(
+            darkTheme = darkTheme,
+            dynamicColor = dynamicColor,
+            colorScheme = colorScheme
+        )
+    }
+    val themeJsonRef = remember { AtomicReference(themeConfigJson) }
+    themeJsonRef.set(themeConfigJson)
+
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var isWebPageLoaded by remember { mutableStateOf(false) }
     var showHistory by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         SpeedTestHistoryRepository.ensureLoaded(context)
     }
     val historyRecords by SpeedTestHistoryRepository.recordsFlow.collectAsStateWithLifecycle()
+
+    LaunchedEffect(themeConfigJson, isWebPageLoaded, webViewRef) {
+        val view = webViewRef ?: return@LaunchedEffect
+        if (isWebPageLoaded) {
+            view.evaluateJavascript("if (window.applyAeroTheme) window.applyAeroTheme($themeConfigJson);", null)
+        }
+    }
 
     BackHandler(enabled = showHistory) {
         showHistory = false
@@ -168,6 +218,7 @@ fun SpeedTestScreen(onBackClick: () -> Unit) {
         val target = view ?: webViewRef ?: return
         if (webViewRef == null && view != null) return
         webViewRef = null
+        isWebPageLoaded = false
         try {
             target.evaluateJavascript("if (window.cleanupSpeedTest) window.cleanupSpeedTest();", null)
             target.stopLoading()
@@ -182,210 +233,231 @@ fun SpeedTestScreen(onBackClick: () -> Unit) {
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFF070B14))
-            .statusBarsPadding()
-            .navigationBarsPadding()
-    ) {
-        Surface(
+    LiquidGlassBackdrop(modifier = Modifier.fillMaxSize()) {
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            shape = RoundedCornerShape(22.dp),
-            color = Color(0xFF121C30).copy(alpha = 0.82f),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
         ) {
-            Row(
+            LiquidGlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                cornerRadius = 22.dp,
+                elevated = true,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
             ) {
-                AeroActionIcon(
-                    vector = AeroVectors.ArrowBack,
-                    contentDescription = if (showHistory) "Back to Speed Test" else "Back",
-                    tint = Color(0xFFF1F5F9),
-                    modifier = Modifier.testTag("tool_back_button"),
-                    onClick = {
-                        if (showHistory) {
-                            showHistory = false
-                        } else {
-                            webViewRef?.evaluateJavascript("if (window.cleanupSpeedTest) window.cleanupSpeedTest();", null)
-                            onBackClick()
-                        }
-                    }
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                AeroToolIcon(
-                    tool = AeroTool.SPEED_TEST,
-                    size = 38.dp,
-                    cornerRadius = 12.dp
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (showHistory) "Speed Test History" else "Internet Speed Test",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = Color(0xFFF1F5F9),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = if (showHistory) {
-                            "Local results & network trends"
-                        } else {
-                            "LibreSpeed · Live throughput & latency"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF94A3B8),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(8.dp))
-                Surface(
-                    onClick = { showHistory = !showHistory },
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (showHistory) Color(0xFF5FA4FF).copy(alpha = 0.22f) else Color.White.copy(alpha = 0.08f),
-                    border = androidx.compose.foundation.BorderStroke(
-                        1.dp,
-                        if (showHistory) Color(0xFF5FA4FF).copy(alpha = 0.55f) else Color.White.copy(alpha = 0.14f)
-                    ),
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("speed_test_history_toggle")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (showHistory) AeroVectors.SpeedTest else AeroVectors.History,
-                            contentDescription = if (showHistory) "Live Test" else "View History",
-                            tint = if (showHistory) Color(0xFF5FA4FF) else Color(0xFFF1F5F9),
-                            modifier = Modifier.size(18.dp)
+                    AeroActionIcon(
+                        vector = AeroVectors.ArrowBack,
+                        contentDescription = if (showHistory) "Back to Speed Test" else "Back",
+                        tint = colorScheme.onBackground,
+                        modifier = Modifier.testTag("tool_back_button"),
+                        onClick = {
+                            if (showHistory) {
+                                showHistory = false
+                            } else {
+                                webViewRef?.evaluateJavascript("if (window.cleanupSpeedTest) window.cleanupSpeedTest();", null)
+                                onBackClick()
+                            }
+                        }
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    AeroToolIcon(
+                        tool = AeroTool.SPEED_TEST,
+                        size = 38.dp,
+                        cornerRadius = 12.dp
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (showHistory) "Speed Test History" else "Internet Speed Test",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = colorScheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = if (showHistory) "Test" else "History (${historyRecords.size})",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = if (showHistory) Color(0xFF5FA4FF) else Color(0xFFF1F5F9),
-                            maxLines = 1
+                            text = if (showHistory) {
+                                "Local results & network trends"
+                            } else {
+                                "LibreSpeed · Live throughput & latency"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
+
+                    Spacer(modifier = Modifier.width(6.dp))
+                    val historyTint = if (showHistory) colorScheme.primary else colorScheme.onSurface
+                    val historyBg = if (showHistory) {
+                        colorScheme.primary.copy(alpha = if (darkTheme) 0.24f else 0.14f)
+                    } else if (darkTheme) {
+                        Color.White.copy(alpha = 0.08f)
+                    } else {
+                        colorScheme.onSurface.copy(alpha = 0.06f)
+                    }
+                    val historyBorder = if (showHistory) {
+                        colorScheme.primary.copy(alpha = 0.55f)
+                    } else {
+                        colorScheme.outlineVariant.copy(alpha = if (darkTheme) 0.45f else 0.70f)
+                    }
+
+                    Surface(
+                        onClick = { showHistory = !showHistory },
+                        shape = RoundedCornerShape(14.dp),
+                        color = historyBg,
+                        border = BorderStroke(1.dp, historyBorder),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("speed_test_history_toggle")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (showHistory) AeroVectors.SpeedTest else AeroVectors.History,
+                                contentDescription = if (showHistory) "Live Test" else "View History",
+                                tint = historyTint,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = if (showHistory) "Test" else "History (${historyRecords.size})",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = historyTint,
+                                maxLines = 1
+                            )
+                        }
+                    }
+
+                    QuickThemeSwitcherButton(
+                        tint = colorScheme.onBackground,
+                        testTag = "speed_test_theme_switcher_button"
+                    )
                 }
             }
-        }
 
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-        ) {
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { ctx ->
-                    WebView(ctx).apply {
-                        layoutParams = ViewGroup.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT
-                        )
-                        setBackgroundColor(webBgColor)
-                        overScrollMode = WebView.OVER_SCROLL_NEVER
-                        isHorizontalScrollBarEnabled = false
-                        isVerticalScrollBarEnabled = false
-
-                        settings.apply {
-                            javaScriptEnabled = true
-                            domStorageEnabled = true
-                            useWideViewPort = true
-                            loadWithOverviewMode = true
-                            setSupportZoom(false)
-                            builtInZoomControls = false
-                            displayZoomControls = false
-                            cacheMode = WebSettings.LOAD_NO_CACHE
-                        }
-
-                        addJavascriptInterface(
-                            AeroSpeedBridge(
-                                context = ctx,
-                                onOpenHistory = { showHistory = true }
-                            ),
-                            "AeroBridge"
-                        )
-
-                        webViewClient = object : WebViewClient() {
-                            override fun shouldInterceptRequest(
-                                view: WebView?,
-                                request: WebResourceRequest?
-                            ): WebResourceResponse? {
-                                val uri = request?.url ?: return super.shouldInterceptRequest(view, request)
-                                if (uri.host != SPEEDTEST_HOST) {
-                                    return super.shouldInterceptRequest(view, request)
-                                }
-                                val assetName = uri.path?.trimStart('/') ?: return null
-                                val mime = when {
-                                    assetName.endsWith(".html") -> "text/html"
-                                    assetName.endsWith(".js") -> "application/javascript"
-                                    else -> "text/plain"
-                                }
-                                return try {
-                                    val stream = ctx.assets.open(assetName)
-                                    WebResourceResponse(
-                                        mime,
-                                        "UTF-8",
-                                        200,
-                                        "OK",
-                                        mapOf("Access-Control-Allow-Origin" to "*"),
-                                        stream
-                                    )
-                                } catch (_: Exception) {
-                                    null
-                                }
-                            }
-
-                            override fun onPageFinished(view: WebView?, url: String?) {
-                                super.onPageFinished(view, url)
-                                view?.setBackgroundColor(webBgColor)
-                            }
-                        }
-
-                        loadUrl("https://$SPEEDTEST_HOST/speedtest.html")
-                        webViewRef = this
-                    }
-                },
-                update = { view ->
-                    view.setBackgroundColor(webBgColor)
-                },
-                onRelease = { view ->
-                    cleanupWebView(view)
-                }
-            )
-
-            androidx.compose.animation.AnimatedVisibility(
-                visible = showHistory,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier.fillMaxSize()
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
             ) {
-                LiquidGlassBackdrop(
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        WebView(ctx).apply {
+                            layoutParams = ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            )
+                            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                            overScrollMode = WebView.OVER_SCROLL_NEVER
+                            isHorizontalScrollBarEnabled = false
+                            isVerticalScrollBarEnabled = false
+
+                            settings.apply {
+                                javaScriptEnabled = true
+                                domStorageEnabled = true
+                                useWideViewPort = true
+                                loadWithOverviewMode = true
+                                setSupportZoom(false)
+                                builtInZoomControls = false
+                                displayZoomControls = false
+                                cacheMode = WebSettings.LOAD_NO_CACHE
+                            }
+
+                            addJavascriptInterface(
+                                AeroSpeedBridge(
+                                    context = ctx,
+                                    themeJsonRef = themeJsonRef,
+                                    onOpenHistory = { showHistory = true }
+                                ),
+                                "AeroBridge"
+                            )
+
+                            webViewClient = object : WebViewClient() {
+                                override fun shouldInterceptRequest(
+                                    view: WebView?,
+                                    request: WebResourceRequest?
+                                ): WebResourceResponse? {
+                                    val uri = request?.url ?: return super.shouldInterceptRequest(view, request)
+                                    if (uri.host != SPEEDTEST_HOST) {
+                                        return super.shouldInterceptRequest(view, request)
+                                    }
+                                    val assetName = uri.path?.trimStart('/') ?: return null
+                                    val mime = when {
+                                        assetName.endsWith(".html") -> "text/html"
+                                        assetName.endsWith(".js") -> "application/javascript"
+                                        else -> "text/plain"
+                                    }
+                                    return try {
+                                        val stream = ctx.assets.open(assetName)
+                                        WebResourceResponse(
+                                            mime,
+                                            "UTF-8",
+                                            200,
+                                            "OK",
+                                            mapOf("Access-Control-Allow-Origin" to "*"),
+                                            stream
+                                        )
+                                    } catch (_: Exception) {
+                                        null
+                                    }
+                                }
+
+                                override fun onPageFinished(view: WebView?, url: String?) {
+                                    super.onPageFinished(view, url)
+                                    view?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                                    isWebPageLoaded = true
+                                    view?.evaluateJavascript(
+                                        "if (window.applyAeroTheme) window.applyAeroTheme(${themeJsonRef.get()});",
+                                        null
+                                    )
+                                }
+                            }
+
+                            loadUrl("https://$SPEEDTEST_HOST/speedtest.html")
+                            webViewRef = this
+                        }
+                    },
+                    update = { view ->
+                        view.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                    },
+                    onRelease = { view ->
+                        cleanupWebView(view)
+                    }
+                )
+
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = showHistory,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    SpeedTestHistoryPanel(
-                        records = historyRecords,
-                        onDeleteRecord = { id ->
-                            SpeedTestHistoryRepository.deleteRecord(context, id)
-                        },
-                        onClearHistory = {
-                            SpeedTestHistoryRepository.clearHistory(context)
-                        },
-                        onRunTestClick = {
-                            showHistory = false
-                        }
-                    )
+                    LiquidGlassBackdrop(
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        SpeedTestHistoryPanel(
+                            records = historyRecords,
+                            onDeleteRecord = { id ->
+                                SpeedTestHistoryRepository.deleteRecord(context, id)
+                            },
+                            onClearHistory = {
+                                SpeedTestHistoryRepository.clearHistory(context)
+                            },
+                            onRunTestClick = {
+                                showHistory = false
+                            }
+                        )
+                    }
                 }
             }
         }

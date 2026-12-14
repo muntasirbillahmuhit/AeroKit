@@ -3,29 +3,141 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#090E18">
+  <meta id="themeMeta" name="theme-color" content="#090E18">
   <title>AeroKit Speed Test · LibreSpeed</title>
   <style>
     :root {
       color-scheme: dark;
-      --bg-top: #070B14;
-      --bg-mid: #0C1324;
-      --bg-bot: #070D19;
-      --glass-bg: rgba(18, 28, 48, 0.72);
-      --glass-bg-strong: rgba(22, 34, 58, 0.84);
-      --glass-border: rgba(255, 255, 255, 0.14);
-      --glass-highlight: rgba(255, 255, 255, 0.08);
+      --bg-top: #090E18;
+      --bg-mid: #0C1424;
+      --bg-bot: #101829;
+      --glass-bg: rgba(23, 34, 54, 0.74);
+      --glass-bg-strong: rgba(23, 34, 54, 0.84);
+      --glass-border: rgba(255, 255, 255, 0.16);
+      --glass-highlight: rgba(255, 255, 255, 0.09);
+      --glass-highlight-strong: rgba(255, 255, 255, 0.12);
+      --glass-sheen-bot: rgba(255, 255, 255, 0.01);
+      --glass-shadow: 0 12px 32px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.14);
       --text-primary: #F1F5F9;
       --text-secondary: #94A3B8;
       --text-muted: #64748B;
       --accent-dl: #38BDF8;
       --accent-dl-deep: #2563EB;
+      --accent-dl-ink: #38BDF8;
       --accent-ul: #A78BFA;
       --accent-ul-deep: #6366F1;
       --accent-ping: #2DD4BF;
+      --accent-ping-deep: #0D9488;
       --accent-ok: #34D399;
       --accent-warn: #FBBF24;
       --accent-err: #FB7185;
+      --pill-bg: rgba(255, 255, 255, 0.07);
+      --pill-border: rgba(255, 255, 255, 0.12);
+      --track-bg: rgba(255, 255, 255, 0.09);
+      --divider-color: rgba(255, 255, 255, 0.08);
+      --step-bg: rgba(255, 255, 255, 0.04);
+      --step-border: rgba(255, 255, 255, 0.08);
+      --step-num-bg: rgba(255, 255, 255, 0.09);
+      --step-active-bg: rgba(56, 189, 248, 0.14);
+      --step-active-border: rgba(56, 189, 248, 0.38);
+      --step-active-num-fg: #061224;
+      --step-done-bg: rgba(52, 211, 153, 0.12);
+      --step-done-border: rgba(52, 211, 153, 0.32);
+      --step-done-num-fg: #042217;
+      --phase-dl-bg: rgba(56, 189, 248, 0.14);
+      --phase-dl-border: rgba(56, 189, 248, 0.34);
+      --phase-ul-bg: rgba(167, 139, 250, 0.14);
+      --phase-ul-border: rgba(167, 139, 250, 0.36);
+      --phase-ping-bg: rgba(45, 212, 191, 0.14);
+      --phase-ping-border: rgba(45, 212, 191, 0.36);
+      --phase-done-bg: rgba(52, 211, 153, 0.14);
+      --phase-done-border: rgba(52, 211, 153, 0.36);
+      --phase-err-bg: rgba(251, 113, 133, 0.14);
+      --phase-err-border: rgba(251, 113, 133, 0.36);
+      --btn-primary-shadow: 0 8px 22px rgba(37, 99, 235, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      --btn-cancel-bg: rgba(251, 113, 133, 0.16);
+      --btn-cancel-fg: #FDA4AF;
+      --btn-cancel-border: rgba(251, 113, 133, 0.36);
+      --btn-secondary-bg: rgba(255, 255, 255, 0.08);
+      --btn-secondary-border: rgba(255, 255, 255, 0.16);
+      --err-bg: rgba(251, 113, 133, 0.14);
+      --err-border: rgba(251, 113, 133, 0.36);
+      --err-fg: #FECDD3;
+      --gauge-ring-fill: rgba(12, 19, 36, 0.55);
+      --gauge-ring-stroke: rgba(255, 255, 255, 0.08);
+      --gauge-track: rgba(255, 255, 255, 0.10);
+      --gauge-tick: rgba(255, 255, 255, 0.34);
+      --gauge-label: rgba(148, 163, 184, 0.88);
+      --gauge-pointer: #FFFFFF;
+      --gauge-glow: rgba(56, 189, 248, 0.20);
+      --orb-opacity: 0.34;
+    }
+
+    body.light-theme {
+      color-scheme: light;
+      --bg-top: #EFF4FB;
+      --bg-mid: #F3F7FD;
+      --bg-bot: #F7FAFF;
+      --glass-bg: rgba(255, 255, 255, 0.78);
+      --glass-bg-strong: rgba(255, 255, 255, 0.88);
+      --glass-border: rgba(203, 213, 225, 0.72);
+      --glass-highlight: rgba(255, 255, 255, 0.72);
+      --glass-highlight-strong: rgba(255, 255, 255, 0.86);
+      --glass-sheen-bot: rgba(255, 255, 255, 0.18);
+      --glass-shadow: 0 10px 26px rgba(15, 23, 42, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+      --text-muted: #64748B;
+      --accent-dl: #0284C7;
+      --accent-dl-deep: #1D6FF2;
+      --accent-dl-ink: #1D6FF2;
+      --accent-ul: #4F5FEF;
+      --accent-ul-deep: #4338CA;
+      --accent-ping: #0E9F8B;
+      --accent-ping-deep: #0F766E;
+      --accent-ok: #059669;
+      --accent-warn: #D97706;
+      --accent-err: #E11D48;
+      --pill-bg: rgba(15, 23, 42, 0.05);
+      --pill-border: rgba(15, 23, 42, 0.10);
+      --track-bg: rgba(15, 23, 42, 0.08);
+      --divider-color: rgba(15, 23, 42, 0.09);
+      --step-bg: rgba(15, 23, 42, 0.04);
+      --step-border: rgba(15, 23, 42, 0.08);
+      --step-num-bg: rgba(15, 23, 42, 0.08);
+      --step-active-bg: rgba(29, 111, 242, 0.12);
+      --step-active-border: rgba(29, 111, 242, 0.34);
+      --step-active-num-fg: #FFFFFF;
+      --step-done-bg: rgba(5, 150, 105, 0.12);
+      --step-done-border: rgba(5, 150, 105, 0.30);
+      --step-done-num-fg: #FFFFFF;
+      --phase-dl-bg: rgba(29, 111, 242, 0.12);
+      --phase-dl-border: rgba(29, 111, 242, 0.30);
+      --phase-ul-bg: rgba(79, 95, 239, 0.12);
+      --phase-ul-border: rgba(79, 95, 239, 0.30);
+      --phase-ping-bg: rgba(14, 159, 139, 0.12);
+      --phase-ping-border: rgba(14, 159, 139, 0.30);
+      --phase-done-bg: rgba(5, 150, 105, 0.12);
+      --phase-done-border: rgba(5, 150, 105, 0.30);
+      --phase-err-bg: rgba(225, 29, 72, 0.11);
+      --phase-err-border: rgba(225, 29, 72, 0.30);
+      --btn-primary-shadow: 0 8px 20px rgba(29, 111, 242, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.38);
+      --btn-cancel-bg: rgba(225, 29, 72, 0.10);
+      --btn-cancel-fg: #BE123C;
+      --btn-cancel-border: rgba(225, 29, 72, 0.28);
+      --btn-secondary-bg: rgba(255, 255, 255, 0.72);
+      --btn-secondary-border: rgba(15, 23, 42, 0.14);
+      --err-bg: rgba(225, 29, 72, 0.10);
+      --err-border: rgba(225, 29, 72, 0.30);
+      --err-fg: #9F1239;
+      --gauge-ring-fill: rgba(255, 255, 255, 0.74);
+      --gauge-ring-stroke: rgba(15, 23, 42, 0.08);
+      --gauge-track: rgba(15, 23, 42, 0.09);
+      --gauge-tick: rgba(15, 23, 42, 0.26);
+      --gauge-label: rgba(71, 85, 105, 0.92);
+      --gauge-pointer: #0F172A;
+      --gauge-glow: rgba(29, 111, 242, 0.10);
+      --orb-opacity: 0.28;
     }
 
     * {
@@ -47,6 +159,14 @@
       overscroll-behavior: none;
     }
 
+    html.aero-embedded, body.aero-embedded {
+      background: transparent !important;
+    }
+
+    body.aero-embedded .ambient {
+      display: none;
+    }
+
     /* Ambient blurred liquid glass backdrop orbs */
     .ambient {
       position: fixed;
@@ -60,7 +180,7 @@
       position: absolute;
       border-radius: 50%;
       filter: blur(70px);
-      opacity: 0.34;
+      opacity: var(--orb-opacity);
     }
 
     .orb-1 {
@@ -68,7 +188,7 @@
       height: 280px;
       top: -70px;
       left: -60px;
-      background: radial-gradient(circle, #2563EB, transparent 70%);
+      background: radial-gradient(circle, var(--accent-dl-deep), transparent 70%);
     }
 
     .orb-2 {
@@ -76,7 +196,7 @@
       height: 260px;
       top: 22%;
       right: -80px;
-      background: radial-gradient(circle, #6366F1, transparent 70%);
+      background: radial-gradient(circle, var(--accent-ul-deep), transparent 70%);
     }
 
     .orb-3 {
@@ -84,7 +204,7 @@
       height: 240px;
       bottom: -50px;
       left: 20%;
-      background: radial-gradient(circle, #0D9488, transparent 70%);
+      background: radial-gradient(circle, var(--accent-ping-deep), transparent 70%);
     }
 
     .shell {
@@ -92,23 +212,23 @@
       z-index: 1;
       max-width: 540px;
       margin: 0 auto;
-      padding: 12px 16px 28px;
+      padding: 8px 16px 28px;
       display: flex;
       flex-direction: column;
       gap: 14px;
     }
 
     .glass-card {
-      background: linear-gradient(180deg, var(--glass-highlight) 0%, rgba(255, 255, 255, 0.01) 42%), var(--glass-bg);
+      background: linear-gradient(180deg, var(--glass-highlight) 0%, var(--glass-sheen-bot) 42%), var(--glass-bg);
       backdrop-filter: blur(22px);
       -webkit-backdrop-filter: blur(22px);
       border: 1px solid var(--glass-border);
       border-radius: 24px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      box-shadow: var(--glass-shadow);
     }
 
     .glass-card-strong {
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.02) 45%), var(--glass-bg-strong);
+      background: linear-gradient(180deg, var(--glass-highlight-strong) 0%, var(--glass-sheen-bot) 45%), var(--glass-bg-strong);
     }
 
     /* Top connection & server status pill bar */
@@ -159,8 +279,8 @@
     .server-pill {
       font-size: 12px;
       color: var(--text-secondary);
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.10);
+      background: var(--pill-bg);
+      border: 1px solid var(--pill-border);
       border-radius: 999px;
       padding: 5px 11px;
       max-width: 60%;
@@ -192,6 +312,27 @@
       overflow: visible;
     }
 
+    .gauge-ring {
+      fill: var(--gauge-ring-fill);
+      stroke: var(--gauge-ring-stroke);
+    }
+
+    .gauge-track {
+      stroke: var(--gauge-track);
+    }
+
+    .gauge-tick-line {
+      stroke: var(--gauge-tick);
+    }
+
+    .gauge-tick-label {
+      fill: var(--gauge-label);
+    }
+
+    .gauge-pointer {
+      fill: var(--gauge-pointer);
+    }
+
     .gauge-center {
       position: absolute;
       inset: 0;
@@ -211,33 +352,33 @@
       text-transform: uppercase;
       padding: 4px 10px;
       border-radius: 999px;
-      background: rgba(56, 189, 248, 0.14);
-      border: 1px solid rgba(56, 189, 248, 0.34);
-      color: var(--accent-dl);
+      background: var(--phase-dl-bg);
+      border: 1px solid var(--phase-dl-border);
+      color: var(--accent-dl-ink);
       margin-bottom: 6px;
     }
 
     .phase-pill.upload {
-      background: rgba(167, 139, 250, 0.14);
-      border-color: rgba(167, 139, 250, 0.36);
+      background: var(--phase-ul-bg);
+      border-color: var(--phase-ul-border);
       color: var(--accent-ul);
     }
 
     .phase-pill.ping {
-      background: rgba(45, 212, 191, 0.14);
-      border-color: rgba(45, 212, 191, 0.36);
+      background: var(--phase-ping-bg);
+      border-color: var(--phase-ping-border);
       color: var(--accent-ping);
     }
 
     .phase-pill.done {
-      background: rgba(52, 211, 153, 0.14);
-      border-color: rgba(52, 211, 153, 0.36);
+      background: var(--phase-done-bg);
+      border-color: var(--phase-done-border);
       color: var(--accent-ok);
     }
 
     .phase-pill.error {
-      background: rgba(251, 113, 133, 0.14);
-      border-color: rgba(251, 113, 133, 0.36);
+      background: var(--phase-err-bg);
+      border-color: var(--phase-err-border);
       color: var(--accent-err);
     }
 
@@ -248,7 +389,7 @@
       letter-spacing: -1px;
       font-variant-numeric: tabular-nums;
       color: var(--text-primary);
-      text-shadow: 0 2px 16px rgba(56, 189, 248, 0.20);
+      text-shadow: 0 2px 16px var(--gauge-glow);
     }
 
     .gauge-unit {
@@ -272,7 +413,7 @@
       width: 100%;
       height: 5px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.08);
+      background: var(--track-bg);
       overflow: hidden;
       margin-top: 14px;
     }
@@ -300,8 +441,8 @@
       gap: 4px;
       padding: 6px 2px;
       border-radius: 12px;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(255, 255, 255, 0.06);
+      background: var(--step-bg);
+      border: 1px solid var(--step-border);
       font-size: 10px;
       font-weight: 600;
       color: var(--text-muted);
@@ -309,15 +450,15 @@
     }
 
     .step-chip.active {
-      color: var(--accent-dl);
-      background: rgba(56, 189, 248, 0.12);
-      border-color: rgba(56, 189, 248, 0.36);
+      color: var(--accent-dl-ink);
+      background: var(--step-active-bg);
+      border-color: var(--step-active-border);
     }
 
     .step-chip.done {
       color: var(--accent-ok);
-      background: rgba(52, 211, 153, 0.10);
-      border-color: rgba(52, 211, 153, 0.28);
+      background: var(--step-done-bg);
+      border-color: var(--step-done-border);
     }
 
     .step-num {
@@ -329,17 +470,17 @@
       justify-content: center;
       font-size: 10px;
       font-weight: 700;
-      background: rgba(255, 255, 255, 0.08);
+      background: var(--step-num-bg);
     }
 
     .step-chip.active .step-num {
-      background: var(--accent-dl);
-      color: #061224;
+      background: var(--accent-dl-ink);
+      color: var(--step-active-num-fg);
     }
 
     .step-chip.done .step-num {
       background: var(--accent-ok);
-      color: #042217;
+      color: var(--step-done-num-fg);
     }
 
     /* Action Buttons */
@@ -371,21 +512,21 @@
     }
 
     .btn-primary {
-      background: linear-gradient(135deg, #38BDF8 0%, #2563EB 100%);
+      background: linear-gradient(135deg, var(--accent-dl) 0%, var(--accent-dl-deep) 100%);
       color: #FFFFFF;
-      box-shadow: 0 8px 22px rgba(37, 99, 235, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      box-shadow: var(--btn-primary-shadow);
     }
 
     .btn-cancel {
-      background: rgba(251, 113, 133, 0.16);
-      color: #FDA4AF;
-      border: 1px solid rgba(251, 113, 133, 0.35);
+      background: var(--btn-cancel-bg);
+      color: var(--btn-cancel-fg);
+      border: 1px solid var(--btn-cancel-border);
     }
 
     .btn-secondary {
-      background: rgba(255, 255, 255, 0.08);
+      background: var(--btn-secondary-bg);
       color: var(--text-primary);
-      border: 1px solid rgba(255, 255, 255, 0.16);
+      border: 1px solid var(--btn-secondary-border);
     }
 
     .hidden {
@@ -472,7 +613,7 @@
       font-weight: 700;
       padding: 4px 10px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.08);
+      background: var(--pill-bg);
       color: var(--text-primary);
     }
 
@@ -480,7 +621,7 @@
       height: 7px;
       width: 100%;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.08);
+      background: var(--track-bg);
       overflow: hidden;
     }
 
@@ -496,7 +637,7 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      border-top: 1px solid var(--divider-color);
       padding-top: 10px;
     }
 
@@ -520,9 +661,9 @@
     .error-banner {
       padding: 14px 16px;
       border-radius: 18px;
-      background: rgba(251, 113, 133, 0.14);
-      border: 1px solid rgba(251, 113, 133, 0.36);
-      color: #FECDD3;
+      background: var(--err-bg);
+      border: 1px solid var(--err-border);
+      color: var(--err-fg);
       font-size: 13px;
       line-height: 1.45;
     }
@@ -536,6 +677,22 @@
   </style>
 </head>
 <body>
+  <script>
+    (function () {
+      if (window.AeroBridge) {
+        document.documentElement.classList.add('aero-embedded');
+        document.body.classList.add('aero-embedded');
+        if (typeof window.AeroBridge.getThemeConfigJson === 'function') {
+          try {
+            var initCfg = JSON.parse(window.AeroBridge.getThemeConfigJson());
+            if (initCfg && initCfg.darkTheme === false) {
+              document.body.classList.add('light-theme');
+            }
+          } catch (_) {}
+        }
+      }
+    })();
+  </script>
   <div class="ambient" aria-hidden="true">
     <div class="orb orb-1"></div>
     <div class="orb orb-2"></div>
@@ -561,28 +718,28 @@
         <svg class="gauge" viewBox="0 0 260 260" aria-label="Speedometer">
           <defs>
             <linearGradient id="gradDownload" x1="0%" y1="100%" x2="100%" y2="0%">
-              <stop offset="0%" stop-color="#2563EB" />
-              <stop offset="100%" stop-color="#38BDF8" />
+              <stop id="gradDownloadStart" offset="0%" stop-color="#2563EB" />
+              <stop id="gradDownloadEnd" offset="100%" stop-color="#38BDF8" />
             </linearGradient>
             <linearGradient id="gradUpload" x1="0%" y1="100%" x2="100%" y2="0%">
-              <stop offset="0%" stop-color="#6366F1" />
-              <stop offset="100%" stop-color="#A78BFA" />
+              <stop id="gradUploadStart" offset="0%" stop-color="#6366F1" />
+              <stop id="gradUploadEnd" offset="100%" stop-color="#A78BFA" />
             </linearGradient>
             <linearGradient id="gradPing" x1="0%" y1="100%" x2="100%" y2="0%">
-              <stop offset="0%" stop-color="#0D9488" />
-              <stop offset="100%" stop-color="#2DD4BF" />
+              <stop id="gradPingStart" offset="0%" stop-color="#0D9488" />
+              <stop id="gradPingEnd" offset="100%" stop-color="#2DD4BF" />
             </linearGradient>
             <linearGradient id="gradDone" x1="0%" y1="100%" x2="100%" y2="0%">
-              <stop offset="0%" stop-color="#34D399" />
-              <stop offset="100%" stop-color="#38BDF8" />
+              <stop id="gradDoneStart" offset="0%" stop-color="#059669" />
+              <stop id="gradDoneEnd" offset="100%" stop-color="#38BDF8" />
             </linearGradient>
           </defs>
 
           <!-- Outer frosted ring -->
-          <circle cx="130" cy="130" r="118" fill="rgba(12, 19, 36, 0.55)" stroke="rgba(255,255,255,0.08)" stroke-width="1.5" />
+          <circle class="gauge-ring" cx="130" cy="130" r="118" stroke-width="1.5" />
 
           <!-- Track arc (260 degrees) -->
-          <path id="gaugeTrack" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="14" stroke-linecap="round" />
+          <path id="gaugeTrack" class="gauge-track" fill="none" stroke-width="14" stroke-linecap="round" />
 
           <!-- Scale tick marks & labels -->
           <g id="gaugeTicks"></g>
@@ -591,7 +748,7 @@
           <path id="gaugeArc" fill="none" stroke="url(#gradDownload)" stroke-width="14" stroke-linecap="round" />
 
           <!-- Animated needle dot on arc -->
-          <circle id="gaugePointer" cx="130" cy="130" r="6" fill="#FFFFFF" opacity="0" />
+          <circle id="gaugePointer" class="gauge-pointer" cx="130" cy="130" r="6" opacity="0" />
         </svg>
 
         <div class="gauge-center">
@@ -862,11 +1019,11 @@
           const pInner = polarToXY(deg, RADIUS - 15);
           const pOuter = polarToXY(deg, RADIUS - 9);
           const pText = polarToXY(deg, RADIUS - 27);
-          html += '<line x1="' + pInner.x.toFixed(1) + '" y1="' + pInner.y.toFixed(1) +
+          html += '<line class="gauge-tick-line" x1="' + pInner.x.toFixed(1) + '" y1="' + pInner.y.toFixed(1) +
             '" x2="' + pOuter.x.toFixed(1) + '" y2="' + pOuter.y.toFixed(1) +
-            '" stroke="rgba(255,255,255,0.34)" stroke-width="1.5" stroke-linecap="round" />';
-          html += '<text x="' + pText.x.toFixed(1) + '" y="' + (pText.y + 3).toFixed(1) +
-            '" fill="rgba(148,163,184,0.88)" font-size="9" font-weight="600" text-anchor="middle">' +
+            '" stroke-width="1.5" stroke-linecap="round" />';
+          html += '<text class="gauge-tick-label" x="' + pText.x.toFixed(1) + '" y="' + (pText.y + 3).toFixed(1) +
+            '" font-size="9" font-weight="600" text-anchor="middle">' +
             SCALE_MARKS[i] + '</text>';
         }
         gaugeTicks.innerHTML = html;
@@ -1344,6 +1501,82 @@
           window.AeroBridge.openHistory();
         }
       });
+
+      function setStopColor(id, color) {
+        const el = document.getElementById(id);
+        if (el && color) el.setAttribute('stop-color', color);
+      }
+
+      function applyAeroTheme(rawConfig) {
+        let cfg = rawConfig;
+        if (typeof rawConfig === 'string') {
+          try {
+            cfg = JSON.parse(rawConfig);
+          } catch (_) {
+            return;
+          }
+        }
+        if (!cfg || typeof cfg !== 'object') return;
+
+        const isDark = cfg.darkTheme !== false;
+        const isDynamic = !!cfg.dynamicColor;
+        document.body.classList.toggle('light-theme', !isDark);
+
+        const themeMeta = document.getElementById('themeMeta');
+        if (themeMeta && cfg.bgTop) {
+          themeMeta.setAttribute('content', cfg.bgTop);
+        }
+
+        const rootStyle = document.documentElement.style;
+        if (isDynamic && cfg.primary) {
+          rootStyle.setProperty('--bg-top', cfg.bgTop);
+          rootStyle.setProperty('--bg-mid', cfg.bgMid);
+          rootStyle.setProperty('--bg-bot', cfg.bgBot);
+          rootStyle.setProperty('--accent-dl-deep', cfg.primary);
+          rootStyle.setProperty('--accent-dl', cfg.primary);
+          rootStyle.setProperty('--accent-dl-ink', cfg.primary);
+          if (cfg.secondary) {
+            rootStyle.setProperty('--accent-ul', cfg.secondary);
+            rootStyle.setProperty('--accent-ul-deep', cfg.secondary);
+          }
+          if (cfg.tertiary) {
+            rootStyle.setProperty('--accent-ping', cfg.tertiary);
+            rootStyle.setProperty('--accent-ping-deep', cfg.tertiary);
+          }
+          setStopColor('gradDownloadStart', cfg.primary);
+          setStopColor('gradDownloadEnd', cfg.tertiary || cfg.primary);
+          setStopColor('gradUploadStart', cfg.secondary || cfg.primary);
+          setStopColor('gradUploadEnd', cfg.primary);
+          setStopColor('gradPingStart', cfg.tertiary || cfg.primary);
+          setStopColor('gradPingEnd', cfg.primary);
+          setStopColor('gradDoneStart', isDark ? '#34D399' : '#059669');
+          setStopColor('gradDoneEnd', cfg.primary);
+        } else {
+          rootStyle.removeProperty('--bg-top');
+          rootStyle.removeProperty('--bg-mid');
+          rootStyle.removeProperty('--bg-bot');
+          rootStyle.removeProperty('--accent-dl-deep');
+          rootStyle.removeProperty('--accent-dl');
+          rootStyle.removeProperty('--accent-dl-ink');
+          rootStyle.removeProperty('--accent-ul');
+          rootStyle.removeProperty('--accent-ul-deep');
+          rootStyle.removeProperty('--accent-ping');
+          rootStyle.removeProperty('--accent-ping-deep');
+          setStopColor('gradDownloadStart', isDark ? '#2563EB' : '#1D6FF2');
+          setStopColor('gradDownloadEnd', isDark ? '#38BDF8' : '#0284C7');
+          setStopColor('gradUploadStart', isDark ? '#6366F1' : '#4338CA');
+          setStopColor('gradUploadEnd', isDark ? '#A78BFA' : '#4F5FEF');
+          setStopColor('gradPingStart', isDark ? '#0D9488' : '#0F766E');
+          setStopColor('gradPingEnd', isDark ? '#2DD4BF' : '#0E9F8B');
+          setStopColor('gradDoneStart', isDark ? '#34D399' : '#059669');
+          setStopColor('gradDoneEnd', isDark ? '#38BDF8' : '#1D6FF2');
+        }
+      }
+
+      window.applyAeroTheme = applyAeroTheme;
+      if (window.AeroBridge && typeof window.AeroBridge.getThemeConfigJson === 'function') {
+        applyAeroTheme(window.AeroBridge.getThemeConfigJson());
+      }
 
       window.abortSpeedTest = abortSpeedTest;
       window.cleanupSpeedTest = function () {
