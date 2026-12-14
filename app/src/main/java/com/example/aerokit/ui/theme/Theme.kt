@@ -126,7 +126,11 @@ fun AeroKitTheme(
 
     val reducedMotion = remember {
         try {
-            !ValueAnimator.areAnimatorsEnabled()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                !ValueAnimator.areAnimatorsEnabled()
+            } else {
+                false
+            }
         } catch (_: Throwable) {
             false
         }

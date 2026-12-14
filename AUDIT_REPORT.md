@@ -77,7 +77,7 @@ This report presents the findings of the comprehensive technical audit, debuggin
 - **Preserved Engine**: Kept 100% of existing JavaScript mathematical calculation functions, trigonometry, logarithms, fractions, roots, and history intact.
 
 ## 11. Build and Dependency Findings
-- **Gradle Version**: Gradle 9.3.1 wrapper with Android Gradle Plugin (AGP) 8.3.0.
+- **Gradle Version**: Gradle 8.5 wrapper with Android Gradle Plugin (AGP) 8.3.0.
 - **Kotlin Version**: Kotlin 1.9.22 (matched with Compose Compiler 1.5.8).
 - **Glance**: `androidx.glance:glance-appwidget:1.0.0` and `androidx.glance:glance-material3:1.0.0`.
 - **Status**: Verified via clean builds (`./gradlew assembleDebug` generated `app-debug.apk`).
