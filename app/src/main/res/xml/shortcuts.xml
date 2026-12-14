@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <shortcut
+        android:shortcutId="shortcut_widgets"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_widgets_short"
+        android:shortcutLongLabel="@string/shortcut_widgets_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.example.aerokit"
+            android:targetClass="com.example.aerokit.widgets.helper.WidgetHelperActivity" />
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_calc"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_calc_short"
+        android:shortcutLongLabel="@string/shortcut_calc_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.example.aerokit"
+            android:targetClass="com.example.aerokit.MainActivity">
+            <extra android:name="route" android:value="calculator" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_todo"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_todo_short"
+        android:shortcutLongLabel="@string/shortcut_todo_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.example.aerokit"
+            android:targetClass="com.example.aerokit.MainActivity">
+            <extra android:name="route" android:value="productivity" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_dev"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_dev_short"
+        android:shortcutLongLabel="@string/shortcut_dev_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.example.aerokit"
+            android:targetClass="com.example.aerokit.MainActivity">
+            <extra android:name="route" android:value="developer" />
+        </intent>
+    </shortcut>
+
+</shortcuts>

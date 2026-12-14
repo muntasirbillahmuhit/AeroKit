@@ -1,0 +1,42 @@
+<resources>
+    <string name="app_name">AeroKit</string>
+
+    <!-- Shortcuts -->
+    <string name="shortcut_widgets_short">Widgets</string>
+    <string name="shortcut_widgets_long">AeroKit Widgets</string>
+    <string name="shortcut_calc_short">Calculator</string>
+    <string name="shortcut_calc_long">Scientific Calculator</string>
+    <string name="shortcut_todo_short">To-Do</string>
+    <string name="shortcut_todo_long">Daily Tasks</string>
+    <string name="shortcut_dev_short">DevTools</string>
+    <string name="shortcut_dev_long">Developer Studio</string>
+
+    <!-- Widgets -->
+    <string name="widget_calc_label">AeroKit: Calculator</string>
+    <string name="widget_calc_desc">Interactive quick calculator with scientific mode</string>
+    <string name="widget_todo_label">AeroKit: Tasks</string>
+    <string name="widget_todo_desc">Interactive daily tasks and to-do checklist</string>
+    <string name="widget_notes_label">AeroKit: Notes</string>
+    <string name="widget_notes_desc">Quick note preview and fast thought capture</string>
+    <string name="widget_pomodoro_label">AeroKit: Pomodoro</string>
+    <string name="widget_pomodoro_desc">Focus timer with start, pause, and break controls</string>
+    <string name="widget_battery_label">AeroKit: Battery &amp; Device</string>
+    <string name="widget_battery_desc">Live battery level, storage, and RAM stats</string>
+    <string name="widget_devtools_label">AeroKit: DevTools</string>
+    <string name="widget_devtools_desc">Instant UUID generator, Unix time, and dev shortcuts</string>
+    <string name="widget_converter_label">AeroKit: Converter</string>
+    <string name="widget_converter_desc">Quick unit and currency conversions</string>
+    <string name="widget_weather_label">AeroKit: Weather</string>
+    <string name="widget_weather_desc">Local weather condition and network telemetry</string>
+    <string name="widget_shortcuts_label">AeroKit: Quick Launch</string>
+    <string name="widget_shortcuts_desc">Fast home screen launch grid for top tools</string>
+    <string name="widget_universal_label">AeroKit: Custom Tool</string>
+    <string name="widget_universal_desc">Configurable utility widget with custom theme and tool</string>
+    <string name="widget_digital_clock_label">AeroKit: Digital Clock</string>
+    <string name="widget_digital_clock_desc">Continuous live digital clock with date</string>
+    <string name="widget_analog_clock_label">AeroKit: Analog Clock</string>
+    <string name="widget_analog_clock_desc">Classic analog clock dial</string>
+    <string name="widget_stopwatch_label">AeroKit: Stopwatch</string>
+    <string name="widget_stopwatch_desc">Live stopwatch with start, stop, and reset buttons</string>
+</resources>
+
