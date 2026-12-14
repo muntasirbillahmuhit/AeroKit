@@ -7,7 +7,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
@@ -20,6 +19,7 @@ import com.example.aerokit.ui.icons.AeroTool
 import com.example.aerokit.ui.icons.AeroToolIcon
 import com.example.aerokit.ui.icons.AeroVectors
 import com.example.aerokit.ui.theme.LiquidGlassCard
+import com.example.aerokit.ui.theme.QuickThemeSwitcherButton
 import kotlinx.coroutines.delay
 
 @Composable
@@ -78,6 +78,9 @@ fun ToolScreenScaffold(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                QuickThemeSwitcherButton(
+                    testTag = "tool_theme_switcher_button"
+                )
             }
         }
 

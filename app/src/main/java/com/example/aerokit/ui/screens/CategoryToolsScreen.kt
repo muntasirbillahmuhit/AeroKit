@@ -31,6 +31,7 @@ import com.example.aerokit.ui.icons.AeroVectors
 import com.example.aerokit.ui.theme.LiquidGlassCard
 import com.example.aerokit.ui.theme.LiquidGlassSearchBar
 import com.example.aerokit.ui.theme.LocalAeroDarkTheme
+import com.example.aerokit.ui.theme.QuickThemeSwitcherButton
 import kotlinx.coroutines.delay
 
 @Composable
@@ -96,6 +97,9 @@ fun CategoryToolsScreen(
                             .testTag("category_tool_count")
                     )
                 }
+                QuickThemeSwitcherButton(
+                    testTag = "category_theme_switcher_button"
+                )
             }
         }
 
@@ -261,8 +265,10 @@ private fun CategoryToolGridCard(
         ),
         label = "card_scale_${tool.id}"
     )
+    val density = LocalDensity.current
+    val hiddenOffsetPx = remember(density) { with(density) { 16.dp.toPx() } }
     val translationYPx by animateFloatAsState(
-        targetValue = if (visible) 0f else with(LocalDensity.current) { 16.dp.toPx() },
+        targetValue = if (visible) 0f else hiddenOffsetPx,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioLowBouncy,
             stiffness = Spring.StiffnessMediumLow

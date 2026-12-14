@@ -196,7 +196,7 @@ object ToolRegistry {
         AeroToolItem(
             id = "quick_notes",
             name = "Quick Notes",
-            description = "Write and save local notes synced with Home Screen widgets.",
+            description = "Write, organize, and save quick local notes.",
             categoryId = CATEGORY_TEXT,
             icon = AeroTool.NOTES,
             route = Screen.QuickNotes.route,
@@ -283,11 +283,11 @@ object ToolRegistry {
         AeroToolItem(
             id = "speed_test",
             name = "Internet Speed Test",
-            description = "Measure real download throughput and network latency.",
+            description = "Measure real download, upload, ping, jitter, and stability via LibreSpeed.",
             categoryId = CATEGORY_NETWORK,
             icon = AeroTool.SPEED_TEST,
             route = Screen.SpeedTest.route,
-            shortSubtitle = "Speed & ping"
+            shortSubtitle = "LibreSpeed test"
         ),
         AeroToolItem(
             id = "weather",
@@ -320,26 +320,26 @@ object ToolRegistry {
         ),
         AeroToolItem(
             id = "stopwatch",
-            name = "Stopwatch",
-            description = "Precision elapsed timer with lap split recording.",
+            name = "Precision Stopwatch",
+            description = "Millisecond precision stopwatch with lap splits, best/worst analytics, and export.",
             categoryId = CATEGORY_PRODUCTIVITY,
             icon = AeroTool.STOPWATCH,
             route = Screen.Stopwatch.route,
-            shortSubtitle = "Lap timer"
+            shortSubtitle = "Lap splits & timing"
         ),
         AeroToolItem(
             id = "countdown_timer",
             name = "Countdown Timer",
-            description = "Set quick presets or custom countdowns in minutes and seconds.",
+            description = "Custom H:M:S countdown timer with progress dial, sound, vibration, and notification alarms.",
             categoryId = CATEGORY_PRODUCTIVITY,
             icon = AeroTool.TIMER,
             route = Screen.CountdownTimer.route,
-            shortSubtitle = "Custom timer"
+            shortSubtitle = "Alarms & presets"
         ),
         AeroToolItem(
             id = "pomodoro_timer",
             name = "Pomodoro Timer",
-            description = "25-minute deep focus timer synced with Home Screen widgets.",
+            description = "25-minute deep focus timer with session controls.",
             categoryId = CATEGORY_PRODUCTIVITY,
             icon = AeroTool.POMODORO,
             route = Screen.PomodoroTimer.route,
@@ -357,11 +357,38 @@ object ToolRegistry {
         AeroToolItem(
             id = "daily_tasks",
             name = "Daily Tasks",
-            description = "Manage checklists synced with your Home Screen to-do widget.",
+            description = "Manage checklists and track completed daily tasks.",
             categoryId = CATEGORY_PRODUCTIVITY,
             icon = AeroTool.TASKS,
             route = Screen.DailyTasks.route,
-            shortSubtitle = "Widget checklist"
+            shortSubtitle = "Daily checklist"
+        ),
+        AeroToolItem(
+            id = "compass_level",
+            name = "Compass & Bubble Level",
+            description = "Measure magnetic heading and dual-axis surface tilt using device orientation sensors.",
+            categoryId = CATEGORY_PRODUCTIVITY,
+            icon = AeroTool.COMPASS_LEVEL,
+            route = Screen.CompassLevel.route,
+            shortSubtitle = "Compass & tilt"
+        ),
+        AeroToolItem(
+            id = "sound_meter",
+            name = "Sound Meter",
+            description = "Measure real-time ambient noise levels in decibels (dB) via the device microphone.",
+            categoryId = CATEGORY_PRODUCTIVITY,
+            icon = AeroTool.SOUND_METER,
+            route = Screen.SoundMeter.route,
+            shortSubtitle = "Decibel (dB) meter"
+        ),
+        AeroToolItem(
+            id = "light_meter",
+            name = "Light Meter",
+            description = "Measure real-time ambient illuminance in lux using the device light sensor.",
+            categoryId = CATEGORY_PRODUCTIVITY,
+            icon = AeroTool.LIGHT_METER,
+            route = Screen.LightMeter.route,
+            shortSubtitle = "Illuminance (lux)"
         ),
 
         // --- DEVELOPER TOOLS ---
@@ -382,6 +409,15 @@ object ToolRegistry {
             icon = AeroTool.QR_GENERATOR,
             route = Screen.QrGenerator.route,
             shortSubtitle = "QR codes"
+        ),
+        AeroToolItem(
+            id = "qr_scanner",
+            name = "QR Scanner & Studio",
+            description = "Scan QR codes and barcodes with CameraX or photos, and generate QR codes via ZXing.",
+            categoryId = CATEGORY_DEVELOPER,
+            icon = AeroTool.QR_SCANNER,
+            route = Screen.QrScanner.route,
+            shortSubtitle = "Scan & generate"
         ),
         AeroToolItem(
             id = "password_generator",
@@ -436,6 +472,15 @@ object ToolRegistry {
             icon = AeroTool.DEVICE_INFO,
             route = Screen.DeviceInfo.route,
             shortSubtitle = "Hardware & RAM"
+        ),
+        AeroToolItem(
+            id = "haptic_tester",
+            name = "Haptic & Vibration Tester",
+            description = "Diagnose vibration motor capabilities, amplitude control, haptic primitives, and custom waveforms.",
+            categoryId = CATEGORY_DEVELOPER,
+            icon = AeroTool.HAPTIC_TESTER,
+            route = Screen.HapticTester.route,
+            shortSubtitle = "Motor diagnostics"
         )
     )
 

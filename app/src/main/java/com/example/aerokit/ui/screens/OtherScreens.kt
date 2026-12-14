@@ -7,11 +7,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.aerokit.data.SpeedTestHistoryRepository
 import com.example.aerokit.data.ToolRegistry
 import com.example.aerokit.ui.icons.AeroTool
 import com.example.aerokit.ui.icons.AeroToolIcon
+import com.example.aerokit.ui.theme.AeroThemeSwitcherCard
 import com.example.aerokit.ui.theme.LiquidGlassCard
 import com.example.aerokit.ui.theme.LiquidGlassDialog
 
@@ -72,6 +76,47 @@ fun FavoritesScreen() {
 
 @Composable
 fun HistoryScreen() {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        SpeedTestHistoryRepository.ensureLoaded(context)
+    }
+    val speedRecords by SpeedTestHistoryRepository.recordsFlow.collectAsStateWithLifecycle()
+
+    if (speedRecords.isNotEmpty()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+        ) {
+            Row(
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                AeroToolIcon(tool = AeroTool.HISTORY, size = 48.dp, cornerRadius = 15.dp)
+                Column {
+                    Text(
+                        text = "History",
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
+                    )
+                    Text(
+                        text = "Saved speed test measurements.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            SpeedTestHistoryPanel(
+                records = speedRecords,
+                onDeleteRecord = { SpeedTestHistoryRepository.deleteRecord(context, it) },
+                onClearHistory = { SpeedTestHistoryRepository.clearHistory(context) },
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(top = 6.dp, bottom = 120.dp)
+            )
+        }
+        return
+    }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -118,7 +163,7 @@ fun HistoryScreen() {
                     Spacer(modifier = Modifier.height(14.dp))
                     Text("No recent activity", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text("Tools you use will appear here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Completed speed tests will appear here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -146,7 +191,7 @@ fun SettingsScreen(
             }
             Spacer(modifier = Modifier.height(14.dp))
             Text(
-                text = "Includes ${ToolRegistry.tools.size} offline-ready utilities across ${ToolRegistry.categories.size} categories, paired with native Android home screen widgets.",
+                text = "Includes ${ToolRegistry.tools.size} offline-ready utilities across ${ToolRegistry.categories.size} categories in a modern utility suite.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -190,35 +235,7 @@ fun SettingsScreen(
         }
 
         item {
-            LiquidGlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 24.dp,
-                elevated = true,
-                contentPadding = PaddingValues(20.dp)
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            AeroToolIcon(tool = AeroTool.SETTINGS, size = 38.dp, cornerRadius = 11.dp)
-                            Column {
-                                Text("Dark Theme", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
-                                Text("Switch between light and dark glass", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                        Switch(
-                            checked = darkTheme,
-                            onCheckedChange = onThemeChanged
-                        )
-                    }
-                }
-            }
+            AeroThemeSwitcherCard()
         }
 
         item {

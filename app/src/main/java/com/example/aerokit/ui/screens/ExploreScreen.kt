@@ -32,6 +32,7 @@ fun ExploreScreen(
     var selectedCategoryId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val categories = remember { ToolRegistry.categories }
+    val totalToolCount = remember { ToolRegistry.tools.size }
     val filteredTools = remember(searchQuery, selectedCategoryId) {
         ToolRegistry.searchTools(searchQuery, selectedCategoryId)
     }
@@ -70,13 +71,13 @@ fun ExploreScreen(
             ) {
                 item {
                     LiquidGlassChip(
-                        label = "All (${ToolRegistry.tools.size})",
+                        label = "All ($totalToolCount)",
                         selected = selectedCategoryId == null,
                         onClick = { selectedCategoryId = null }
                     )
                 }
                 items(categories, key = { it.id }) { cat ->
-                    val count = ToolRegistry.toolCountForCategory(cat.id)
+                    val count = remember(cat.id) { ToolRegistry.toolCountForCategory(cat.id) }
                     LiquidGlassChip(
                         label = "${cat.name} ($count)",
                         selected = selectedCategoryId == cat.id,

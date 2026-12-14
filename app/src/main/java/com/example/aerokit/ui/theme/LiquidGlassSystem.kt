@@ -6,6 +6,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -51,11 +52,48 @@ fun LiquidGlassBackdrop(
     darkTheme: Boolean = LocalAeroDarkTheme.current,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val baseGradient = if (darkTheme) {
-        listOf(DarkBg, Color(0xFF0C1424), DarkBgBottom)
-    } else {
-        listOf(LightBg, Color(0xFFF3F7FD), LightBgBottom)
+    val dynamicEnabled = LocalAeroDynamicColor.current
+    val scheme = MaterialTheme.colorScheme
+
+    val targetTop = when {
+        dynamicEnabled -> scheme.background
+        darkTheme -> DarkBg
+        else -> LightBg
     }
+    val targetMid = when {
+        dynamicEnabled -> scheme.surface
+        darkTheme -> Color(0xFF0C1424)
+        else -> Color(0xFFF3F7FD)
+    }
+    val targetBot = when {
+        dynamicEnabled -> scheme.surfaceVariant
+        darkTheme -> DarkBgBottom
+        else -> LightBgBottom
+    }
+
+    val topColor by animateColorAsState(targetTop, tween(280), label = "backdrop_top")
+    val midColor by animateColorAsState(targetMid, tween(280), label = "backdrop_mid")
+    val botColor by animateColorAsState(targetBot, tween(280), label = "backdrop_bot")
+
+    val targetOrb1 = when {
+        dynamicEnabled -> scheme.primary.copy(alpha = if (darkTheme) 0.24f else 0.28f)
+        darkTheme -> Color(0xFF1D4ED8).copy(alpha = 0.20f)
+        else -> Color(0xFF93C5FD).copy(alpha = 0.34f)
+    }
+    val targetOrb2 = when {
+        dynamicEnabled -> scheme.secondary.copy(alpha = if (darkTheme) 0.20f else 0.24f)
+        darkTheme -> Color(0xFF4338CA).copy(alpha = 0.16f)
+        else -> Color(0xFFC4B5FD).copy(alpha = 0.26f)
+    }
+    val targetOrb3 = when {
+        dynamicEnabled -> scheme.tertiary.copy(alpha = if (darkTheme) 0.18f else 0.22f)
+        darkTheme -> Color(0xFF0F766E).copy(alpha = 0.14f)
+        else -> Color(0xFF99F6E4).copy(alpha = 0.24f)
+    }
+
+    val orb1Color by animateColorAsState(targetOrb1, tween(280), label = "orb1")
+    val orb2Color by animateColorAsState(targetOrb2, tween(280), label = "orb2")
+    val orb3Color by animateColorAsState(targetOrb3, tween(280), label = "orb3")
 
     val orbModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         Modifier
@@ -68,15 +106,11 @@ fun LiquidGlassBackdrop(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(baseGradient))
+            .background(Brush.verticalGradient(listOf(topColor, midColor, botColor)))
     ) {
         Canvas(modifier = orbModifier) {
             val w = size.width
             val h = size.height
-
-            val orb1Color = if (darkTheme) Color(0xFF1D4ED8).copy(alpha = 0.20f) else Color(0xFF93C5FD).copy(alpha = 0.34f)
-            val orb2Color = if (darkTheme) Color(0xFF4338CA).copy(alpha = 0.16f) else Color(0xFFC4B5FD).copy(alpha = 0.26f)
-            val orb3Color = if (darkTheme) Color(0xFF0F766E).copy(alpha = 0.14f) else Color(0xFF99F6E4).copy(alpha = 0.24f)
 
             drawCircle(
                 brush = Brush.radialGradient(

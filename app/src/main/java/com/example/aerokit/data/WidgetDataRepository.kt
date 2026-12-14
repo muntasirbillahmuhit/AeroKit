@@ -2,14 +2,12 @@ package com.example.aerokit.data
 
 import android.app.ActivityManager
 import android.appwidget.AppWidgetManager
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Environment
 import android.os.StatFs
-import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.updateAll
 import com.example.aerokit.widgets.glance.*
 import kotlinx.coroutines.CoroutineScope
@@ -394,7 +392,6 @@ object WidgetDataRepository {
 
             try {
                 // Update AppWidgetProvider remoteviews widgets
-                val mgr = AppWidgetManager.getInstance(context)
                 val updateIntent = Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
                 context.sendBroadcast(updateIntent)
             } catch (_: Exception) {}

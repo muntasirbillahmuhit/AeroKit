@@ -265,7 +265,7 @@ fun QuickNotesScreen(onBackClick: () -> Unit) {
 
     ToolScreenScaffold(
         title = "Quick Notes",
-        subtitle = "Synced with Home Screen Notes widget",
+        subtitle = "Save and manage local notes",
         tool = AeroTool.NOTES,
         onBackClick = onBackClick
     ) {

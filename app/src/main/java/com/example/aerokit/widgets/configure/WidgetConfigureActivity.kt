@@ -25,8 +25,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.lifecycle.lifecycleScope
 import com.example.aerokit.data.WidgetConfig
 import com.example.aerokit.data.WidgetDataRepository
 import com.example.aerokit.ui.theme.AeroKitTheme
@@ -68,8 +68,7 @@ class WidgetConfigureActivity : ComponentActivity() {
                         onSave = { config ->
                             WidgetDataRepository.saveWidgetConfig(this@WidgetConfigureActivity, appWidgetId, config)
 
-                            val coroutineScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main)
-                            coroutineScope.launch {
+                            lifecycleScope.launch {
                                 try {
                                     val glanceId = GlanceAppWidgetManager(this@WidgetConfigureActivity).getGlanceIdBy(appWidgetId)
                                     UniversalConfigurableGlanceWidget().update(this@WidgetConfigureActivity, glanceId)

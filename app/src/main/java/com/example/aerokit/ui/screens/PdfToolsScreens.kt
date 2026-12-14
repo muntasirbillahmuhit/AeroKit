@@ -77,15 +77,18 @@ private fun renderPdfPagesIntoDocument(
                         bitmap
                     }
 
-                    val pageInfo = PdfDocument.PageInfo.Builder(
-                        finalBitmap.width,
-                        finalBitmap.height,
-                        targetDoc.pages.size + 1
-                    ).create()
-                    val outPage = targetDoc.startPage(pageInfo)
-                    outPage.canvas.drawBitmap(finalBitmap, 0f, 0f, null)
-                    targetDoc.finishPage(outPage)
-                    finalBitmap.recycle()
+                    try {
+                        val pageInfo = PdfDocument.PageInfo.Builder(
+                            finalBitmap.width,
+                            finalBitmap.height,
+                            targetDoc.pages.size + 1
+                        ).create()
+                        val outPage = targetDoc.startPage(pageInfo)
+                        outPage.canvas.drawBitmap(finalBitmap, 0f, 0f, null)
+                        targetDoc.finishPage(outPage)
+                    } finally {
+                        finalBitmap.recycle()
+                    }
                 }
             }
         }
@@ -127,18 +130,21 @@ fun MergePdfScreen(onBackClick: () -> Unit) {
             scope.launch(Dispatchers.IO) {
                 val resultMsg = try {
                     val doc = PdfDocument()
-                    selectedUris.forEach { uri ->
-                        val pages = countPdfPages(context, uri)
-                        if (pages > 0) {
-                            renderPdfPagesIntoDocument(context, uri, 0 until pages, 0f, doc)
+                    try {
+                        selectedUris.forEach { uri ->
+                            val pages = countPdfPages(context, uri)
+                            if (pages > 0) {
+                                renderPdfPagesIntoDocument(context, uri, 0 until pages, 0f, doc)
+                            }
                         }
+                        val total = doc.pages.size
+                        context.contentResolver.openOutputStream(destUri)?.use { out ->
+                            doc.writeTo(out)
+                        }
+                        "Merged $total pages into a single PDF."
+                    } finally {
+                        doc.close()
                     }
-                    val total = doc.pages.size
-                    context.contentResolver.openOutputStream(destUri)?.use { out ->
-                        doc.writeTo(out)
-                    }
-                    doc.close()
-                    "Merged $total pages into a single PDF."
                 } catch (e: Exception) {
                     "Merge failed: ${e.message ?: "Unable to read PDF"}"
                 }
@@ -257,12 +263,15 @@ fun SplitPdfScreen(onBackClick: () -> Unit) {
             scope.launch(Dispatchers.IO) {
                 val msg = try {
                     val doc = PdfDocument()
-                    renderPdfPagesIntoDocument(context, uri, (start - 1) until end, 0f, doc)
-                    context.contentResolver.openOutputStream(destUri)?.use { out ->
-                        doc.writeTo(out)
+                    try {
+                        renderPdfPagesIntoDocument(context, uri, (start - 1) until end, 0f, doc)
+                        context.contentResolver.openOutputStream(destUri)?.use { out ->
+                            doc.writeTo(out)
+                        }
+                        "Extracted pages $start–$end into new PDF."
+                    } finally {
+                        doc.close()
                     }
-                    doc.close()
-                    "Extracted pages $start–$end into new PDF."
                 } catch (e: Exception) {
                     "Split failed: ${e.message ?: "Unable to process PDF"}"
                 }
@@ -373,33 +382,39 @@ fun ImagesToPdfScreen(onBackClick: () -> Unit) {
             scope.launch(Dispatchers.IO) {
                 val msg = try {
                     val doc = PdfDocument()
-                    imageUris.forEach { uri ->
-                        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
-                        var sample = 1
-                        while (opts.outWidth / sample > 1600 || opts.outHeight / sample > 1600) sample *= 2
-                        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
-                        val bmp = context.contentResolver.openInputStream(uri)?.use {
-                            BitmapFactory.decodeStream(it, null, decodeOpts)
+                    try {
+                        imageUris.forEach { uri ->
+                            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+                            var sample = 1
+                            while (opts.outWidth / sample > 1600 || opts.outHeight / sample > 1600) sample *= 2
+                            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
+                            val bmp = context.contentResolver.openInputStream(uri)?.use {
+                                BitmapFactory.decodeStream(it, null, decodeOpts)
+                            }
+                            if (bmp != null) {
+                                try {
+                                    val pageInfo = PdfDocument.PageInfo.Builder(
+                                        bmp.width.coerceAtLeast(1),
+                                        bmp.height.coerceAtLeast(1),
+                                        doc.pages.size + 1
+                                    ).create()
+                                    val page = doc.startPage(pageInfo)
+                                    page.canvas.drawBitmap(bmp, 0f, 0f, null)
+                                    doc.finishPage(page)
+                                } finally {
+                                    bmp.recycle()
+                                }
+                            }
                         }
-                        if (bmp != null) {
-                            val pageInfo = PdfDocument.PageInfo.Builder(
-                                bmp.width.coerceAtLeast(1),
-                                bmp.height.coerceAtLeast(1),
-                                doc.pages.size + 1
-                            ).create()
-                            val page = doc.startPage(pageInfo)
-                            page.canvas.drawBitmap(bmp, 0f, 0f, null)
-                            doc.finishPage(page)
-                            bmp.recycle()
+                        val count = doc.pages.size
+                        context.contentResolver.openOutputStream(destUri)?.use { out ->
+                            doc.writeTo(out)
                         }
+                        "Created $count-page PDF from selected photos."
+                    } finally {
+                        doc.close()
                     }
-                    val count = doc.pages.size
-                    context.contentResolver.openOutputStream(destUri)?.use { out ->
-                        doc.writeTo(out)
-                    }
-                    doc.close()
-                    "Created $count-page PDF from selected photos."
                 } catch (e: Exception) {
                     "PDF creation failed: ${e.message ?: "Error"}"
                 }
@@ -503,12 +518,15 @@ fun RotatePdfScreen(onBackClick: () -> Unit) {
             scope.launch(Dispatchers.IO) {
                 val msg = try {
                     val doc = PdfDocument()
-                    renderPdfPagesIntoDocument(context, uri, 0 until totalPages, rotation.toFloat(), doc)
-                    context.contentResolver.openOutputStream(destUri)?.use { out ->
-                        doc.writeTo(out)
+                    try {
+                        renderPdfPagesIntoDocument(context, uri, 0 until totalPages, rotation.toFloat(), doc)
+                        context.contentResolver.openOutputStream(destUri)?.use { out ->
+                            doc.writeTo(out)
+                        }
+                        "Rotated $totalPages page(s) by ${rotation}°."
+                    } finally {
+                        doc.close()
                     }
-                    doc.close()
-                    "Rotated $totalPages page(s) by ${rotation}°."
                 } catch (e: Exception) {
                     "Rotation failed: ${e.message ?: "Error"}"
                 }

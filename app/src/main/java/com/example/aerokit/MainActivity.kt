@@ -13,16 +13,15 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -30,11 +29,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.aerokit.data.ThemePreferencesRepository
 import com.example.aerokit.data.ToolRegistry
 import com.example.aerokit.ui.icons.AeroVectors
 import com.example.aerokit.ui.navigation.Screen
 import com.example.aerokit.ui.screens.*
 import com.example.aerokit.ui.theme.AeroKitTheme
+import com.example.aerokit.ui.theme.AeroThemeController
 import com.example.aerokit.ui.theme.LiquidGlassBackdrop
 import com.example.aerokit.ui.theme.LiquidGlassBottomBar
 import com.example.aerokit.ui.theme.LiquidNavItem
@@ -43,10 +44,37 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        ThemePreferencesRepository.ensureLoaded(this)
         setContent {
-            var darkTheme by rememberSaveable { mutableStateOf(false) }
+            val themePrefs by ThemePreferencesRepository.preferencesFlow.collectAsStateWithLifecycle()
+            val isSystemDark = isSystemInDarkTheme()
+            val darkTheme = ThemePreferencesRepository.resolveDarkTheme(themePrefs.themeMode, isSystemDark)
 
-            AeroKitTheme(darkTheme = darkTheme) {
+            val themeController = remember(themePrefs, darkTheme, isSystemDark) {
+                AeroThemeController(
+                    preferences = themePrefs,
+                    isDarkTheme = darkTheme,
+                    isSystemDark = isSystemDark,
+                    onSetThemeMode = { mode ->
+                        ThemePreferencesRepository.setThemeMode(this@MainActivity, mode)
+                    },
+                    onSetDarkModeEnabled = { enabled ->
+                        ThemePreferencesRepository.setDarkModeEnabled(this@MainActivity, enabled)
+                    },
+                    onSetFollowSystem = { follow ->
+                        ThemePreferencesRepository.setFollowSystem(this@MainActivity, follow, darkTheme)
+                    },
+                    onSetDynamicColor = { enabled ->
+                        ThemePreferencesRepository.setDynamicColor(this@MainActivity, enabled)
+                    }
+                )
+            }
+
+            AeroKitTheme(
+                darkTheme = darkTheme,
+                dynamicColor = themePrefs.dynamicColor,
+                themeController = themeController
+            ) {
                 val navController = rememberNavController()
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route ?: Screen.Home.route
@@ -79,12 +107,15 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
-                val showBottomBar = currentRoute in listOf(
-                    Screen.Home.route,
-                    Screen.Explore.route,
-                    Screen.Favorites.route,
-                    Screen.Settings.route
-                )
+                val bottomBarRoutes = remember {
+                    setOf(
+                        Screen.Home.route,
+                        Screen.Explore.route,
+                        Screen.Favorites.route,
+                        Screen.Settings.route
+                    )
+                }
+                val showBottomBar = currentRoute in bottomBarRoutes
 
                 LiquidGlassBackdrop(darkTheme = darkTheme) {
                     Box(modifier = Modifier.fillMaxSize()) {
@@ -286,6 +317,15 @@ class MainActivity : ComponentActivity() {
                             composable(Screen.DailyTasks.route) {
                                 DailyTasksScreen(onBackClick = { navController.popBackStack() })
                             }
+                            composable(Screen.CompassLevel.route) {
+                                CompassLevelScreen(onBackClick = { navController.popBackStack() })
+                            }
+                            composable(Screen.SoundMeter.route) {
+                                SoundMeterScreen(onBackClick = { navController.popBackStack() })
+                            }
+                            composable(Screen.LightMeter.route) {
+                                LightMeterScreen(onBackClick = { navController.popBackStack() })
+                            }
 
                             // Developer Tools
                             composable(Screen.JsonFormatter.route) {
@@ -293,6 +333,9 @@ class MainActivity : ComponentActivity() {
                             }
                             composable(Screen.QrGenerator.route) {
                                 QrGeneratorScreen(onBackClick = { navController.popBackStack() })
+                            }
+                            composable(Screen.QrScanner.route) {
+                                QrScannerScreen(onBackClick = { navController.popBackStack() })
                             }
                             composable(Screen.PasswordGenerator.route) {
                                 PasswordGeneratorScreen(onBackClick = { navController.popBackStack() })
@@ -312,6 +355,9 @@ class MainActivity : ComponentActivity() {
                             composable(Screen.DeviceInfo.route) {
                                 DeviceInfoScreen(onBackClick = { navController.popBackStack() })
                             }
+                            composable(Screen.HapticTester.route) {
+                                HapticTesterScreen(onBackClick = { navController.popBackStack() })
+                            }
 
                             // Bottom Tabs
                             composable(Screen.Favorites.route) { FavoritesScreen() }
@@ -319,7 +365,9 @@ class MainActivity : ComponentActivity() {
                             composable(Screen.Settings.route) {
                                 SettingsScreen(
                                     darkTheme = darkTheme,
-                                    onThemeChanged = { darkTheme = it }
+                                    onThemeChanged = { enabled ->
+                                        ThemePreferencesRepository.setDarkModeEnabled(this@MainActivity, enabled)
+                                    }
                                 )
                             }
                         }

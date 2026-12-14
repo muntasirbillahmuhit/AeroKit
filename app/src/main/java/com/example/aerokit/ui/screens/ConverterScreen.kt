@@ -36,6 +36,7 @@ import com.example.aerokit.ui.icons.AeroToolIcon
 import com.example.aerokit.ui.icons.AeroVectors
 import com.example.aerokit.ui.theme.LiquidGlassCard
 import com.example.aerokit.ui.theme.LiquidGlassChip
+import com.example.aerokit.ui.theme.QuickThemeSwitcherButton
 import com.example.aerokit.ui.theme.LiquidGlassSearchBar
 import com.example.aerokit.ui.theme.liquidGlassSheetContainerColor
 import java.text.SimpleDateFormat
@@ -171,6 +172,9 @@ fun ConverterScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                QuickThemeSwitcherButton(
+                    testTag = "converter_theme_switcher_button"
+                )
             }
         }
 

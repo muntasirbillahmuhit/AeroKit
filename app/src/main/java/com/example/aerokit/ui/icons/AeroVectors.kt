@@ -604,4 +604,132 @@ object AeroVectors {
             quadTo(15f, 4f, 15f, 5f)
         }
     }
+
+    val Share: ImageVector by lazy {
+        strokeIcon("AeroShare") {
+            circle(18f, 5f, 2.5f)
+            circle(6f, 12f, 2.5f)
+            circle(18f, 19f, 2.5f)
+            moveTo(8.3f, 13.3f); lineTo(15.7f, 17.7f)
+            moveTo(15.7f, 6.3f); lineTo(8.3f, 10.7f)
+        }
+    }
+
+    val Delete: ImageVector by lazy {
+        strokeIcon("AeroDelete") {
+            moveTo(3f, 6f); lineTo(21f, 6f)
+            moveTo(8f, 6f); lineTo(8f, 4f)
+            quadTo(8f, 3f, 9f, 3f); lineTo(15f, 3f)
+            quadTo(16f, 3f, 16f, 4f); lineTo(16f, 6f)
+            moveTo(6f, 6f); lineTo(7f, 19.5f)
+            quadTo(7.1f, 21f, 8.6f, 21f); lineTo(15.4f, 21f)
+            quadTo(16.9f, 21f, 17f, 19.5f); lineTo(18f, 6f)
+            moveTo(10f, 10.5f); lineTo(10f, 16.5f)
+            moveTo(14f, 10.5f); lineTo(14f, 16.5f)
+        }
+    }
+
+    val QrScanner: ImageVector by lazy {
+        strokeIcon("AeroQrScanner") {
+            // Corner viewfinder brackets
+            moveTo(3f, 7f); lineTo(3f, 4.5f); quadTo(3f, 3f, 4.5f, 3f); lineTo(7f, 3f)
+            moveTo(17f, 3f); lineTo(19.5f, 3f); quadTo(21f, 3f, 21f, 4.5f); lineTo(21f, 7f)
+            moveTo(21f, 17f); lineTo(21f, 19.5f); quadTo(21f, 21f, 19.5f, 21f); lineTo(17f, 21f)
+            moveTo(7f, 21f); lineTo(4.5f, 21f); quadTo(3f, 21f, 3f, 19.5f); lineTo(3f, 17f)
+            // Scan line + inner QR glyph
+            moveTo(5f, 12f); lineTo(19f, 12f)
+            roundedRect(7f, 6.5f, 3.5f, 3.5f, 0.7f)
+            roundedRect(13.5f, 6.5f, 3.5f, 3.5f, 0.7f)
+            roundedRect(7f, 14f, 3.5f, 3.5f, 0.7f)
+            moveTo(14f, 15f); lineTo(17f, 15f)
+            moveTo(14f, 17.5f); lineTo(17f, 17.5f)
+        }
+    }
+
+    val Compass: ImageVector by lazy {
+        strokeIcon("AeroCompass") {
+            circle(12f, 12f, 9f)
+            // Compass needle diamond
+            moveTo(15.8f, 8.2f)
+            lineTo(13.5f, 13.5f)
+            lineTo(8.2f, 15.8f)
+            lineTo(10.5f, 10.5f)
+            close()
+        }
+    }
+
+    val SoundMeter: ImageVector by lazy {
+        strokeIcon("AeroSoundMeter") {
+            // 5-bar acoustic waveform representing ambient sound level
+            moveTo(4f, 10f); lineTo(4f, 14f)
+            moveTo(8f, 6.5f); lineTo(8f, 17.5f)
+            moveTo(12f, 3.5f); lineTo(12f, 20.5f)
+            moveTo(16f, 7.5f); lineTo(16f, 16.5f)
+            moveTo(20f, 10f); lineTo(20f, 14f)
+        }
+    }
+
+    val LightMeter: ImageVector by lazy {
+        strokeIcon("AeroLightMeter") {
+            circle(12f, 12f, 4.5f)
+            moveTo(12f, 2.5f); lineTo(12f, 4.5f)
+            moveTo(12f, 19.5f); lineTo(12f, 21.5f)
+            moveTo(2.5f, 12f); lineTo(4.5f, 12f)
+            moveTo(19.5f, 12f); lineTo(21.5f, 12f)
+            moveTo(5.3f, 5.3f); lineTo(6.7f, 6.7f)
+            moveTo(17.3f, 17.3f); lineTo(18.7f, 18.7f)
+            moveTo(18.7f, 5.3f); lineTo(17.3f, 6.7f)
+            moveTo(6.7f, 17.3f); lineTo(5.3f, 18.7f)
+        }
+    }
+
+    val HapticTester: ImageVector by lazy {
+        strokeIcon("AeroHapticTester") {
+            roundedRect(8.5f, 4.5f, 7f, 15f, 1.8f)
+            moveTo(11f, 16.5f); lineTo(13f, 16.5f)
+            // Left vibration waves
+            moveTo(5.5f, 8.5f); lineTo(4.5f, 10.5f); lineTo(5.5f, 12f); lineTo(4.5f, 13.5f); lineTo(5.5f, 15.5f)
+            // Right vibration waves
+            moveTo(18.5f, 8.5f); lineTo(19.5f, 10.5f); lineTo(18.5f, 12f); lineTo(19.5f, 13.5f); lineTo(18.5f, 15.5f)
+        }
+    }
+
+    val Close: ImageVector by lazy {
+        strokeIcon("AeroClose") {
+            moveTo(18f, 6f); lineTo(6f, 18f)
+            moveTo(6f, 6f); lineTo(18f, 18f)
+        }
+    }
+
+    val ThemeSun: ImageVector by lazy {
+        strokeIcon("AeroThemeSun") {
+            circle(12f, 12f, 4f)
+            moveTo(12f, 2f); lineTo(12f, 4f)
+            moveTo(12f, 20f); lineTo(12f, 22f)
+            moveTo(4.93f, 4.93f); lineTo(6.34f, 6.34f)
+            moveTo(17.66f, 17.66f); lineTo(19.07f, 19.07f)
+            moveTo(2f, 12f); lineTo(4f, 12f)
+            moveTo(20f, 12f); lineTo(22f, 12f)
+            moveTo(6.34f, 17.66f); lineTo(4.93f, 19.07f)
+            moveTo(19.07f, 4.93f); lineTo(17.66f, 6.34f)
+        }
+    }
+
+    val ThemeMoon: ImageVector by lazy {
+        strokeIcon("AeroThemeMoon") {
+            moveTo(20.5f, 14.5f)
+            arcTo(8.5f, 8.5f, 0f, isMoreThanHalf = true, isPositiveArc = true, 9.5f, 3.5f)
+            arcTo(6.5f, 6.5f, 0f, isMoreThanHalf = false, isPositiveArc = false, 20.5f, 14.5f)
+            close()
+        }
+    }
+
+    val ThemeAuto: ImageVector by lazy {
+        strokeIcon("AeroThemeAuto") {
+            circle(12f, 12f, 9f)
+            moveTo(12f, 3f); lineTo(12f, 21f)
+            moveTo(12f, 8f); lineTo(16f, 12f)
+            moveTo(12f, 13f); lineTo(17.5f, 18.5f)
+        }
+    }
 }

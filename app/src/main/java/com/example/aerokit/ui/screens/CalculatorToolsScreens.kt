@@ -22,6 +22,8 @@ import com.example.aerokit.ui.theme.LiquidGlassChip
 import java.util.Calendar
 import java.util.Locale
 
+private val BASIC_CALC_OPERATORS = setOf("÷", "×", "-", "+", "%")
+
 @Composable
 fun BasicCalculatorScreen(onBackClick: () -> Unit) {
     var expression by rememberSaveable { mutableStateOf("") }
@@ -140,7 +142,7 @@ fun BasicCalculatorScreen(onBackClick: () -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         rowKeys.forEach { key ->
-                            val isOperator = key in listOf("÷", "×", "-", "+", "%")
+                            val isOperator = key in BASIC_CALC_OPERATORS
                             val isEquals = key == "="
                             val isClear = key == "C" || key == "⌫"
                             val containerColor = when {

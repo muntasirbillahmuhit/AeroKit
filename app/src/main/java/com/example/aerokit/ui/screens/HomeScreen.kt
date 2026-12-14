@@ -1,16 +1,13 @@
 package com.example.aerokit.ui.screens
 
-import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -24,14 +21,13 @@ import com.example.aerokit.ui.icons.AeroToolIcon
 import com.example.aerokit.ui.icons.AeroVectors
 import com.example.aerokit.ui.theme.LiquidGlassCard
 import com.example.aerokit.ui.theme.LiquidGlassSearchBar
-import com.example.aerokit.ui.theme.liquidGlassSheetContainerColor
+import com.example.aerokit.ui.theme.QuickThemeSwitcherButton
 import java.util.Calendar
 
 @Composable
 fun HomeScreen(
     onNavigate: (String) -> Unit
 ) {
-    val context = LocalContext.current
     val hour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
     val greeting = when {
         hour < 12 -> "Good morning"
@@ -40,19 +36,14 @@ fun HomeScreen(
     }
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    var showWidgetGuideSheet by remember { mutableStateOf(false) }
 
     val quickTools = remember { ToolRegistry.featuredTools }
     val categories = remember { ToolRegistry.categories }
+    val totalToolCount = remember { ToolRegistry.tools.size }
+    val quickToolRows = remember(quickTools) { quickTools.chunked(2) }
+    val categoryRows = remember(categories) { categories.chunked(2) }
     val searchSuggestions = remember(searchQuery) {
         if (searchQuery.isBlank()) emptyList() else ToolRegistry.searchTools(searchQuery).take(5)
-    }
-
-    if (showWidgetGuideSheet) {
-        HomeScreenWidgetGuideSheet(
-            onDismiss = { showWidgetGuideSheet = false },
-            context = context
-        )
     }
 
     LazyColumn(
@@ -81,11 +72,19 @@ fun HomeScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                AeroToolIcon(
-                    tool = AeroTool.TOOLBOX,
-                    size = 46.dp,
-                    cornerRadius = 15.dp
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    QuickThemeSwitcherButton(
+                        testTag = "home_theme_switcher_button"
+                    )
+                    AeroToolIcon(
+                        tool = AeroTool.TOOLBOX,
+                        size = 46.dp,
+                        cornerRadius = 15.dp
+                    )
+                }
             }
         }
 
@@ -95,7 +94,7 @@ fun HomeScreen(
                 LiquidGlassSearchBar(
                     query = searchQuery,
                     onQueryChange = { searchQuery = it },
-                    placeholder = "Search ${ToolRegistry.tools.size} tools...",
+                    placeholder = "Search $totalToolCount tools...",
                     inputTestTag = "home_search_input"
                 )
                 AnimatedVisibility(visible = searchQuery.isNotBlank()) {
@@ -188,7 +187,7 @@ fun HomeScreen(
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "${ToolRegistry.tools.size} tools · ${categories.size} categories · Offline-ready",
+                            text = "$totalToolCount tools · ${categories.size} categories · Offline-ready",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -199,51 +198,6 @@ fun HomeScreen(
                         size = 56.dp,
                         cornerRadius = 18.dp
                     )
-                }
-            }
-        }
-
-        // Native Android Home Screen Widgets Frosted Card
-        item {
-            LiquidGlassCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("home_widgets_card"),
-                cornerRadius = 22.dp,
-                onClick = { showWidgetGuideSheet = true },
-                contentPadding = PaddingValues(18.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    AeroToolIcon(
-                        tool = AeroTool.WIDGETS,
-                        size = 46.dp,
-                        cornerRadius = 14.dp
-                    )
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Native Android Widgets",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "Place interactive widgets directly on your Home Screen",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    FilledTonalButton(
-                        onClick = { showWidgetGuideSheet = true },
-                        shape = RoundedCornerShape(14.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                    ) {
-                        Text("Guide", style = MaterialTheme.typography.labelMedium)
-                    }
                 }
             }
         }
@@ -259,7 +213,7 @@ fun HomeScreen(
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                for (chunk in quickTools.chunked(2)) {
+                for (chunk in quickToolRows) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -331,7 +285,7 @@ fun HomeScreen(
         // Frosted Glass Categories Grid backed by ToolRegistry
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                for (chunk in categories.chunked(2)) {
+                for (chunk in categoryRows) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -389,86 +343,6 @@ fun CategoryCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun HomeScreenWidgetGuideSheet(
-    onDismiss: () -> Unit,
-    context: Context
-) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = liquidGlassSheetContainerColor()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(24.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                AeroToolIcon(
-                    tool = AeroTool.WIDGETS,
-                    size = 44.dp,
-                    cornerRadius = 14.dp
-                )
-                Text(
-                    text = "Android Home Screen Widgets",
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = "AeroKit tools live directly on your device's home screen as native widgets. You can place, resize, and interact with them anytime.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            LiquidGlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 18.dp,
-                contentPadding = PaddingValues(16.dp)
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = "How to add widgets:",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("1. Go to your Android Home Screen.", style = MaterialTheme.typography.bodySmall)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text("2. Long-press any empty area or the AeroKit icon.", style = MaterialTheme.typography.bodySmall)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text("3. Tap 'Widgets' from the popup menu.", style = MaterialTheme.typography.bodySmall)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text("4. Select 'AeroKit' and drag your desired widget to your screen.", style = MaterialTheme.typography.bodySmall)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text("5. Resize the widget to 1x1, 2x1, 2x2, or 4x2 as supported.", style = MaterialTheme.typography.bodySmall)
-                }
-            }
-
-            Spacer(modifier = Modifier.height(22.dp))
-
-            Button(
-                onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Text("Got it")
-            }
-            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }

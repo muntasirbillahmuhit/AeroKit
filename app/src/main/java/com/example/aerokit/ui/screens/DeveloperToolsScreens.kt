@@ -29,16 +29,12 @@ import com.example.aerokit.data.WidgetDataRepository
 import com.example.aerokit.ui.icons.AeroTool
 import com.example.aerokit.ui.theme.LiquidGlassCard
 import com.example.aerokit.ui.theme.LiquidGlassChip
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.EncodeHintType
-import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.nio.charset.StandardCharsets
-import java.security.SecureRandom
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -145,7 +141,7 @@ fun QrGeneratorScreen(onBackClick: () -> Unit) {
     var savedMsg by remember { mutableStateOf<String?>(null) }
 
     val qrBitmap = remember(content) {
-        if (content.isBlank()) null else generateQrBitmap(content, 512)
+        if (content.isBlank()) null else generateQrCodeBitmap(content, 512, margin = 1)
     }
 
     val exportQrLauncher = rememberLauncherForActivityResult(
@@ -217,92 +213,6 @@ fun QrGeneratorScreen(onBackClick: () -> Unit) {
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                         }
-                    }
-                }
-            }
-        }
-    }
-}
-
-private fun generateQrBitmap(text: String, sizePx: Int): Bitmap? {
-    return try {
-        val hints = mapOf(EncodeHintType.MARGIN to 1)
-        val matrix = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, sizePx, sizePx, hints)
-        val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-        for (x in 0 until sizePx) {
-            for (y in 0 until sizePx) {
-                bmp.setPixel(
-                    x,
-                    y,
-                    if (matrix.get(x, y)) android.graphics.Color.BLACK else android.graphics.Color.WHITE
-                )
-            }
-        }
-        bmp
-    } catch (_: Exception) {
-        null
-    }
-}
-
-@Composable
-fun PasswordGeneratorScreen(onBackClick: () -> Unit) {
-    var length by rememberSaveable { mutableIntStateOf(16) }
-    var useUpper by rememberSaveable { mutableStateOf(true) }
-    var useLower by rememberSaveable { mutableStateOf(true) }
-    var useDigits by rememberSaveable { mutableStateOf(true) }
-    var useSymbols by rememberSaveable { mutableStateOf(true) }
-    var seed by rememberSaveable { mutableIntStateOf(0) }
-
-    val password = remember(length, useUpper, useLower, useDigits, useSymbols, seed) {
-        val pool = buildString {
-            if (useUpper) append("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
-            if (useLower) append("abcdefghijklmnopqrstuvwxyz")
-            if (useDigits) append("0123456789")
-            if (useSymbols) append("!@#\$%^&*()-_=+[]{}?")
-            if (isEmpty()) append("abcdefghijklmnopqrstuvwxyz0123456789")
-        }
-        val rng = SecureRandom()
-        CharArray(length) { pool[rng.nextInt(pool.length)] }.concatToString()
-    }
-
-    ToolScreenScaffold(
-        title = "Password Generator",
-        subtitle = "Cryptographically random passwords",
-        tool = AeroTool.PASSWORD_GENERATOR,
-        onBackClick = onBackClick
-    ) {
-        item {
-            CopyableOutputCard(
-                label = "Generated Password",
-                output = password,
-                monospace = true
-            )
-        }
-        item {
-            LiquidGlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 22.dp,
-                elevated = true,
-                contentPadding = PaddingValues(18.dp)
-            ) {
-                Column {
-                    Text("Length: $length characters", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
-                    Slider(
-                        value = length.toFloat(),
-                        onValueChange = { length = it.roundToInt() },
-                        valueRange = 8f..48f
-                    )
-                    CleanSwitch("Uppercase (A–Z)", useUpper) { useUpper = it }
-                    CleanSwitch("Lowercase (a–z)", useLower) { useLower = it }
-                    CleanSwitch("Digits (0–9)", useDigits) { useDigits = it }
-                    CleanSwitch("Symbols (!@#...)", useSymbols) { useSymbols = it }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Button(
-                        onClick = { seed++ },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Text("Generate New Password")
                     }
                 }
             }

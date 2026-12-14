@@ -1,8 +1,23 @@
 package com.example.aerokit.ui.screens
 
+import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.Handler
+import android.os.Looper
+import android.view.ViewGroup
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -13,12 +28,21 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.aerokit.data.SpeedTestHistoryRepository
+import com.example.aerokit.data.SpeedTestRecord
+import com.example.aerokit.ui.icons.AeroActionIcon
 import com.example.aerokit.ui.icons.AeroTool
+import com.example.aerokit.ui.icons.AeroToolIcon
+import com.example.aerokit.ui.icons.AeroVectors
+import com.example.aerokit.ui.theme.LiquidGlassBackdrop
 import com.example.aerokit.ui.theme.LiquidGlassCard
 import com.example.aerokit.ui.theme.LiquidGlassChip
 import kotlinx.coroutines.Dispatchers
@@ -26,130 +50,342 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
-import java.net.Inet4Address
-import java.net.NetworkInterface
 import java.net.URL
 import java.util.Locale
+import java.util.UUID
 
-@Composable
-fun SpeedTestScreen(onBackClick: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    var downloadMbps by remember { mutableStateOf("--") }
-    var latencyMs by remember { mutableStateOf("--") }
-    var testing by remember { mutableStateOf(false) }
-    var statusMessage by remember { mutableStateOf("Tap Start to measure live HTTPS latency and throughput.") }
+private const val SPEEDTEST_HOST = "appassets.aerokit.local"
 
-    fun runRealSpeedTest() {
-        if (testing) return
-        testing = true
-        statusMessage = "Measuring latency and download speed..."
-        scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                try {
-                    val pingStart = System.nanoTime()
-                    val pingConn = (URL("https://speed.cloudflare.com/__down?bytes=1024").openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 8000
-                        readTimeout = 8000
-                    }
-                    pingConn.inputStream.use { it.readBytes() }
-                    pingConn.disconnect()
-                    val pingDurationMs = ((System.nanoTime() - pingStart) / 1_000_000L).coerceAtLeast(1L)
+private class AeroSpeedBridge(
+    private val context: Context,
+    private val onOpenHistory: () -> Unit
+) {
+    private val mainHandler = Handler(Looper.getMainLooper())
 
-                    val dlStart = System.nanoTime()
-                    val dlConn = (URL("https://speed.cloudflare.com/__down?bytes=2000000").openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 12000
-                        readTimeout = 15000
-                    }
-                    var totalBytes = 0L
-                    val buf = ByteArray(16 * 1024)
-                    dlConn.inputStream.use { input ->
-                        while (true) {
-                            val read = input.read(buf)
-                            if (read <= 0) break
-                            totalBytes += read
-                        }
-                    }
-                    dlConn.disconnect()
-                    val elapsedSec = ((System.nanoTime() - dlStart) / 1_000_000_000.0).coerceAtLeast(0.01)
-                    val mbps = (totalBytes * 8.0) / (elapsedSec * 1_000_000.0)
-                    Triple(
-                        String.format(Locale.US, "%.1f", mbps),
-                        "${pingDurationMs} ms",
-                        "Downloaded ${totalBytes / 1024} KB in ${String.format(Locale.US, "%.2f", elapsedSec)}s"
-                    )
-                } catch (e: Exception) {
-                    Triple("--", "--", "Network unreachable: ${e.message ?: "Check internet connection"}")
-                }
+    @JavascriptInterface
+    fun getNetworkInfoJson(): String {
+        return try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            val active = cm?.activeNetwork
+            val caps = cm?.getNetworkCapabilities(active)
+            val connected = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+            val transport = when {
+                !connected || caps == null -> "Offline"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Cellular"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+                else -> "Network"
             }
-            downloadMbps = result.first
-            latencyMs = result.second
-            statusMessage = result.third
-            testing = false
+            JSONObject().apply {
+                put("connected", connected)
+                put("transport", transport)
+            }.toString()
+        } catch (_: Exception) {
+            JSONObject().apply {
+                put("connected", true)
+                put("transport", "Online")
+            }.toString()
         }
     }
 
-    ToolScreenScaffold(
-        title = "Internet Speed Test",
-        subtitle = "Live HTTPS download & latency check",
-        tool = AeroTool.SPEED_TEST,
-        onBackClick = onBackClick
+    @JavascriptInterface
+    fun saveResult(jsonPayload: String): Boolean {
+        return try {
+            val obj = JSONObject(jsonPayload)
+            val dl = obj.optDouble("downloadMbps", Double.NaN)
+            val ul = obj.optDouble("uploadMbps", Double.NaN)
+            val ping = obj.optDouble("pingMs", Double.NaN)
+            val jitter = obj.optDouble("jitterMs", 0.0)
+            val stability = if (obj.has("stabilityPercent") && !obj.isNull("stabilityPercent")) {
+                obj.optInt("stabilityPercent", -1).takeIf { it in 0..100 }
+            } else {
+                null
+            }
+            val record = SpeedTestRecord(
+                id = obj.optString("id").ifBlank { UUID.randomUUID().toString() },
+                timestampMillis = obj.optLong("timestampMillis", System.currentTimeMillis()),
+                downloadMbps = dl,
+                uploadMbps = ul,
+                pingMs = ping,
+                jitterMs = jitter,
+                stabilityPercent = stability,
+                serverName = obj.optString("serverName").ifBlank { "LibreSpeed Server" },
+                serverSponsor = obj.optString("serverSponsor", ""),
+                networkType = obj.optString("networkType").ifBlank { "Network" }
+            )
+            SpeedTestHistoryRepository.saveRecord(context, record)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    @JavascriptInterface
+    fun getHistoryCount(): Int = SpeedTestHistoryRepository.getRecords(context).size
+
+    @JavascriptInterface
+    fun openHistory() {
+        mainHandler.post { onOpenHistory() }
+    }
+
+    @JavascriptInterface
+    fun shareResults(summary: String) {
+        val clean = summary.trim()
+        if (clean.isEmpty()) return
+        mainHandler.post {
+            try {
+                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "AeroKit Internet Speed Test Results")
+                    putExtra(Intent.EXTRA_TEXT, clean)
+                }
+                val chooser = Intent.createChooser(sendIntent, "Share Speed Test Results").apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(chooser)
+            } catch (_: Exception) {}
+        }
+    }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun SpeedTestScreen(onBackClick: () -> Unit) {
+    val context = LocalContext.current
+    val webBgColor = android.graphics.Color.parseColor("#070B14")
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var showHistory by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        SpeedTestHistoryRepository.ensureLoaded(context)
+    }
+    val historyRecords by SpeedTestHistoryRepository.recordsFlow.collectAsStateWithLifecycle()
+
+    BackHandler(enabled = showHistory) {
+        showHistory = false
+    }
+
+    fun cleanupWebView(view: WebView?) {
+        val target = view ?: webViewRef ?: return
+        if (webViewRef == null && view != null) return
+        webViewRef = null
+        try {
+            target.evaluateJavascript("if (window.cleanupSpeedTest) window.cleanupSpeedTest();", null)
+            target.stopLoading()
+            target.removeJavascriptInterface("AeroBridge")
+            target.destroy()
+        } catch (_: Exception) {}
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            cleanupWebView(null)
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF070B14))
+            .statusBarsPadding()
+            .navigationBarsPadding()
     ) {
-        item {
-            LiquidGlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 26.dp,
-                elevated = true,
-                contentPadding = PaddingValues(24.dp)
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            shape = RoundedCornerShape(22.dp),
+            color = Color(0xFF121C30).copy(alpha = 0.82f),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "DOWNLOAD SPEED",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Box(
-                        modifier = Modifier
-                            .size(164.dp)
-                            .clip(RoundedCornerShape(82.dp))
-                            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = downloadMbps,
-                                style = MaterialTheme.typography.headlineLarge.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 36.sp
-                                )
-                            )
-                            Text("Mbps", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                AeroActionIcon(
+                    vector = AeroVectors.ArrowBack,
+                    contentDescription = if (showHistory) "Back to Speed Test" else "Back",
+                    tint = Color(0xFFF1F5F9),
+                    modifier = Modifier.testTag("tool_back_button"),
+                    onClick = {
+                        if (showHistory) {
+                            showHistory = false
+                        } else {
+                            webViewRef?.evaluateJavascript("if (window.cleanupSpeedTest) window.cleanupSpeedTest();", null)
+                            onBackClick()
                         }
                     }
-                    Spacer(modifier = Modifier.height(14.dp))
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                AeroToolIcon(
+                    tool = AeroTool.SPEED_TEST,
+                    size = 38.dp,
+                    cornerRadius = 12.dp
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Latency: $latencyMs",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.primary
+                        text = if (showHistory) "Speed Test History" else "Internet Speed Test",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = Color(0xFFF1F5F9),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = statusMessage,
+                        text = if (showHistory) {
+                            "Local results & network trends"
+                        } else {
+                            "LibreSpeed · Live throughput & latency"
+                        },
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = Color(0xFF94A3B8),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(modifier = Modifier.height(20.dp))
-                    Button(
-                        onClick = { runRealSpeedTest() },
-                        enabled = !testing,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp)
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+                Surface(
+                    onClick = { showHistory = !showHistory },
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (showHistory) Color(0xFF5FA4FF).copy(alpha = 0.22f) else Color.White.copy(alpha = 0.08f),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        if (showHistory) Color(0xFF5FA4FF).copy(alpha = 0.55f) else Color.White.copy(alpha = 0.14f)
+                    ),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("speed_test_history_toggle")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text(if (testing) "Testing connection..." else "Start Speed Test")
+                        Icon(
+                            imageVector = if (showHistory) AeroVectors.SpeedTest else AeroVectors.History,
+                            contentDescription = if (showHistory) "Live Test" else "View History",
+                            tint = if (showHistory) Color(0xFF5FA4FF) else Color(0xFFF1F5F9),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = if (showHistory) "Test" else "History (${historyRecords.size})",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = if (showHistory) Color(0xFF5FA4FF) else Color(0xFFF1F5F9),
+                            maxLines = 1
+                        )
                     }
+                }
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        layoutParams = ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                        setBackgroundColor(webBgColor)
+                        overScrollMode = WebView.OVER_SCROLL_NEVER
+                        isHorizontalScrollBarEnabled = false
+                        isVerticalScrollBarEnabled = false
+
+                        settings.apply {
+                            javaScriptEnabled = true
+                            domStorageEnabled = true
+                            useWideViewPort = true
+                            loadWithOverviewMode = true
+                            setSupportZoom(false)
+                            builtInZoomControls = false
+                            displayZoomControls = false
+                            cacheMode = WebSettings.LOAD_NO_CACHE
+                        }
+
+                        addJavascriptInterface(
+                            AeroSpeedBridge(
+                                context = ctx,
+                                onOpenHistory = { showHistory = true }
+                            ),
+                            "AeroBridge"
+                        )
+
+                        webViewClient = object : WebViewClient() {
+                            override fun shouldInterceptRequest(
+                                view: WebView?,
+                                request: WebResourceRequest?
+                            ): WebResourceResponse? {
+                                val uri = request?.url ?: return super.shouldInterceptRequest(view, request)
+                                if (uri.host != SPEEDTEST_HOST) {
+                                    return super.shouldInterceptRequest(view, request)
+                                }
+                                val assetName = uri.path?.trimStart('/') ?: return null
+                                val mime = when {
+                                    assetName.endsWith(".html") -> "text/html"
+                                    assetName.endsWith(".js") -> "application/javascript"
+                                    else -> "text/plain"
+                                }
+                                return try {
+                                    val stream = ctx.assets.open(assetName)
+                                    WebResourceResponse(
+                                        mime,
+                                        "UTF-8",
+                                        200,
+                                        "OK",
+                                        mapOf("Access-Control-Allow-Origin" to "*"),
+                                        stream
+                                    )
+                                } catch (_: Exception) {
+                                    null
+                                }
+                            }
+
+                            override fun onPageFinished(view: WebView?, url: String?) {
+                                super.onPageFinished(view, url)
+                                view?.setBackgroundColor(webBgColor)
+                            }
+                        }
+
+                        loadUrl("https://$SPEEDTEST_HOST/speedtest.html")
+                        webViewRef = this
+                    }
+                },
+                update = { view ->
+                    view.setBackgroundColor(webBgColor)
+                },
+                onRelease = { view ->
+                    cleanupWebView(view)
+                }
+            )
+
+            androidx.compose.animation.AnimatedVisibility(
+                visible = showHistory,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                LiquidGlassBackdrop(
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    SpeedTestHistoryPanel(
+                        records = historyRecords,
+                        onDeleteRecord = { id ->
+                            SpeedTestHistoryRepository.deleteRecord(context, id)
+                        },
+                        onClearHistory = {
+                            SpeedTestHistoryRepository.clearHistory(context)
+                        },
+                        onRunTestClick = {
+                            showHistory = false
+                        }
+                    )
                 }
             }
         }
@@ -207,8 +443,11 @@ fun WeatherScreen(onBackClick: () -> Unit) {
                     connectTimeout = 8000
                     readTimeout = 8000
                 }
-                val body = conn.inputStream.bufferedReader().use { it.readText() }
-                conn.disconnect()
+                val body = try {
+                    conn.inputStream.bufferedReader().use { it.readText() }
+                } finally {
+                    conn.disconnect()
+                }
                 val current = JSONObject(body).getJSONObject("current")
                 Result.success(
                     WeatherReport(
@@ -290,119 +529,6 @@ fun WeatherScreen(onBackClick: () -> Unit) {
                     }
                     errorMsg?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun IpInfoScreen(onBackClick: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-
-    var publicIp by remember { mutableStateOf("Checking...") }
-    var networkSummary by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
-
-    fun refreshNetworkDetails() {
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-        val active = cm?.activeNetwork
-        val caps = cm?.getNetworkCapabilities(active)
-
-        val transport = when {
-            caps == null -> "Offline"
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Cellular"
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
-            else -> "Connected"
-        }
-        val validated = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
-        val metered = cm?.isActiveNetworkMetered == true
-        val downKbps = caps?.linkDownstreamBandwidthKbps ?: 0
-
-        val localIps = try {
-            NetworkInterface.getNetworkInterfaces().toList()
-                .flatMap { it.inetAddresses.toList() }
-                .filter { !it.isLoopbackAddress && it is Inet4Address }
-                .mapNotNull { it.hostAddress }
-                .distinct()
-                .joinToString(", ")
-                .ifBlank { "Unavailable" }
-        } catch (_: Exception) {
-            "Unavailable"
-        }
-
-        networkSummary = listOf(
-            "Transport" to transport,
-            "Internet Validated" to if (validated) "Yes" else "No",
-            "Metered Connection" to if (metered) "Yes" else "No",
-            "Link Bandwidth" to if (downKbps > 0) "${downKbps / 1000} Mbps" else "Unknown",
-            "Local IPv4" to localIps
-        )
-
-        publicIp = "Fetching..."
-        scope.launch {
-            publicIp = withContext(Dispatchers.IO) {
-                try {
-                    val conn = (URL("https://api.ipify.org?format=json").openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 6000
-                        readTimeout = 6000
-                    }
-                    val body = conn.inputStream.bufferedReader().use { it.readText() }
-                    conn.disconnect()
-                    JSONObject(body).optString("ip", "Unavailable")
-                } catch (_: Exception) {
-                    "Unavailable (Offline)"
-                }
-            }
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        refreshNetworkDetails()
-    }
-
-    ToolScreenScaffold(
-        title = "IP Information",
-        subtitle = "Connection state, local & public IP",
-        tool = AeroTool.NETWORK_TOOLS,
-        onBackClick = onBackClick
-    ) {
-        item {
-            CopyableOutputCard(
-                label = "Public IP Address",
-                output = publicIp,
-                monospace = true
-            )
-        }
-
-        item {
-            LiquidGlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 22.dp,
-                elevated = true,
-                contentPadding = PaddingValues(18.dp)
-            ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    networkSummary.forEach { (key, value) ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(key, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(value, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold))
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Button(
-                        onClick = { refreshNetworkDetails() },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Text("Refresh Network Details")
                     }
                 }
             }

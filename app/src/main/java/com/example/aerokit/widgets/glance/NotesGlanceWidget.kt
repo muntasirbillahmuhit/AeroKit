@@ -1,19 +1,16 @@
 package com.example.aerokit.widgets.glance
 
 import android.content.Context
-import android.content.Intent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.*
-import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.*
 import androidx.glance.background
 import androidx.glance.layout.*
 import androidx.glance.text.*
 import androidx.glance.unit.ColorProvider
-import com.example.aerokit.MainActivity
 import com.example.aerokit.data.WidgetDataRepository
 
 class NotesGlanceWidget : GlanceAppWidget() {

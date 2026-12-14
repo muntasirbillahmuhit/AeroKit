@@ -267,11 +267,15 @@ fun ImageResizerScreen(onBackClick: () -> Unit) {
         if (destUri != null && bmp != null && w != null && h != null) {
             scope.launch(Dispatchers.IO) {
                 val resized = Bitmap.createScaledBitmap(bmp, w, h, true)
-                context.contentResolver.openOutputStream(destUri)?.use { out ->
-                    resized.compress(Bitmap.CompressFormat.PNG, 100, out)
-                }
-                withContext(Dispatchers.Main) {
-                    statusMessage = "Saved resized PNG (${w} × ${h}px)."
+                try {
+                    context.contentResolver.openOutputStream(destUri)?.use { out ->
+                        resized.compress(Bitmap.CompressFormat.PNG, 100, out)
+                    }
+                    withContext(Dispatchers.Main) {
+                        statusMessage = "Saved resized PNG (${w} × ${h}px)."
+                    }
+                } finally {
+                    if (resized !== bmp) resized.recycle()
                 }
             }
         }

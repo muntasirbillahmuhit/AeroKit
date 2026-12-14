@@ -1,6 +1,5 @@
 package com.example.aerokit.ui.screens
 
-import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -122,215 +121,12 @@ fun ClockScreen(onBackClick: () -> Unit) {
 
 @Composable
 fun StopwatchScreen(onBackClick: () -> Unit) {
-    var running by remember { mutableStateOf(false) }
-    var accumulatedMs by remember { mutableLongStateOf(0L) }
-    var startRealtime by remember { mutableLongStateOf(0L) }
-    var elapsedMs by remember { mutableLongStateOf(0L) }
-    var laps by remember { mutableStateOf(listOf<String>()) }
-
-    LaunchedEffect(running) {
-        if (running) {
-            startRealtime = SystemClock.elapsedRealtime()
-            while (running) {
-                elapsedMs = accumulatedMs + (SystemClock.elapsedRealtime() - startRealtime)
-                delay(40L)
-            }
-        }
-    }
-
-    fun formatElapsed(ms: Long): String {
-        val totalSeconds = ms / 1000
-        val minutes = totalSeconds / 60
-        val seconds = totalSeconds % 60
-        val centis = (ms % 1000) / 10
-        return String.format(Locale.US, "%02d:%02d.%02d", minutes, seconds, centis)
-    }
-
-    ToolScreenScaffold(
-        title = "Stopwatch",
-        subtitle = "Precision timing with lap splits",
-        tool = AeroTool.STOPWATCH,
-        onBackClick = onBackClick
-    ) {
-        item {
-            LiquidGlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 26.dp,
-                elevated = true,
-                contentPadding = PaddingValues(24.dp)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = formatElapsed(elapsedMs),
-                        style = MaterialTheme.typography.displayMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 46.sp
-                        )
-                    )
-                    Spacer(modifier = Modifier.height(20.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Button(
-                            onClick = {
-                                if (running) {
-                                    accumulatedMs = elapsedMs
-                                    running = false
-                                } else {
-                                    running = true
-                                }
-                            },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Text(if (running) "Pause" else "Start")
-                        }
-                        FilledTonalButton(
-                            onClick = {
-                                if (elapsedMs > 0) {
-                                    laps = listOf("Lap ${laps.size + 1} — ${formatElapsed(elapsedMs)}") + laps
-                                }
-                            },
-                            enabled = elapsedMs > 0,
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Text("Lap")
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                running = false
-                                accumulatedMs = 0L
-                                elapsedMs = 0L
-                                laps = emptyList()
-                            },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Text("Reset")
-                        }
-                    }
-                }
-            }
-        }
-
-        items(laps, key = { it }) { lap ->
-            LiquidGlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 16.dp,
-                contentPadding = PaddingValues(14.dp)
-            ) {
-                Text(
-                    text = lap,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
-                )
-            }
-        }
-    }
+    PrecisionTimerScreen(initialTab = 0, onBackClick = onBackClick)
 }
 
 @Composable
 fun CountdownTimerScreen(onBackClick: () -> Unit) {
-    var totalSeconds by rememberSaveable { mutableIntStateOf(5 * 60) }
-    var remainingSeconds by rememberSaveable { mutableIntStateOf(5 * 60) }
-    var isRunning by rememberSaveable { mutableStateOf(false) }
-
-    LaunchedEffect(isRunning) {
-        while (isRunning && remainingSeconds > 0) {
-            delay(1000L)
-            remainingSeconds -= 1
-            if (remainingSeconds == 0) {
-                isRunning = false
-            }
-        }
-    }
-
-    val display = String.format(Locale.US, "%02d:%02d", remainingSeconds / 60, remainingSeconds % 60)
-
-    ToolScreenScaffold(
-        title = "Countdown Timer",
-        subtitle = "Custom presets & quick countdown",
-        tool = AeroTool.TIMER,
-        onBackClick = onBackClick
-    ) {
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                listOf(1, 5, 10, 15, 30).forEach { mins ->
-                    LiquidGlassChip(
-                        label = "${mins}m",
-                        selected = !isRunning && totalSeconds == mins * 60 && remainingSeconds == mins * 60,
-                        onClick = {
-                            isRunning = false
-                            totalSeconds = mins * 60
-                            remainingSeconds = mins * 60
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
-
-        item {
-            LiquidGlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 26.dp,
-                elevated = true,
-                contentPadding = PaddingValues(24.dp)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = display,
-                        style = MaterialTheme.typography.displayLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 52.sp
-                        )
-                    )
-                    Spacer(modifier = Modifier.height(18.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Button(
-                            onClick = { isRunning = !isRunning },
-                            enabled = remainingSeconds > 0,
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Text(if (isRunning) "Pause" else "Start")
-                        }
-                        FilledTonalButton(
-                            onClick = {
-                                remainingSeconds += 60
-                                totalSeconds = maxOf(totalSeconds, remainingSeconds)
-                            },
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Text("+1m")
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                isRunning = false
-                                remainingSeconds = totalSeconds
-                            },
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Text("Reset")
-                        }
-                    }
-                }
-            }
-        }
-    }
+    PrecisionTimerScreen(initialTab = 1, onBackClick = onBackClick)
 }
 
 @Composable
@@ -351,7 +147,7 @@ fun PomodoroTimerScreen(onBackClick: () -> Unit) {
 
     ToolScreenScaffold(
         title = "Pomodoro Timer",
-        subtitle = "Synced with Home Screen widget",
+        subtitle = "25-minute deep focus timer",
         tool = AeroTool.POMODORO,
         onBackClick = onBackClick
     ) {
@@ -550,7 +346,7 @@ fun DailyTasksScreen(onBackClick: () -> Unit) {
 
     ToolScreenScaffold(
         title = "Daily Tasks",
-        subtitle = "Synced with Home Screen To-Do widget",
+        subtitle = "Organize your daily checklist",
         tool = AeroTool.TASKS,
         onBackClick = onBackClick
     ) {

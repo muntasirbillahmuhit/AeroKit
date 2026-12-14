@@ -17,8 +17,22 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import com.example.aerokit.data.ThemeMode
+import com.example.aerokit.data.ThemePreferences
+
+data class AeroThemeController(
+    val preferences: ThemePreferences = ThemePreferences(),
+    val isDarkTheme: Boolean = false,
+    val isSystemDark: Boolean = false,
+    val onSetThemeMode: (ThemeMode) -> Unit = {},
+    val onSetDarkModeEnabled: (Boolean) -> Unit = {},
+    val onSetFollowSystem: (Boolean) -> Unit = {},
+    val onSetDynamicColor: (Boolean) -> Unit = {}
+)
 
 val LocalAeroDarkTheme = compositionLocalOf { false }
+val LocalAeroDynamicColor = compositionLocalOf { false }
+val LocalAeroThemeController = compositionLocalOf { AeroThemeController() }
 
 private val DarkColorScheme = darkColorScheme(
     primary = AzurePrimaryDark,
@@ -64,10 +78,12 @@ private val LightColorScheme = lightColorScheme(
 fun AeroKitTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = false,
+    themeController: AeroThemeController = AeroThemeController(isDarkTheme = darkTheme),
     content: @Composable () -> Unit
 ) {
+    val supportsDynamic = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+        supportsDynamic -> {
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
@@ -77,7 +93,7 @@ fun AeroKitTheme(
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
-            val window = (view.context as Activity).window
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
             window.statusBarColor = Color.Transparent.toArgb()
             window.navigationBarColor = Color.Transparent.toArgb()
             val controller = WindowCompat.getInsetsController(window, view)
@@ -86,7 +102,11 @@ fun AeroKitTheme(
         }
     }
 
-    CompositionLocalProvider(LocalAeroDarkTheme provides darkTheme) {
+    CompositionLocalProvider(
+        LocalAeroDarkTheme provides darkTheme,
+        LocalAeroDynamicColor provides supportsDynamic,
+        LocalAeroThemeController provides themeController
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,
