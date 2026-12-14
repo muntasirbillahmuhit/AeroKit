@@ -62,6 +62,12 @@ sealed class Screen(val route: String) {
     object DeviceInfo : Screen("tool/device_info")
     object HapticTester : Screen("tool/haptic_tester")
 
+    // Device & System Category & Tools
+    object DeviceSystem : Screen("device_system")
+    object BatteryMonitor : Screen("tool/battery_monitor")
+    object StorageAnalyzer : Screen("tool/storage_analyzer")
+    object SensorTester : Screen("tool/sensor_tester")
+
     object Favorites : Screen("favorites")
     object History : Screen("history")
     object Settings : Screen("settings")

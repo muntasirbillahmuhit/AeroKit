@@ -3,14 +3,34 @@ package com.example.aerokit.ui.screens
 import android.content.Intent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,15 +47,20 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.aerokit.data.SpeedTestHistoryRepository
 import com.example.aerokit.data.SpeedTestRecord
+import com.example.aerokit.ui.components.AeroCard
+import com.example.aerokit.ui.components.AeroChip
+import com.example.aerokit.ui.components.AeroDialog
+import com.example.aerokit.ui.components.AeroDivider
+import com.example.aerokit.ui.components.AeroEmptyState
+import com.example.aerokit.ui.components.AeroPrimaryButton
+import com.example.aerokit.ui.components.AeroSecondaryButton
 import com.example.aerokit.ui.icons.AeroActionIcon
-import com.example.aerokit.ui.icons.AeroTool
-import com.example.aerokit.ui.icons.AeroToolIcon
 import com.example.aerokit.ui.icons.AeroVectors
-import com.example.aerokit.ui.theme.LiquidGlassCard
-import com.example.aerokit.ui.theme.LiquidGlassChip
-import com.example.aerokit.ui.theme.LiquidGlassDialog
+import com.example.aerokit.ui.theme.AeroMonoFontFamily
+import com.example.aerokit.ui.theme.AeroThemeTokens
 import kotlin.math.max
 
 @Composable
@@ -45,9 +70,10 @@ fun SpeedTestHistoryPanel(
     onClearHistory: () -> Unit,
     onRunTestClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(top = 6.dp, bottom = 36.dp)
+    contentPadding: PaddingValues = PaddingValues(top = 8.dp, bottom = 36.dp)
 ) {
     val context = LocalContext.current
+    val palette = AeroThemeTokens.palette
     var selectedFilter by remember { mutableStateOf("All") }
     var showClearDialog by remember { mutableStateOf(false) }
 
@@ -84,41 +110,36 @@ fun SpeedTestHistoryPanel(
     }
 
     if (showClearDialog) {
-        LiquidGlassDialog(onDismissRequest = { showClearDialog = false }) {
+        AeroDialog(onDismissRequest = { showClearDialog = false }) {
             Text(
                 text = "Clear speed test history?",
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface
+                color = palette.textPrimary
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = "This permanently removes all ${records.size} saved speed test measurements from this device.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = palette.textSecondary
             )
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(16.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton(
+                AeroSecondaryButton(
                     onClick = { showClearDialog = false },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp)
+                    modifier = Modifier.weight(1f)
                 ) {
                     Text("Cancel")
                 }
-                Button(
+                AeroPrimaryButton(
                     onClick = {
                         showClearDialog = false
                         onClearHistory()
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError
-                    ),
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp)
+                    useAccent = true,
+                    modifier = Modifier.weight(1f)
                 ) {
                     Text("Clear All")
                 }
@@ -133,49 +154,16 @@ fun SpeedTestHistoryPanel(
                 .padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center
         ) {
-            LiquidGlassCard(
+            AeroEmptyState(
+                icon = AeroVectors.SpeedTest,
+                title = "No saved speed tests yet",
+                message = "Completed LibreSpeed runs are automatically saved locally so you can track throughput and latency.",
+                actionLabel = if (onRunTestClick != null) "Run Speed Test" else null,
+                onAction = onRunTestClick,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 520.dp),
-                cornerRadius = 26.dp,
-                elevated = true,
-                contentPadding = PaddingValues(28.dp)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    AeroToolIcon(
-                        tool = AeroTool.SPEED_TEST,
-                        size = 56.dp,
-                        cornerRadius = 18.dp
-                    )
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Text(
-                        text = "No saved speed tests yet",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "Completed LibreSpeed runs are automatically saved locally so you can track download, upload, and latency over time.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (onRunTestClick != null) {
-                        Spacer(modifier = Modifier.height(18.dp))
-                        Button(
-                            onClick = onRunTestClick,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("history_run_speed_test_btn"),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Text("Run Speed Test")
-                        }
-                    }
-                }
-            }
+                    .widthIn(max = 520.dp)
+                    .testTag("history_run_speed_test_btn")
+            )
         }
         return
     }
@@ -185,17 +173,15 @@ fun SpeedTestHistoryPanel(
             .fillMaxSize()
             .padding(horizontal = 16.dp),
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Overview Metrics Card
         item {
-            LiquidGlassCard(
+            AeroCard(
                 modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 24.dp,
-                elevated = true,
-                contentPadding = PaddingValues(18.dp)
+                cornerRadius = 18.dp,
+                contentPadding = PaddingValues(16.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -204,55 +190,56 @@ fun SpeedTestHistoryPanel(
                         Column {
                             Text(
                                 text = "PERFORMANCE OVERVIEW",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.primary
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = AeroMonoFontFamily,
+                                    letterSpacing = 1.sp
+                                ),
+                                color = palette.accent
                             )
                             Text(
                                 text = "${summary.totalTests} saved ${if (summary.totalTests == 1) "test" else "tests"}",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = palette.textPrimary
                             )
                         }
                         TextButton(
                             onClick = { showClearDialog = true },
+                            colors = ButtonDefaults.textButtonColors(contentColor = palette.accent),
                             modifier = Modifier.testTag("clear_speed_history_button")
                         ) {
-                            Text("Clear All", color = MaterialTheme.colorScheme.error)
+                            Text("Clear All")
                         }
                     }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OverviewStatBox(
+                        AeroStatBox(
                             label = "Avg Down",
                             value = "${SpeedTestHistoryRepository.formatSpeed(summary.avgDownloadMbps)} Mbps",
-                            accent = Color(0xFF38BDF8),
+                            highlightAccent = true,
                             modifier = Modifier.weight(1f)
                         )
-                        OverviewStatBox(
+                        AeroStatBox(
                             label = "Peak Down",
                             value = "${SpeedTestHistoryRepository.formatSpeed(summary.maxDownloadMbps)} Mbps",
-                            accent = Color(0xFF34D399),
                             modifier = Modifier.weight(1f)
                         )
                     }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OverviewStatBox(
+                        AeroStatBox(
                             label = "Avg Up",
                             value = "${SpeedTestHistoryRepository.formatSpeed(summary.avgUploadMbps)} Mbps",
-                            accent = Color(0xFFA78BFA),
                             modifier = Modifier.weight(1f)
                         )
-                        OverviewStatBox(
+                        AeroStatBox(
                             label = "Avg Ping",
                             value = "${SpeedTestHistoryRepository.formatLatency(summary.avgPingMs)} ms",
-                            accent = Color(0xFF2DD4BF),
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -260,7 +247,6 @@ fun SpeedTestHistoryPanel(
             }
         }
 
-        // Network filter chips when more than 1 transport exists
         if (availableFilters.size > 2) {
             item {
                 LazyRow(
@@ -268,7 +254,7 @@ fun SpeedTestHistoryPanel(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(availableFilters) { filter ->
-                        LiquidGlassChip(
+                        AeroChip(
                             label = filter,
                             selected = selectedFilter == filter,
                             onClick = { selectedFilter = filter }
@@ -278,17 +264,19 @@ fun SpeedTestHistoryPanel(
             }
         }
 
-        // Performance Over Time Trend Chart
         item {
             SpeedTrendChartCard(records = filteredRecords)
         }
 
         item {
             Text(
-                text = "Saved Runs (${filteredRecords.size})",
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 2.dp, start = 4.dp)
+                text = "SAVED RUNS [${filteredRecords.size}]",
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontFamily = AeroMonoFontFamily,
+                    letterSpacing = 1.sp
+                ),
+                color = palette.textSecondary,
+                modifier = Modifier.padding(top = 2.dp, start = 2.dp)
             )
         }
 
@@ -303,40 +291,8 @@ fun SpeedTestHistoryPanel(
 }
 
 @Composable
-private fun OverviewStatBox(
-    label: String,
-    value: String,
-    accent: Color,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        color = accent.copy(alpha = 0.11f),
-        border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.28f))
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            Text(
-                text = label.uppercase(),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
 private fun SpeedTrendChartCard(records: List<SpeedTestRecord>) {
+    val palette = AeroThemeTokens.palette
     val chronological = remember(records) {
         records.take(20).reversed()
     }
@@ -345,16 +301,15 @@ private fun SpeedTrendChartCard(records: List<SpeedTestRecord>) {
         max(5.0, peak * 1.15)
     }
 
-    val dlColor = Color(0xFF38BDF8)
-    val ulColor = Color(0xFFA78BFA)
+    val dlColor = palette.accent
+    val ulColor = palette.textPrimary
 
-    LiquidGlassCard(
+    AeroCard(
         modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 24.dp,
-        elevated = true,
-        contentPadding = PaddingValues(18.dp)
+        cornerRadius = 18.dp,
+        contentPadding = PaddingValues(16.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -362,13 +317,16 @@ private fun SpeedTrendChartCard(records: List<SpeedTestRecord>) {
             ) {
                 Text(
                     text = "SPEED OVER TIME",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.primary
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = AeroMonoFontFamily,
+                        letterSpacing = 1.sp
+                    ),
+                    color = palette.textSecondary
                 )
                 Text(
                     text = "Last ${chronological.size} ${if (chronological.size == 1) "run" else "runs"}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = AeroMonoFontFamily),
+                    color = palette.textSecondary
                 )
             }
 
@@ -381,17 +339,17 @@ private fun SpeedTrendChartCard(records: List<SpeedTestRecord>) {
                 Spacer(modifier = Modifier.weight(1f))
                 Text(
                     text = "Max ${SpeedTestHistoryRepository.formatSpeed(maxSpeed)} Mbps",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = AeroMonoFontFamily),
+                    color = palette.textSecondary
                 )
             }
 
-            val gridLineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+            val gridLineColor = palette.divider
 
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(148.dp)
+                    .height(140.dp)
             ) {
                 val w = size.width
                 val h = size.height
@@ -401,7 +359,7 @@ private fun SpeedTrendChartCard(records: List<SpeedTestRecord>) {
                 val plotW = (w - padX * 2f).coerceAtLeast(1f)
                 val plotH = (h - padTop - padBottom).coerceAtLeast(1f)
 
-                val dashEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
+                val dashEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
                 for (step in 0..2) {
                     val y = padTop + (plotH * step / 2f)
                     drawLine(
@@ -439,7 +397,7 @@ private fun SpeedTrendChartCard(records: List<SpeedTestRecord>) {
                     drawPath(
                         path = dlFillPath,
                         brush = Brush.verticalGradient(
-                            colors = listOf(dlColor.copy(alpha = 0.28f), Color.Transparent),
+                            colors = listOf(dlColor.copy(alpha = 0.20f), Color.Transparent),
                             startY = padTop,
                             endY = padTop + plotH
                         )
@@ -452,7 +410,7 @@ private fun SpeedTrendChartCard(records: List<SpeedTestRecord>) {
                     drawPath(
                         path = dlStroke,
                         color = dlColor,
-                        style = Stroke(width = 5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                        style = Stroke(width = 4.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
                     )
 
                     val ulStroke = Path().apply {
@@ -462,17 +420,17 @@ private fun SpeedTrendChartCard(records: List<SpeedTestRecord>) {
                     drawPath(
                         path = ulStroke,
                         color = ulColor,
-                        style = Stroke(width = 4.2f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                        style = Stroke(width = 3.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
                     )
                 }
 
                 dlPoints.forEach { pt ->
-                    drawCircle(color = dlColor, radius = 6.5f, center = pt)
-                    drawCircle(color = Color.White, radius = 2.8f, center = pt)
+                    drawCircle(color = dlColor, radius = 6f, center = pt)
+                    drawCircle(color = Color.White, radius = 2.5f, center = pt)
                 }
                 ulPoints.forEach { pt ->
-                    drawCircle(color = ulColor, radius = 5.5f, center = pt)
-                    drawCircle(color = Color.White, radius = 2.2f, center = pt)
+                    drawCircle(color = ulColor, radius = 5f, center = pt)
+                    drawCircle(color = palette.surface, radius = 2f, center = pt)
                 }
             }
 
@@ -480,7 +438,7 @@ private fun SpeedTrendChartCard(records: List<SpeedTestRecord>) {
                 Text(
                     text = "Run another speed test to draw multi-point performance trends.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = palette.textSecondary
                 )
             }
         }
@@ -489,6 +447,7 @@ private fun SpeedTrendChartCard(records: List<SpeedTestRecord>) {
 
 @Composable
 private fun LegendDot(color: Color, label: String) {
+    val palette = AeroThemeTokens.palette
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -501,8 +460,8 @@ private fun LegendDot(color: Color, label: String) {
         )
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MaterialTheme.typography.labelSmall.copy(fontFamily = AeroMonoFontFamily),
+            color = palette.textSecondary
         )
     }
 }
@@ -513,12 +472,13 @@ private fun SpeedTestHistoryRecordCard(
     onShare: () -> Unit,
     onDelete: () -> Unit
 ) {
-    LiquidGlassCard(
+    val palette = AeroThemeTokens.palette
+    AeroCard(
         modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 22.dp,
-        contentPadding = PaddingValues(16.dp)
+        cornerRadius = 16.dp,
+        contentPadding = PaddingValues(14.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -529,21 +489,26 @@ private fun SpeedTestHistoryRecordCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(palette.surfaceSecondary)
+                                .border(1.dp, palette.divider, RoundedCornerShape(6.dp))
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
                         ) {
                             Text(
-                                text = record.networkType,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                text = record.networkType.uppercase(),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = AeroMonoFontFamily,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = palette.accent
                             )
                         }
                         Text(
                             text = SpeedTestHistoryRepository.formatTimestamp(record.timestampMillis),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = AeroMonoFontFamily),
+                            color = palette.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -555,8 +520,8 @@ private fun SpeedTestHistoryRecordCard(
                         } else {
                             record.serverName
                         },
-                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -566,44 +531,43 @@ private fun SpeedTestHistoryRecordCard(
                     AeroActionIcon(
                         vector = AeroVectors.Share,
                         contentDescription = "Share result",
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = palette.textPrimary,
                         onClick = onShare
                     )
                     AeroActionIcon(
                         vector = AeroVectors.Delete,
                         contentDescription = "Delete result",
-                        tint = MaterialTheme.colorScheme.error,
+                        tint = palette.accent,
                         onClick = onDelete
                     )
                 }
             }
+
+            AeroDivider()
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 MetricCell(
-                    label = "Download",
+                    label = "DOWN",
                     value = "${SpeedTestHistoryRepository.formatSpeed(record.downloadMbps)} Mbps",
-                    accent = Color(0xFF38BDF8),
+                    highlight = true,
                     modifier = Modifier.weight(1f)
                 )
                 MetricCell(
-                    label = "Upload",
+                    label = "UP",
                     value = "${SpeedTestHistoryRepository.formatSpeed(record.uploadMbps)} Mbps",
-                    accent = Color(0xFFA78BFA),
                     modifier = Modifier.weight(1f)
                 )
                 MetricCell(
-                    label = "Ping",
+                    label = "PING",
                     value = "${SpeedTestHistoryRepository.formatLatency(record.pingMs)} ms",
-                    accent = Color(0xFF2DD4BF),
                     modifier = Modifier.weight(0.85f)
                 )
                 MetricCell(
-                    label = "Jitter",
+                    label = "JITTER",
                     value = "${SpeedTestHistoryRepository.formatLatency(record.jitterMs)} ms",
-                    accent = Color(0xFF34D399),
                     modifier = Modifier.weight(0.85f)
                 )
             }
@@ -611,8 +575,8 @@ private fun SpeedTestHistoryRecordCard(
             record.stabilityPercent?.let { stab ->
                 Text(
                     text = "Stability: $stab%",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = AeroMonoFontFamily),
+                    color = palette.textSecondary
                 )
             }
         }
@@ -623,19 +587,26 @@ private fun SpeedTestHistoryRecordCard(
 private fun MetricCell(
     label: String,
     value: String,
-    accent: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    highlight: Boolean = false
 ) {
+    val palette = AeroThemeTokens.palette
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = accent
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = AeroMonoFontFamily,
+                fontSize = 10.sp
+            ),
+            color = if (highlight) palette.accent else palette.textSecondary
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontFamily = AeroMonoFontFamily,
+                fontWeight = FontWeight.Bold
+            ),
+            color = palette.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

@@ -1,70 +1,146 @@
 package com.example.aerokit.ui.screens
 
 import android.annotation.SuppressLint
-import android.graphics.Color
 import android.view.ViewGroup
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.aerokit.data.FavoritesRepository
+import com.example.aerokit.ui.components.AeroTopBar
+import com.example.aerokit.ui.icons.AeroTool
+import com.example.aerokit.ui.theme.AeroThemeTokens
+import com.example.aerokit.ui.theme.LocalAeroDarkTheme
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun CalculatorScreen() {
-    val bgColor = Color.parseColor("#15171B")
+fun CalculatorScreen(
+    onBackClick: (() -> Unit)? = null
+) {
+    val context = LocalContext.current
+    val palette = AeroThemeTokens.palette
+    val darkTheme = LocalAeroDarkTheme.current
+    val bgInt = palette.background.toArgb()
 
-    Box(
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var isLoaded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(context) {
+        FavoritesRepository.ensureLoaded(context)
+    }
+    val favoriteIds by FavoritesRepository.favoriteIdsFlow.collectAsStateWithLifecycle()
+
+    LaunchedEffect(darkTheme, isLoaded, webViewRef) {
+        val view = webViewRef ?: return@LaunchedEffect
+        if (isLoaded) {
+            view.evaluateJavascript(
+                "if (window.applyAeroTheme) window.applyAeroTheme($darkTheme);",
+                null
+            )
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            try {
+                webViewRef?.destroy()
+            } catch (_: Exception) {}
+            webViewRef = null
+        }
+    }
+
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(androidx.compose.ui.graphics.Color(0xFF15171B))
-            .systemBarsPadding()
+            .background(palette.background)
+            .navigationBarsPadding()
     ) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { context ->
-                WebView(context).apply {
-                    layoutParams = ViewGroup.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                    )
-                    setBackgroundColor(bgColor)
-                    isVerticalScrollBarEnabled = false
-                    isHorizontalScrollBarEnabled = false
-                    overScrollMode = WebView.OVER_SCROLL_NEVER
+        if (onBackClick != null) {
+            AeroTopBar(
+                title = "Scientific Calculator",
+                subtitle = "FX-991CW PRECISION ENGINE",
+                tool = AeroTool.SCIENTIFIC_CALCULATOR,
+                onBackClick = onBackClick,
+                isFavorite = favoriteIds.contains("scientific_calculator"),
+                onToggleFavorite = {
+                    FavoritesRepository.toggleFavorite(context, "scientific_calculator")
+                },
+                showThemeSwitcher = true
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (onBackClick == null) Modifier.systemBarsPadding() else Modifier)
+        ) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        layoutParams = ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                        setBackgroundColor(bgInt)
+                        isVerticalScrollBarEnabled = false
+                        isHorizontalScrollBarEnabled = false
+                        overScrollMode = WebView.OVER_SCROLL_NEVER
 
-                    settings.apply {
-                        javaScriptEnabled = true
-                        domStorageEnabled = true
-                        loadWithOverviewMode = true
-                        useWideViewPort = true
-                        setSupportZoom(false)
-                        builtInZoomControls = false
-                        displayZoomControls = false
-                        cacheMode = WebSettings.LOAD_DEFAULT
-                    }
-
-                    webViewClient = object : WebViewClient() {
-                        override fun onPageFinished(view: WebView?, url: String?) {
-                            super.onPageFinished(view, url)
-                            view?.setBackgroundColor(bgColor)
+                        settings.apply {
+                            javaScriptEnabled = true
+                            domStorageEnabled = true
+                            loadWithOverviewMode = true
+                            useWideViewPort = true
+                            setSupportZoom(false)
+                            builtInZoomControls = false
+                            displayZoomControls = false
+                            cacheMode = WebSettings.LOAD_DEFAULT
                         }
-                    }
 
-                    loadUrl("file:///android_asset/calculator.html")
+                        webViewClient = object : WebViewClient() {
+                            override fun onPageFinished(view: WebView?, url: String?) {
+                                super.onPageFinished(view, url)
+                                view?.setBackgroundColor(bgInt)
+                                isLoaded = true
+                                view?.evaluateJavascript(
+                                    "if (window.applyAeroTheme) window.applyAeroTheme($darkTheme);",
+                                    null
+                                )
+                            }
+                        }
+
+                        loadUrl("file:///android_asset/calculator.html")
+                        webViewRef = this
+                    }
+                },
+                update = { webView ->
+                    webView.setBackgroundColor(bgInt)
+                },
+                onRelease = { webView ->
+                    if (webViewRef === webView) {
+                        webViewRef = null
+                        isLoaded = false
+                    }
+                    webView.destroy()
                 }
-            },
-            update = { webView ->
-                webView.setBackgroundColor(bgColor)
-            },
-            onRelease = { webView ->
-                webView.destroy()
-            }
-        )
+            )
+        }
     }
 }

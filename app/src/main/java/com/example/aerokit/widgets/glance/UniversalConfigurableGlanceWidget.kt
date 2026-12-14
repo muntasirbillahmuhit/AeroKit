@@ -49,7 +49,7 @@ class UniversalConfigurableGlanceWidget : GlanceAppWidget() {
             "notes" -> "developer"
             "todo" -> "productivity"
             "battery" -> "explore"
-            "weather" -> "network"
+            "weather" -> "tool/weather"
             "devtools" -> "developer"
             else -> "explore"
         }

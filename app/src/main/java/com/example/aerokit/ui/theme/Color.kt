@@ -1,31 +1,76 @@
 package com.example.aerokit.ui.theme
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
-// Restrained iOS Liquid Glass inspired palette
-val AzurePrimary = Color(0xFF1D6FF2)
-val AzurePrimaryDark = Color(0xFF5FA4FF)
-val IndigoAccent = Color(0xFF4F5FEF)
-val TealAccent = Color(0xFF0E9F8B)
+// Light Theme Tokens (Monochrome Industrial Minimalism)
+val AeroLightBackground = Color(0xFFF5F5F3)
+val AeroLightSurface = Color(0xFFFFFFFF)
+val AeroLightSurfaceSecondary = Color(0xFFEBEBE8)
+val AeroLightTextPrimary = Color(0xFF111111)
+val AeroLightTextSecondary = Color(0xFF777777)
+val AeroLightDivider = Color(0xFFDADADA)
+val AeroLightAccent = Color(0xFFE53935)
 
-// Canvas bases
-val LightBg = Color(0xFFEFF4FB)
-val LightBgBottom = Color(0xFFF7FAFF)
-val LightSurface = Color(0xFFFFFFFF)
-val LightSurfaceVariant = Color(0xFFE5ECF7)
+// Dark Theme Tokens (Monochrome Industrial Minimalism)
+val AeroDarkBackground = Color(0xFF101010)
+val AeroDarkSurface = Color(0xFF191919)
+val AeroDarkSurfaceSecondary = Color(0xFF242424)
+val AeroDarkTextPrimary = Color(0xFFFFFFFF)
+val AeroDarkTextSecondary = Color(0xFF999999)
+val AeroDarkDivider = Color(0xFF333333)
+val AeroDarkAccent = Color(0xFFFF453A)
 
-val DarkBg = Color(0xFF090E18)
-val DarkBgBottom = Color(0xFF101829)
-val DarkSurface = Color(0xFF151E2E)
-val DarkSurfaceVariant = Color(0xFF1E293D)
+// Functional instrument semantics (kept disciplined & high-contrast)
+val AeroInstrumentGreenLight = Color(0xFF15803D)
+val AeroInstrumentGreenDark = Color(0xFF22C55E)
+val AeroInstrumentAmberLight = Color(0xFFB45309)
+val AeroInstrumentAmberDark = Color(0xFFF59E0B)
 
-// High-contrast ink tokens
-val TextDark = Color(0xFF0F172A)
-val TextLight = Color(0xFFF1F5F9)
-val MutedDark = Color(0xFF55637A)
-val MutedLight = Color(0xFF94A3B8)
+// Legacy aliases retained solely for compatibility with existing AppWidget color references
+val AeroCyan = AeroDarkAccent
+val AeroBlue = AeroLightTextPrimary
+val AeroIndigo = AeroLightTextSecondary
 
-// Legacy aliases kept for compatibility
-val PurplePrimary = AzurePrimary
-val PurplePrimaryVariant = AzurePrimaryDark
-val BlueAccent = IndigoAccent
+@Immutable
+data class AeroPalette(
+    val isDark: Boolean,
+    val background: Color,
+    val surface: Color,
+    val surfaceSecondary: Color,
+    val textPrimary: Color,
+    val textSecondary: Color,
+    val divider: Color,
+    val accent: Color,
+    val onAccent: Color,
+    val instrumentOk: Color,
+    val instrumentWarn: Color
+)
+
+val LightAeroPalette = AeroPalette(
+    isDark = false,
+    background = AeroLightBackground,
+    surface = AeroLightSurface,
+    surfaceSecondary = AeroLightSurfaceSecondary,
+    textPrimary = AeroLightTextPrimary,
+    textSecondary = AeroLightTextSecondary,
+    divider = AeroLightDivider,
+    accent = AeroLightAccent,
+    onAccent = Color.White,
+    instrumentOk = AeroInstrumentGreenLight,
+    instrumentWarn = AeroInstrumentAmberLight
+)
+
+val DarkAeroPalette = AeroPalette(
+    isDark = true,
+    background = AeroDarkBackground,
+    surface = AeroDarkSurface,
+    surfaceSecondary = AeroDarkSurfaceSecondary,
+    textPrimary = AeroDarkTextPrimary,
+    textSecondary = AeroDarkTextSecondary,
+    divider = AeroDarkDivider,
+    accent = AeroDarkAccent,
+    onAccent = Color.White,
+    instrumentOk = AeroInstrumentGreenDark,
+    instrumentWarn = AeroInstrumentAmberDark
+)

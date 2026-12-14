@@ -1,728 +1,614 @@
 package com.example.aerokit.ui.screens
 
-import android.content.Context
-import android.os.Build
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
-import android.view.HapticFeedbackConstants
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.aerokit.data.AccelerometerSignalProcessor
+import com.example.aerokit.data.FavoritesRepository
+import com.example.aerokit.data.VibrationMeterMode
+import com.example.aerokit.ui.components.AeroCard
+import com.example.aerokit.ui.components.AeroChip
+import com.example.aerokit.ui.components.AeroDivider
+import com.example.aerokit.ui.components.AeroPrimaryButton
+import com.example.aerokit.ui.components.AeroSecondaryButton
+import com.example.aerokit.ui.components.AeroSlider
+import com.example.aerokit.ui.components.AeroTopBar
 import com.example.aerokit.ui.icons.AeroTool
-import com.example.aerokit.ui.theme.LiquidGlassCard
-import com.example.aerokit.ui.theme.LiquidGlassChip
-import kotlinx.coroutines.delay
+import com.example.aerokit.ui.icons.AeroVectors
+import com.example.aerokit.ui.theme.AeroMonoFontFamily
+import com.example.aerokit.ui.theme.AeroThemeTokens
+import com.example.aerokit.ui.theme.LocalAeroDarkTheme
+import com.example.aerokit.viewmodel.VibrationMeterUiState
+import com.example.aerokit.viewmodel.VibrationMeterViewModel
 import java.util.Locale
-import kotlin.math.roundToInt
+import kotlin.math.abs
 
-data class VibrationPatternPreset(
-    val id: String,
-    val name: String,
-    val description: String,
-    val timings: LongArray,
-    val amplitudes: IntArray
-)
-
-data class VibratorCapabilities(
-    val hasVibrator: Boolean,
-    val actuatorCount: Int,
-    val hasAmplitudeControl: Boolean,
-    val resonantFrequencyHz: Float?,
-    val qFactor: Float?,
-    val supportedPrimitives: List<Pair<String, Boolean>>
-)
-
-val DIAGNOSTIC_PATTERNS: List<VibrationPatternPreset> = listOf(
-    VibrationPatternPreset(
-        id = "heartbeat",
-        name = "Heartbeat",
-        description = "Double-pulse lub-dub motor cadence",
-        timings = longArrayOf(0, 75, 95, 130, 420),
-        amplitudes = intArrayOf(0, 210, 0, 255, 0)
-    ),
-    VibrationPatternPreset(
-        id = "sos_morse",
-        name = "SOS Morse",
-        description = "··· --- ··· distress cadence",
-        timings = longArrayOf(0, 100, 90, 100, 90, 100, 240, 280, 90, 280, 90, 280, 240, 100, 90, 100, 90, 100),
-        amplitudes = intArrayOf(0, 220, 0, 220, 0, 220, 0, 255, 0, 255, 0, 255, 0, 220, 0, 220, 0, 220)
-    ),
-    VibrationPatternPreset(
-        id = "ramp_up",
-        name = "Intensity Ramp",
-        description = "Stepwise 25% → 50% → 75% → 100% torque test",
-        timings = longArrayOf(0, 120, 40, 120, 40, 120, 40, 160),
-        amplitudes = intArrayOf(0, 64, 0, 128, 0, 192, 0, 255)
-    ),
-    VibrationPatternPreset(
-        id = "double_click",
-        name = "Double Click",
-        description = "Crisp UI confirmation double-tap",
-        timings = longArrayOf(0, 35, 65, 45),
-        amplitudes = intArrayOf(0, 200, 0, 255)
-    ),
-    VibrationPatternPreset(
-        id = "alarm_buzz",
-        name = "Alarm Buzz",
-        description = "High-power sustained pulse series",
-        timings = longArrayOf(0, 260, 140, 260, 140, 260),
-        amplitudes = intArrayOf(0, 255, 0, 255, 0, 255)
-    )
-)
-
-fun buildCustomSequenceWaveform(
-    steps: List<Boolean>,
-    stepDurationMs: Long,
-    amplitude: Int
-): Pair<LongArray, IntArray> {
-    if (steps.isEmpty()) return longArrayOf(0L) to intArrayOf(0)
-    val safeDur = stepDurationMs.coerceIn(20L, 1000L)
-    val safeAmp = amplitude.coerceIn(1, 255)
-
-    val timings = LongArray(steps.size + 1)
-    val amplitudes = IntArray(steps.size + 1)
-    timings[0] = 0L
-    amplitudes[0] = 0
-    steps.forEachIndexed { idx, active ->
-        timings[idx + 1] = safeDur
-        amplitudes[idx + 1] = if (active) safeAmp else 0
-    }
-    return timings to amplitudes
-}
-
-fun formatWaveformSummary(timings: LongArray): String {
-    val total = timings.sum()
-    return "$total ms · ${timings.size} segments"
-}
-
-@Suppress("DEPRECATION")
-private fun resolveVibrator(context: Context): Pair<Vibrator?, Int> {
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        val manager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
-        val count = manager?.vibratorIds?.size ?: 0
-        manager?.defaultVibrator to count
-    } else {
-        val vib = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-        val count = if (vib?.hasVibrator() == true) 1 else 0
-        vib to count
-    }
-}
-
-private fun inspectCapabilities(vibrator: Vibrator?, actuatorCount: Int): VibratorCapabilities {
-    if (vibrator == null || !vibrator.hasVibrator()) {
-        return VibratorCapabilities(
-            hasVibrator = false,
-            actuatorCount = 0,
-            hasAmplitudeControl = false,
-            resonantFrequencyHz = null,
-            qFactor = null,
-            supportedPrimitives = emptyList()
-        )
-    }
-
-    val hasAmplitude = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && vibrator.hasAmplitudeControl()
-
-    var resonantHz: Float? = null
-    var qFactor: Float? = null
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-        val freq = vibrator.resonantFrequency
-        if (!freq.isNaN() && freq > 0f) resonantHz = freq
-        val q = vibrator.qFactor
-        if (!q.isNaN() && q > 0f) qFactor = q
-    }
-
-    val primitives = mutableListOf<Pair<String, Boolean>>()
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        val rChecks = listOf(
-            "Click" to VibrationEffect.Composition.PRIMITIVE_CLICK,
-            "Tick" to VibrationEffect.Composition.PRIMITIVE_TICK,
-            "Quick Rise" to VibrationEffect.Composition.PRIMITIVE_QUICK_RISE,
-            "Quick Fall" to VibrationEffect.Composition.PRIMITIVE_QUICK_FALL
-        )
-        rChecks.forEach { (label, id) ->
-            val ok = try {
-                vibrator.areAllPrimitivesSupported(id)
-            } catch (_: Exception) {
-                false
-            }
-            primitives.add(label to ok)
-        }
-    }
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        val sChecks = listOf(
-            "Thud" to VibrationEffect.Composition.PRIMITIVE_THUD,
-            "Spin" to VibrationEffect.Composition.PRIMITIVE_SPIN,
-            "Low Tick" to VibrationEffect.Composition.PRIMITIVE_LOW_TICK
-        )
-        sChecks.forEach { (label, id) ->
-            val ok = try {
-                vibrator.areAllPrimitivesSupported(id)
-            } catch (_: Exception) {
-                false
-            }
-            primitives.add(label to ok)
-        }
-    }
-
-    return VibratorCapabilities(
-        hasVibrator = true,
-        actuatorCount = actuatorCount.coerceAtLeast(1),
-        hasAmplitudeControl = hasAmplitude,
-        resonantFrequencyHz = resonantHz,
-        qFactor = qFactor,
-        supportedPrimitives = primitives
-    )
-}
-
-@Suppress("DEPRECATION")
 @Composable
-fun HapticTesterScreen(onBackClick: () -> Unit) {
+fun HapticTesterScreen(
+    onBackClick: () -> Unit,
+    viewModel: VibrationMeterViewModel = viewModel()
+) {
     val context = LocalContext.current
-    val view = LocalView.current
-    val composeHaptics = LocalHapticFeedback.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val palette = AeroThemeTokens.palette
 
-    val (vibrator, actuatorCount) = remember(context) { resolveVibrator(context) }
-    val capabilities = remember(vibrator, actuatorCount) { inspectCapabilities(vibrator, actuatorCount) }
-
-    var pulseDurationMs by rememberSaveable { mutableFloatStateOf(160f) }
-    var pulseAmplitude by rememberSaveable { mutableFloatStateOf(200f) }
-    var loopPattern by rememberSaveable { mutableStateOf(false) }
-    var activeStatusLabel by remember { mutableStateOf("Motor Idle") }
-    var isMotorActive by remember { mutableStateOf(false) }
-
-    var activeTimings by remember { mutableStateOf(DIAGNOSTIC_PATTERNS.first().timings) }
-    var activeAmplitudes by remember { mutableStateOf(DIAGNOSTIC_PATTERNS.first().amplitudes) }
-
-    // 8-step custom sequencer
-    var customSteps by remember {
-        mutableStateOf(listOf(true, false, true, false, true, true, false, false))
+    LaunchedEffect(Unit) {
+        viewModel.initialize(context)
+        FavoritesRepository.ensureLoaded(context)
     }
-    var stepDurationMs by rememberSaveable { mutableFloatStateOf(80f) }
 
-    LaunchedEffect(isMotorActive, loopPattern, activeTimings) {
-        if (isMotorActive && !loopPattern) {
-            val duration = activeTimings.sum().coerceAtLeast(100L)
-            delay(duration + 60L)
-            isMotorActive = false
-            activeStatusLabel = "Completed"
+    val favoriteIds by FavoritesRepository.favoriteIdsFlow.collectAsStateWithLifecycle()
+    val isFavorite = favoriteIds.contains("haptic_tester")
+
+    DisposableEffect(context, lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> viewModel.onLifecycleResumed(context)
+                Lifecycle.Event.ON_PAUSE -> viewModel.onLifecyclePaused()
+                else -> {}
+            }
         }
-    }
-
-    DisposableEffect(vibrator) {
+        lifecycleOwner.lifecycle.addObserver(observer)
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            viewModel.onLifecycleResumed(context)
+        }
         onDispose {
-            try {
-                vibrator?.cancel()
-            } catch (_: Exception) {}
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            viewModel.onLifecyclePaused()
         }
     }
 
-    fun stopMotor() {
-        try {
-            vibrator?.cancel()
-        } catch (_: Exception) {}
-        isMotorActive = false
-        activeStatusLabel = "Stopped"
+    val sensorStatusText = when {
+        uiState.mode == VibrationMeterMode.MOTOR_TESTER -> "Motor"
+        !uiState.hardwareInfo.isAvailable -> "No Sensor"
+        uiState.isMeasuring -> "Live"
+        else -> "Paused"
     }
-
-    fun triggerOneShot(durationMs: Long, amplitude: Int) {
-        if (vibrator == null || !capabilities.hasVibrator) return
-        try {
-            vibrator.cancel()
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val resolvedAmp = if (capabilities.hasAmplitudeControl) {
-                    amplitude.coerceIn(1, 255)
-                } else {
-                    VibrationEffect.DEFAULT_AMPLITUDE
-                }
-                vibrator.vibrate(VibrationEffect.createOneShot(durationMs.coerceAtLeast(10L), resolvedAmp))
-            } else {
-                vibrator.vibrate(durationMs.coerceAtLeast(10L))
-            }
-            activeTimings = longArrayOf(0L, durationMs)
-            activeAmplitudes = intArrayOf(0, amplitude.coerceIn(1, 255))
-            isMotorActive = true
-            activeStatusLabel = "One-Shot ${durationMs} ms"
-        } catch (_: Exception) {}
-    }
-
-    fun triggerWaveform(name: String, timings: LongArray, amplitudes: IntArray, repeat: Boolean) {
-        if (vibrator == null || !capabilities.hasVibrator) return
-        try {
-            vibrator.cancel()
-            val repeatIndex = if (repeat) 0 else -1
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val effect = if (capabilities.hasAmplitudeControl) {
-                    VibrationEffect.createWaveform(timings, amplitudes, repeatIndex)
-                } else {
-                    VibrationEffect.createWaveform(timings, repeatIndex)
-                }
-                vibrator.vibrate(effect)
-            } else {
-                vibrator.vibrate(timings, repeatIndex)
-            }
-            activeTimings = timings
-            activeAmplitudes = amplitudes
-            isMotorActive = true
-            activeStatusLabel = if (repeat) "$name (Looping)" else name
-        } catch (_: Exception) {}
-    }
-
-    fun triggerHardwarePrimitive(label: String) {
-        if (vibrator == null || !capabilities.hasVibrator || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
-        val primitiveId = when (label) {
-            "Click" -> VibrationEffect.Composition.PRIMITIVE_CLICK
-            "Tick" -> VibrationEffect.Composition.PRIMITIVE_TICK
-            "Quick Rise" -> VibrationEffect.Composition.PRIMITIVE_QUICK_RISE
-            "Quick Fall" -> VibrationEffect.Composition.PRIMITIVE_QUICK_FALL
-            "Thud" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) VibrationEffect.Composition.PRIMITIVE_THUD else return
-            "Spin" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) VibrationEffect.Composition.PRIMITIVE_SPIN else return
-            "Low Tick" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) VibrationEffect.Composition.PRIMITIVE_LOW_TICK else return
-            else -> return
-        }
-        try {
-            val comp = VibrationEffect.startComposition().addPrimitive(primitiveId, 1.0f).compose()
-            vibrator.vibrate(comp)
-            activeTimings = longArrayOf(0L, 45L)
-            activeAmplitudes = intArrayOf(0, 220)
-            isMotorActive = true
-            activeStatusLabel = "Primitive: $label"
-        } catch (_: Exception) {}
-    }
-
-    val statusColor by animateColorAsState(
-        targetValue = if (isMotorActive) Color(0xFF10B981) else MaterialTheme.colorScheme.primary,
-        label = "motor_status_color"
+    val sensorStatusColor by animateColorAsState(
+        targetValue = when {
+            uiState.mode == VibrationMeterMode.MOTOR_TESTER -> palette.textPrimary
+            !uiState.hardwareInfo.isAvailable -> palette.accent
+            uiState.isMeasuring -> GaugeLowColor
+            else -> GaugeMediumColor
+        },
+        label = "vibration_header_status"
     )
 
-    ToolScreenScaffold(
-        title = "Haptic & Vibration Tester",
-        subtitle = "Vibration motor & waveform diagnostics",
-        tool = AeroTool.HAPTIC_TESTER,
-        onBackClick = onBackClick
+    Column(
+        modifier = Modifier.fillMaxSize()
     ) {
-        // Hardware Capability Summary Card
-        item {
-            LiquidGlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 26.dp,
-                elevated = true,
-                tintColor = statusColor,
-                contentPadding = PaddingValues(18.dp)
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        AeroTopBar(
+            title = "Vibration Meter",
+            subtitle = if (uiState.mode == VibrationMeterMode.SENSOR_METER) {
+                "Accelerometer instrument"
+            } else {
+                "Built-in vibration motor"
+            },
+            tool = AeroTool.HAPTIC_TESTER,
+            onBackClick = onBackClick,
+            isFavorite = isFavorite,
+            onToggleFavorite = { FavoritesRepository.toggleFavorite(context, "haptic_tester") },
+            actions = {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(sensorStatusColor.copy(alpha = 0.14f))
+                        .border(1.dp, sensorStatusColor.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
+                        .testTag("vibration_sensor_status_badge")
+                ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Text(
-                            text = "MOTOR DIAGNOSTICS",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = statusColor
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = statusColor.copy(alpha = 0.16f)
-                        ) {
-                            Text(
-                                text = if (capabilities.hasVibrator) activeStatusLabel else "No Motor",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = statusColor,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-
-                    if (!capabilities.hasVibrator) {
-                        Text(
-                            text = "No hardware vibration motor was reported by this device.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    } else {
-                        CapabilityRow("Hardware Motor", "Detected (${capabilities.actuatorCount} actuator)")
-                        CapabilityRow(
-                            "Amplitude Control",
-                            if (capabilities.hasAmplitudeControl) "Supported (1–255)" else "Fixed / On-Off only"
-                        )
-                        capabilities.resonantFrequencyHz?.let { hz ->
-                            CapabilityRow("Resonant Frequency", String.format(Locale.US, "%.1f Hz", hz))
-                        }
-                        capabilities.qFactor?.let { q ->
-                            CapabilityRow("Q-Factor", String.format(Locale.US, "%.2f", q))
-                        }
-
-                        WaveformEnvelopeCanvas(
-                            timings = activeTimings,
-                            amplitudes = activeAmplitudes,
-                            accentColor = statusColor,
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .height(64.dp)
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(sensorStatusColor)
                         )
-                    }
-                }
-            }
-        }
-
-        if (capabilities.hasVibrator) {
-            // One-Shot Impulse Tester
-            item {
-                LiquidGlassCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 24.dp,
-                    elevated = true,
-                    contentPadding = PaddingValues(18.dp)
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            text = "ONE-SHOT PULSE TESTER",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary
+                            text = sensorStatusText.uppercase(),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = AeroMonoFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = sensorStatusColor,
+                            maxLines = 1
                         )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text("Pulse Duration", style = MaterialTheme.typography.bodySmall)
-                            Text(
-                                "${pulseDurationMs.roundToInt()} ms",
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            )
-                        }
-                        Slider(
-                            value = pulseDurationMs,
-                            onValueChange = { pulseDurationMs = (it / 10f).roundToInt() * 10f },
-                            valueRange = 20f..1000f,
-                            modifier = Modifier.testTag("haptic_duration_slider")
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = if (capabilities.hasAmplitudeControl) "Amplitude" else "Amplitude (Fixed by hardware)",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (capabilities.hasAmplitudeControl) {
-                                    MaterialTheme.colorScheme.onSurface
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            )
-                            Text(
-                                "${pulseAmplitude.roundToInt()} / 255",
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            )
-                        }
-                        Slider(
-                            value = pulseAmplitude,
-                            onValueChange = { pulseAmplitude = it },
-                            valueRange = 1f..255f,
-                            enabled = capabilities.hasAmplitudeControl,
-                            modifier = Modifier.testTag("haptic_amplitude_slider")
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Button(
-                                onClick = {
-                                    triggerOneShot(pulseDurationMs.toLong(), pulseAmplitude.roundToInt())
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("haptic_pulse_button"),
-                                shape = RoundedCornerShape(14.dp)
-                            ) {
-                                Text("Trigger Pulse")
-                            }
-                            OutlinedButton(
-                                onClick = { stopMotor() },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("haptic_stop_button"),
-                                shape = RoundedCornerShape(14.dp)
-                            ) {
-                                Text("Stop Motor")
-                            }
-                        }
                     }
                 }
             }
+        )
 
-            // Diagnostic Pattern Presets
-            item {
-                LiquidGlassCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 24.dp,
-                    contentPadding = PaddingValues(18.dp)
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "DIAGNOSTIC PATTERNS",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Loop", style = MaterialTheme.typography.labelMedium)
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Switch(
-                                    checked = loopPattern,
-                                    onCheckedChange = { loopPattern = it }
-                                )
-                            }
-                        }
-
-                        DIAGNOSTIC_PATTERNS.forEach { preset ->
-                            LiquidGlassCard(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("haptic_preset_${preset.id}"),
-                                cornerRadius = 16.dp,
-                                onClick = {
-                                    triggerWaveform(preset.name, preset.timings, preset.amplitudes, loopPattern)
-                                },
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = preset.name,
-                                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
-                                        )
-                                        Text(
-                                            text = "${preset.description} · ${formatWaveformSummary(preset.timings)}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "Play",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(top = 12.dp, bottom = 36.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item(key = "vibration_mode_selector") {
+                VibrationModeSelector(
+                    selectedMode = uiState.mode,
+                    onSelectMode = { mode -> viewModel.selectMode(context, mode) }
+                )
             }
 
-            // Custom 8-Step Pattern Sequencer
-            item {
-                LiquidGlassCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 24.dp,
-                    contentPadding = PaddingValues(18.dp)
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "CUSTOM 8-STEP SEQUENCER",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = "${stepDurationMs.roundToInt()} ms/step",
-                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace)
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            customSteps.forEachIndexed { index, active ->
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .clickable {
-                                            customSteps = customSteps.toMutableList().also { it[index] = !active }
-                                        }
-                                        .testTag("haptic_step_$index"),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Surface(
-                                        modifier = Modifier.fillMaxSize(),
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (active) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
-                                        }
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(
-                                                text = "${index + 1}",
-                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                                color = if (active) {
-                                                    MaterialTheme.colorScheme.onPrimary
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        Slider(
-                            value = stepDurationMs,
-                            onValueChange = { stepDurationMs = (it / 10f).roundToInt() * 10f },
-                            valueRange = 40f..250f
-                        )
-
-                        Button(
-                            onClick = {
-                                val (timings, amps) = buildCustomSequenceWaveform(
-                                    steps = customSteps,
-                                    stepDurationMs = stepDurationMs.toLong(),
-                                    amplitude = pulseAmplitude.roundToInt()
-                                )
-                                triggerWaveform("Custom Sequence", timings, amps, loopPattern)
-                            },
-                            enabled = customSteps.any { it },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("haptic_play_custom_button"),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Text("Play Custom Sequence")
-                        }
-                    }
-                }
-            }
-        }
-
-        // System Haptic Feedback & Hardware Primitives
-        item {
-            LiquidGlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 24.dp,
-                contentPadding = PaddingValues(18.dp)
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "SYSTEM HAPTICS & PRIMITIVES",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.primary
+            if (uiState.mode == VibrationMeterMode.SENSOR_METER) {
+                item(key = "sensor_meter_body") {
+                    SensorMeterContent(
+                        uiState = uiState,
+                        onStart = { viewModel.startMeasurement(context) },
+                        onStop = { viewModel.stopMeasurement() },
+                        onReset = { viewModel.resetMeasurement() },
+                        onGravityCompChanged = { viewModel.setGravityCompensation(it) },
+                        onSmoothingChanged = { viewModel.setSmoothingAlpha(it) },
+                        onScaleSelected = { viewModel.setScaleMax(it) }
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                }
+            } else {
+                item(key = "motor_tester_body") {
+                    MotorTesterContent()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VibrationModeSelector(
+    selectedMode: VibrationMeterMode,
+    onSelectMode: (VibrationMeterMode) -> Unit
+) {
+    val palette = AeroThemeTokens.palette
+    val darkTheme = LocalAeroDarkTheme.current
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(palette.surface)
+            .border(1.dp, palette.divider, RoundedCornerShape(14.dp))
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        VibrationMeterMode.entries.forEach { mode ->
+            val selected = mode == selectedMode
+            val pillColor = if (selected) palette.textPrimary else Color.Transparent
+            val textColor = if (selected) {
+                if (darkTheme) Color(0xFF101010) else Color.White
+            } else {
+                palette.textSecondary
+            }
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(pillColor)
+                    .clickable { onSelectMode(mode) }
+                    .padding(horizontal = 10.dp, vertical = 10.dp)
+                    .testTag("vibration_mode_${mode.name.lowercase()}"),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = mode.label,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                    ),
+                    color = textColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SensorMeterContent(
+    uiState: VibrationMeterUiState,
+    onStart: () -> Unit,
+    onStop: () -> Unit,
+    onReset: () -> Unit,
+    onGravityCompChanged: (Boolean) -> Unit,
+    onSmoothingChanged: (Float) -> Unit,
+    onScaleSelected: (Float) -> Unit
+) {
+    val palette = AeroThemeTokens.palette
+    var advancedExpanded by rememberSaveable { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (!uiState.hardwareInfo.isAvailable) {
+            AeroCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("vibration_sensor_unavailable"),
+                cornerRadius = 16.dp,
+                borderColor = palette.accent,
+                contentPadding = PaddingValues(18.dp)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Accelerometer Unavailable",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = palette.accent
+                    )
+                    Text(
+                        text = uiState.errorMessage
+                            ?: "This device does not expose a hardware accelerometer. Switch to Motor Tester to test the vibration motor.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textSecondary
+                    )
+                }
+            }
+        }
+
+        // 1. Centerpiece Analog Instrument Gauge
+        AeroCard(
+            modifier = Modifier.fillMaxWidth(),
+            cornerRadius = 18.dp,
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                VibrationInstrumentGauge(
+                    currentAccelMs2 = uiState.currentAccelMs2,
+                    normalizedLevel = uiState.normalizedLevel,
+                    peakNormalizedLevel = uiState.peakNormalizedLevel,
+                    scaleMaxMs2 = uiState.scaleMaxMs2,
+                    zone = uiState.zone,
+                    gravityCompensated = uiState.gravityCompensationEnabled,
+                    isMeasuring = uiState.isMeasuring && uiState.hardwareInfo.isAvailable
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    AeroPrimaryButton(
+                        onClick = { if (uiState.isMeasuring) onStop() else onStart() },
+                        enabled = uiState.hardwareInfo.isAvailable,
+                        useAccent = uiState.isMeasuring,
+                        modifier = Modifier
+                            .weight(1.35f)
+                            .testTag("vibration_start_stop_button")
                     ) {
-                        LiquidGlassChip(
-                            label = "Long Press",
-                            selected = false,
-                            onClick = {
-                                composeHaptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                activeStatusLabel = "System: LongPress"
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                        LiquidGlassChip(
-                            label = "Clock Tick",
-                            selected = false,
-                            onClick = {
-                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                activeStatusLabel = "System: ClockTick"
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                        LiquidGlassChip(
-                            label = "Key Tap",
-                            selected = false,
-                            onClick = {
-                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                activeStatusLabel = "System: KeyTap"
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
+                        Text(if (uiState.isMeasuring) "Stop" else "Start")
                     }
 
-                    if (capabilities.supportedPrimitives.isNotEmpty()) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-                        Text(
-                            text = "Hardware Haptic Primitives",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        for (row in capabilities.supportedPrimitives.chunked(2)) {
+                    AeroSecondaryButton(
+                        onClick = onReset,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("vibration_reset_button")
+                    ) {
+                        Text("Reset")
+                    }
+                }
+            }
+        }
+
+        // 2. Peak, Average & Duration Readout Cards
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            AeroStatBox(
+                label = "PEAK",
+                value = "${String.format(Locale.US, "%.2f", uiState.peakAccelMs2)} m/s²",
+                highlightAccent = true,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("vibration_peak_card")
+            )
+            AeroStatBox(
+                label = "AVERAGE",
+                value = "${String.format(Locale.US, "%.2f", uiState.averageAccelMs2)} m/s²",
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("vibration_average_card")
+            )
+            AeroStatBox(
+                label = "DURATION",
+                value = AccelerometerSignalProcessor.formatDurationMs(uiState.elapsedDurationMs),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("vibration_duration_card")
+            )
+        }
+
+        // 3. 3-Axis Live Acceleration Breakdown (X / Y / Z)
+        AeroCard(
+            modifier = Modifier.fillMaxWidth(),
+            cornerRadius = 16.dp,
+            contentPadding = PaddingValues(16.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "AXIS COMPONENTS",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = AeroMonoFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp
+                        ),
+                        color = palette.textSecondary
+                    )
+                    Text(
+                        text = if (uiState.gravityCompensationEnabled) "Gravity Compensated" else "Raw (Incl. Gravity)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.textSecondary
+                    )
+                }
+
+                AxisReadingBarRow("X", uiState.axisX, uiState.scaleMaxMs2, palette.textPrimary)
+                AxisReadingBarRow("Y", uiState.axisY, uiState.scaleMaxMs2, palette.textPrimary)
+                AxisReadingBarRow("Z", uiState.axisZ, uiState.scaleMaxMs2, palette.accent)
+            }
+        }
+
+        // 4. Collapsible Advanced Settings & Hardware Metadata
+        AeroCard(
+            modifier = Modifier.fillMaxWidth(),
+            cornerRadius = 16.dp,
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            Column {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { advancedExpanded = !advancedExpanded }
+                        .minimumInteractiveComponentSize()
+                        .padding(vertical = 4.dp)
+                        .testTag("vibration_advanced_toggle"),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Advanced Settings & Sensor Info",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = palette.textPrimary
+                    )
+                    Icon(
+                        imageVector = AeroVectors.ChevronRight,
+                        contentDescription = if (advancedExpanded) "Collapse settings" else "Expand settings",
+                        tint = palette.textSecondary,
+                        modifier = Modifier
+                            .size(18.dp)
+                            .rotate(if (advancedExpanded) 90f else 0f)
+                    )
+                }
+
+                AnimatedVisibility(visible = advancedExpanded) {
+                    Column(
+                        modifier = Modifier.padding(top = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        AeroDivider()
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text(
+                                    text = "Gravity Compensation",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = palette.textPrimary
+                                )
+                                Text(
+                                    text = "High-pass filter removes ~9.81 m/s² static gravity",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.textSecondary
+                                )
+                            }
+                            Switch(
+                                checked = uiState.gravityCompensationEnabled,
+                                onCheckedChange = onGravityCompChanged,
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = palette.accent,
+                                    uncheckedThumbColor = palette.textSecondary,
+                                    uncheckedTrackColor = palette.surfaceSecondary,
+                                    uncheckedBorderColor = palette.divider
+                                ),
+                                modifier = Modifier.testTag("vibration_gravity_switch")
+                            )
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "Gauge Scale Max",
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                color = palette.textPrimary
+                            )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                row.forEach { (name, supported) ->
-                                    OutlinedButton(
-                                        onClick = { triggerHardwarePrimitive(name) },
-                                        enabled = supported,
-                                        modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) {
-                                        Text(if (supported) "$name ✓" else "$name (N/A)")
-                                    }
-                                }
-                                if (row.size == 1) {
-                                    Spacer(modifier = Modifier.weight(1f))
+                                AccelerometerSignalProcessor.SCALE_OPTIONS_MS2.forEach { option ->
+                                    AeroChip(
+                                        label = "${option.toInt()} m/s²",
+                                        selected = uiState.scaleMaxMs2 == option,
+                                        onClick = { onScaleSelected(option) },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("vibration_scale_${option.toInt()}")
+                                    )
                                 }
                             }
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Needle Damping / Smoothing",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                    color = palette.textPrimary
+                                )
+                                Text(
+                                    text = String.format(Locale.US, "%.2f", uiState.smoothingAlpha),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = AeroMonoFontFamily,
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    color = palette.textPrimary
+                                )
+                            }
+                            AeroSlider(
+                                value = uiState.smoothingAlpha,
+                                onValueChange = onSmoothingChanged,
+                                valueRange = 0f..0.85f
+                            )
+                        }
+
+                        AeroDivider()
+
+                        val info = uiState.hardwareInfo
+                        SensorInfoLine("Sensor Status", if (info.isAvailable) "Available" else "Not available")
+                        SensorInfoLine("Hardware", info.name)
+                        SensorInfoLine("Vendor", info.vendor)
+                        if (info.isAvailable) {
+                            SensorInfoLine("Max Range", String.format(Locale.US, "%.2f m/s²", info.maximumRangeMs2))
+                            SensorInfoLine("Resolution", String.format(Locale.US, "%.5f m/s²", info.resolutionMs2))
+                            SensorInfoLine(
+                                "Min Delay",
+                                if (info.minDelayUs > 0) "${info.minDelayUs} µs" else "On-change / unspecified"
+                            )
                         }
                     }
                 }
             }
         }
+
+        // 5. Honest Measurement Notice
+        AeroInfoNoticeCard(
+            text = "Note: Measures relative device acceleration (m/s²) from the hardware accelerometer. Readings depend on sensor hardware, orientation, surface coupling, and sampling rate, and are not calibrated industrial vibration measurements."
+        )
     }
 }
 
 @Composable
-private fun CapabilityRow(label: String, value: String) {
+private fun AxisReadingBarRow(
+    axisLabel: String,
+    valueMs2: Float,
+    scaleMaxMs2: Float,
+    accentColor: Color
+) {
+    val palette = AeroThemeTokens.palette
+    val fraction = (abs(valueMs2) / scaleMaxMs2.coerceAtLeast(1f)).coerceIn(0f, 1f)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            text = axisLabel,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = AeroMonoFontFamily,
+                fontWeight = FontWeight.Bold
+            ),
+            color = accentColor,
+            modifier = Modifier.width(16.dp)
+        )
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(8.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(palette.divider)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(fraction = fraction)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(accentColor)
+            )
+        }
+        Text(
+            text = String.format(Locale.US, "%+.2f m/s²", valueMs2),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = AeroMonoFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum"
+            ),
+            color = palette.textPrimary,
+            modifier = Modifier.width(86.dp)
+        )
+    }
+}
+
+@Composable
+private fun SensorInfoLine(label: String, value: String) {
+    val palette = AeroThemeTokens.palette
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -731,46 +617,19 @@ private fun CapabilityRow(label: String, value: String) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = palette.textSecondary
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-            color = MaterialTheme.colorScheme.onSurface
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = AeroMonoFontFamily,
+                fontFeatureSettings = "tnum"
+            ),
+            color = palette.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 12.dp)
         )
-    }
-}
-
-@Composable
-private fun WaveformEnvelopeCanvas(
-    timings: LongArray,
-    amplitudes: IntArray,
-    accentColor: Color,
-    modifier: Modifier = Modifier
-) {
-    val trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
-    Canvas(modifier = modifier) {
-        val total = timings.sum().coerceAtLeast(1L).toFloat()
-        val w = size.width
-        val h = size.height
-        var cursorX = 0f
-
-        drawLine(trackColor, Offset(0f, h - 2f), Offset(w, h - 2f), strokeWidth = 2f)
-
-        timings.forEachIndexed { index, duration ->
-            val segW = ((duration / total) * w).coerceAtLeast(2f)
-            val amp = amplitudes.getOrElse(index) { if (index % 2 == 1) 200 else 0 }
-            val frac = (amp / 255f).coerceIn(0f, 1f)
-            if (frac > 0f) {
-                val barH = (h - 8f) * frac
-                drawRoundRect(
-                    color = accentColor.copy(alpha = 0.85f),
-                    topLeft = Offset(cursorX, h - 4f - barH),
-                    size = Size((segW - 2f).coerceAtLeast(2f), barH),
-                    cornerRadius = CornerRadius(4f, 4f)
-                )
-            }
-            cursorX += segW
-        }
     }
 }

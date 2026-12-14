@@ -10,13 +10,35 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,9 +52,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.example.aerokit.ui.components.AeroCard
+import com.example.aerokit.ui.components.AeroChip
+import com.example.aerokit.ui.components.AeroDivider
+import com.example.aerokit.ui.components.AeroPrimaryButton
+import com.example.aerokit.ui.components.AeroSecondaryButton
+import com.example.aerokit.ui.components.AeroSlider
 import com.example.aerokit.ui.icons.AeroTool
-import com.example.aerokit.ui.theme.LiquidGlassCard
-import com.example.aerokit.ui.theme.LiquidGlassChip
+import com.example.aerokit.ui.theme.AeroMonoFontFamily
+import com.example.aerokit.ui.theme.AeroThemeTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -80,6 +108,7 @@ private fun formatKb(bytes: Long): String {
 @Composable
 fun ImageCompressorScreen(onBackClick: () -> Unit) {
     val context = LocalContext.current
+    val palette = AeroThemeTokens.palette
     val scope = rememberCoroutineScope()
 
     var sourceBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -138,17 +167,17 @@ fun ImageCompressorScreen(onBackClick: () -> Unit) {
 
     ToolScreenScaffold(
         title = "Image Compressor",
-        subtitle = "Reduce JPEG or WebP file size",
+        subtitle = "JPEG & WEBP COMPRESSION",
         tool = AeroTool.IMAGE_TOOLS,
-        onBackClick = onBackClick
+        onBackClick = onBackClick,
+        toolId = "image_compressor"
     ) {
         item {
-            Button(
+            AeroPrimaryButton(
                 onClick = {
                     pickLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Text(if (sourceBitmap == null) "Select Photo" else "Change Photo")
             }
@@ -156,6 +185,7 @@ fun ImageCompressorScreen(onBackClick: () -> Unit) {
 
         sourceBitmap?.let { bmp ->
             item {
+                val shape = RoundedCornerShape(14.dp)
                 Image(
                     bitmap = bmp.asImageBitmap(),
                     contentDescription = "Selected photo",
@@ -163,66 +193,87 @@ fun ImageCompressorScreen(onBackClick: () -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 220.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .clip(shape)
+                        .background(palette.surfaceSecondary)
+                        .border(1.dp, palette.divider, shape)
                 )
             }
 
             item {
-                LiquidGlassCard(
+                AeroCard(
                     modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 22.dp,
-                    elevated = true,
-                    contentPadding = PaddingValues(18.dp)
+                    cornerRadius = 16.dp,
+                    contentPadding = PaddingValues(16.dp)
                 ) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(
-                            text = "Quality: ${quality.roundToInt()}%",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                        )
-                        Slider(
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "COMPRESSION QUALITY",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AeroMonoFontFamily),
+                                color = palette.textSecondary
+                            )
+                            Text(
+                                text = "${quality.roundToInt()}%",
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFamily = AeroMonoFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = palette.accent
+                            )
+                        }
+                        AeroSlider(
                             value = quality,
                             onValueChange = { quality = it },
-                            valueRange = 10f..100f
+                            valueRange = 10f..100f,
+                            useAccent = true
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            LiquidGlassChip(
+                            AeroChip(
                                 label = "JPEG",
                                 selected = !useWebp,
-                                onClick = { useWebp = false }
+                                onClick = { useWebp = false },
+                                modifier = Modifier.weight(1f)
                             )
-                            LiquidGlassChip(
+                            AeroChip(
                                 label = "WebP",
                                 selected = useWebp,
-                                onClick = { useWebp = true }
+                                onClick = { useWebp = true },
+                                modifier = Modifier.weight(1f)
                             )
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("Original: ${formatKb(originalBytes)}", style = MaterialTheme.typography.bodySmall)
-                            Text(
-                                text = "Estimated: ${formatKb((compressedData?.size ?: 0).toLong())}",
-                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.primary
+                            AeroStatBox(
+                                label = "Original",
+                                value = formatKb(originalBytes),
+                                modifier = Modifier.weight(1f)
+                            )
+                            AeroStatBox(
+                                label = "Estimated",
+                                value = formatKb((compressedData?.size ?: 0).toLong()),
+                                highlightAccent = true,
+                                modifier = Modifier.weight(1f)
                             )
                         }
-                        Button(
+                        AeroPrimaryButton(
                             onClick = {
                                 val ext = if (useWebp) "webp" else "jpg"
                                 saveLauncher.launch("aerokit_compressed_${System.currentTimeMillis()}.$ext")
                             },
                             enabled = compressedData != null,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp)
+                            useAccent = true,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Save Compressed Image")
                         }
                         statusMessage?.let {
-                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                            AeroInfoNoticeCard(text = it)
                         }
                     }
                 }
@@ -234,6 +285,7 @@ fun ImageCompressorScreen(onBackClick: () -> Unit) {
 @Composable
 fun ImageResizerScreen(onBackClick: () -> Unit) {
     val context = LocalContext.current
+    val palette = AeroThemeTokens.palette
     val scope = rememberCoroutineScope()
 
     var sourceBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -283,17 +335,17 @@ fun ImageResizerScreen(onBackClick: () -> Unit) {
 
     ToolScreenScaffold(
         title = "Image Resizer",
-        subtitle = "Scale dimensions accurately",
+        subtitle = "EXACT PIXEL SCALING",
         tool = AeroTool.IMAGE_TOOLS,
-        onBackClick = onBackClick
+        onBackClick = onBackClick,
+        toolId = "image_resizer"
     ) {
         item {
-            Button(
+            AeroPrimaryButton(
                 onClick = {
                     pickLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Text(if (sourceBitmap == null) "Select Photo" else "Change Photo")
             }
@@ -301,6 +353,7 @@ fun ImageResizerScreen(onBackClick: () -> Unit) {
 
         sourceBitmap?.let { bmp ->
             item {
+                val shape = RoundedCornerShape(14.dp)
                 Image(
                     bitmap = bmp.asImageBitmap(),
                     contentDescription = "Photo preview",
@@ -308,25 +361,23 @@ fun ImageResizerScreen(onBackClick: () -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 200.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .clip(shape)
+                        .background(palette.surfaceSecondary)
+                        .border(1.dp, palette.divider, shape)
                 )
             }
 
             item {
-                LiquidGlassCard(
+                AeroCard(
                     modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 22.dp,
-                    elevated = true,
-                    contentPadding = PaddingValues(18.dp)
+                    cornerRadius = 16.dp,
+                    contentPadding = PaddingValues(16.dp)
                 ) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
-                            text = "Original: ${bmp.width} × ${bmp.height} px",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = "ORIGINAL: ${bmp.width} × ${bmp.height} PX",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = AeroMonoFontFamily),
+                            color = palette.textSecondary
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -345,9 +396,10 @@ fun ImageResizerScreen(onBackClick: () -> Unit) {
                                     }
                                 },
                                 label = { Text("Width (px)") },
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = AeroMonoFontFamily),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 singleLine = true
                             )
                             OutlinedTextField(
@@ -363,32 +415,44 @@ fun ImageResizerScreen(onBackClick: () -> Unit) {
                                     }
                                 },
                                 label = { Text("Height (px)") },
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = AeroMonoFontFamily),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 singleLine = true
                             )
                         }
+                        AeroDivider()
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Lock aspect ratio", style = MaterialTheme.typography.bodyMedium)
-                            Switch(checked = lockAspect, onCheckedChange = { lockAspect = it })
+                            Text("Lock aspect ratio", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
+                            Switch(
+                                checked = lockAspect,
+                                onCheckedChange = { lockAspect = it },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = palette.accent,
+                                    uncheckedThumbColor = palette.textSecondary,
+                                    uncheckedTrackColor = palette.surfaceSecondary,
+                                    uncheckedBorderColor = palette.divider
+                                )
+                            )
                         }
-                        Button(
+                        AeroPrimaryButton(
                             onClick = {
                                 saveLauncher.launch("aerokit_resized_${System.currentTimeMillis()}.png")
                             },
                             enabled = (targetWidth.toIntOrNull() ?: 0) > 0 && (targetHeight.toIntOrNull() ?: 0) > 0,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp)
+                            useAccent = true,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Export Resized PNG")
                         }
                         statusMessage?.let {
-                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                            AeroInfoNoticeCard(text = it)
                         }
                     }
                 }
@@ -400,6 +464,7 @@ fun ImageResizerScreen(onBackClick: () -> Unit) {
 @Composable
 fun ImageCropperScreen(onBackClick: () -> Unit) {
     val context = LocalContext.current
+    val palette = AeroThemeTokens.palette
     val scope = rememberCoroutineScope()
 
     var sourceBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -462,17 +527,17 @@ fun ImageCropperScreen(onBackClick: () -> Unit) {
 
     ToolScreenScaffold(
         title = "Image Cropper",
-        subtitle = "Aspect-ratio center crop & export",
+        subtitle = "ASPECT-RATIO CENTER CROP",
         tool = AeroTool.IMAGE_TOOLS,
-        onBackClick = onBackClick
+        onBackClick = onBackClick,
+        toolId = "image_cropper"
     ) {
         item {
-            Button(
+            AeroPrimaryButton(
                 onClick = {
                     pickLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Text(if (sourceBitmap == null) "Select Photo" else "Change Photo")
             }
@@ -485,7 +550,7 @@ fun ImageCropperScreen(onBackClick: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     ratios.forEach { (label, _) ->
-                        LiquidGlassChip(
+                        AeroChip(
                             label = label,
                             selected = selectedRatio == label,
                             onClick = { selectedRatio = label },
@@ -495,6 +560,7 @@ fun ImageCropperScreen(onBackClick: () -> Unit) {
                 }
             }
             item {
+                val shape = RoundedCornerShape(14.dp)
                 Image(
                     bitmap = croppedPreview.asImageBitmap(),
                     contentDescription = "Cropped preview",
@@ -502,23 +568,24 @@ fun ImageCropperScreen(onBackClick: () -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 260.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .clip(shape)
+                        .background(palette.surfaceSecondary)
+                        .border(1.dp, palette.divider, shape)
                 )
             }
             item {
-                Button(
+                AeroPrimaryButton(
                     onClick = {
                         saveLauncher.launch("aerokit_cropped_${System.currentTimeMillis()}.png")
                     },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp)
+                    useAccent = true,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Save Cropped PNG (${croppedPreview.width} × ${croppedPreview.height})")
                 }
                 statusMessage?.let {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    AeroInfoNoticeCard(text = it)
                 }
             }
         }
@@ -528,13 +595,14 @@ fun ImageCropperScreen(onBackClick: () -> Unit) {
 @Composable
 fun ColorPickerScreen(onBackClick: () -> Unit) {
     val context = LocalContext.current
+    val palette = AeroThemeTokens.palette
     val scope = rememberCoroutineScope()
 
     var sourceBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
-    var red by rememberSaveable { mutableIntStateOf(47) }
-    var green by rememberSaveable { mutableIntStateOf(127) }
-    var blue by rememberSaveable { mutableIntStateOf(245) }
+    var red by rememberSaveable { mutableIntStateOf(229) }
+    var green by rememberSaveable { mutableIntStateOf(57) }
+    var blue by rememberSaveable { mutableIntStateOf(53) }
 
     val pickLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -553,17 +621,17 @@ fun ColorPickerScreen(onBackClick: () -> Unit) {
 
     ToolScreenScaffold(
         title = "Color Picker",
-        subtitle = "Sample pixels from photos or tune RGB",
+        subtitle = "PIXEL SAMPLER & RGB TUNER",
         tool = AeroTool.COLOR_PICKER,
-        onBackClick = onBackClick
+        onBackClick = onBackClick,
+        toolId = "color_picker"
     ) {
         item {
-            OutlinedButton(
+            AeroSecondaryButton(
                 onClick = {
                     pickLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Text(if (sourceBitmap == null) "Pick Photo to Sample Color" else "Change Photo")
             }
@@ -571,11 +639,12 @@ fun ColorPickerScreen(onBackClick: () -> Unit) {
 
         sourceBitmap?.let { bmp ->
             item {
+                val shape = RoundedCornerShape(14.dp)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = "Tap anywhere on the image to sample its pixel color",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = palette.textSecondary
                     )
                     Image(
                         bitmap = bmp.asImageBitmap(),
@@ -584,8 +653,9 @@ fun ColorPickerScreen(onBackClick: () -> Unit) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(220.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .clip(shape)
+                            .background(palette.surfaceSecondary)
+                            .border(1.dp, palette.divider, shape)
                             .onSizeChanged { boxSize = it }
                             .pointerInput(bmp, boxSize) {
                                 detectTapGestures { offset ->
@@ -615,12 +685,14 @@ fun ColorPickerScreen(onBackClick: () -> Unit) {
         }
 
         item {
+            val shape = RoundedCornerShape(16.dp)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(84.dp)
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(shape)
                     .background(Color(red, green, blue))
+                    .border(1.dp, palette.divider, shape)
             )
         }
 
@@ -633,18 +705,30 @@ fun ColorPickerScreen(onBackClick: () -> Unit) {
         }
 
         item {
-            LiquidGlassCard(
+            AeroCard(
                 modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 22.dp,
-                contentPadding = PaddingValues(18.dp)
+                cornerRadius = 16.dp,
+                contentPadding = PaddingValues(16.dp)
             ) {
-                Column {
-                    Text("Red: $red", style = MaterialTheme.typography.labelMedium)
-                    Slider(value = red.toFloat(), onValueChange = { red = it.roundToInt() }, valueRange = 0f..255f)
-                    Text("Green: $green", style = MaterialTheme.typography.labelMedium)
-                    Slider(value = green.toFloat(), onValueChange = { green = it.roundToInt() }, valueRange = 0f..255f)
-                    Text("Blue: $blue", style = MaterialTheme.typography.labelMedium)
-                    Slider(value = blue.toFloat(), onValueChange = { blue = it.roundToInt() }, valueRange = 0f..255f)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "R: $red",
+                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = AeroMonoFontFamily),
+                        color = palette.textPrimary
+                    )
+                    AeroSlider(value = red.toFloat(), onValueChange = { red = it.roundToInt() }, valueRange = 0f..255f)
+                    Text(
+                        text = "G: $green",
+                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = AeroMonoFontFamily),
+                        color = palette.textPrimary
+                    )
+                    AeroSlider(value = green.toFloat(), onValueChange = { green = it.roundToInt() }, valueRange = 0f..255f)
+                    Text(
+                        text = "B: $blue",
+                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = AeroMonoFontFamily),
+                        color = palette.textPrimary
+                    )
+                    AeroSlider(value = blue.toFloat(), onValueChange = { blue = it.roundToInt() }, valueRange = 0f..255f)
                 }
             }
         }

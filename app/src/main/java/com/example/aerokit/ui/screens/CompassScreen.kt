@@ -6,15 +6,33 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -26,17 +44,19 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.example.aerokit.ui.components.AeroCard
+import com.example.aerokit.ui.components.AeroChip
+import com.example.aerokit.ui.components.AeroPrimaryButton
+import com.example.aerokit.ui.components.AeroSecondaryButton
 import com.example.aerokit.ui.icons.AeroTool
-import com.example.aerokit.ui.theme.LiquidGlassCard
-import com.example.aerokit.ui.theme.LiquidGlassChip
-import com.example.aerokit.ui.theme.LocalAeroDarkTheme
+import com.example.aerokit.ui.theme.AeroMonoFontFamily
+import com.example.aerokit.ui.theme.AeroThemeTokens
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.cos
@@ -47,7 +67,7 @@ import kotlin.math.sin
 fun CompassScreen(onBackClick: () -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val darkTheme = LocalAeroDarkTheme.current
+    val palette = AeroThemeTokens.palette
 
     var isHeld by rememberSaveable { mutableStateOf(false) }
     var lockedHeadingDeg by rememberSaveable { mutableStateOf<Float?>(null) }
@@ -229,14 +249,10 @@ fun CompassScreen(onBackClick: () -> Unit) {
     val roundedDeg = azimuthDeg.roundToInt() % 360
     val textMeasurer = rememberTextMeasurer()
 
-    val highColor = if (darkTheme) Color(0xFF34D399) else Color(0xFF059669)
-    val warnColor = if (darkTheme) Color(0xFFFBBF24) else Color(0xFFD97706)
-    val errColor = MaterialTheme.colorScheme.error
-
     val (accuracyLabel, accuracyColor) = when (accuracyStatus) {
-        SensorManager.SENSOR_STATUS_ACCURACY_HIGH -> "High Accuracy" to highColor
-        SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM -> "Medium Accuracy" to warnColor
-        else -> "Low — Wave Figure-8" to errColor
+        SensorManager.SENSOR_STATUS_ACCURACY_HIGH -> "HIGH ACCURACY" to palette.instrumentOk
+        SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM -> "MEDIUM ACCURACY" to palette.instrumentWarn
+        else -> "LOW — FIGURE-8" to palette.accent
     }
 
     val fieldState = if (hasMagFieldReading) classifyMagneticField(magneticFluxUt) else null
@@ -253,7 +269,7 @@ fun CompassScreen(onBackClick: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                LiquidGlassChip(
+                AeroChip(
                     label = if (isHeld) "Resume Live" else "Hold Reading",
                     selected = isHeld,
                     onClick = { isHeld = !isHeld },
@@ -261,7 +277,7 @@ fun CompassScreen(onBackClick: () -> Unit) {
                         .weight(1f)
                         .testTag("compass_hold_toggle")
                 )
-                LiquidGlassChip(
+                AeroChip(
                     label = if (lockedHeadingDeg == null) "Lock Bearing" else "Bearing Locked",
                     selected = lockedHeadingDeg != null,
                     onClick = {
@@ -275,10 +291,9 @@ fun CompassScreen(onBackClick: () -> Unit) {
         }
 
         item {
-            LiquidGlassCard(
+            AeroCard(
                 modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 26.dp,
-                elevated = true,
+                cornerRadius = 18.dp,
                 contentPadding = PaddingValues(18.dp)
             ) {
                 Column(
@@ -293,18 +308,27 @@ fun CompassScreen(onBackClick: () -> Unit) {
                     ) {
                         Text(
                             text = if (isHeld) "HEADING · HELD" else "MAGNETIC HEADING",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = AeroMonoFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp
+                            ),
+                            color = if (isHeld) palette.accent else palette.textSecondary
                         )
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = accuracyColor.copy(alpha = 0.14f)
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(palette.surfaceSecondary)
+                                .border(1.dp, accuracyColor, RoundedCornerShape(8.dp))
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
                         ) {
                             Text(
                                 text = accuracyLabel,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = accuracyColor,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = AeroMonoFontFamily,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = accuracyColor
                             )
                         }
                     }
@@ -313,7 +337,7 @@ fun CompassScreen(onBackClick: () -> Unit) {
                         Text(
                             text = "Compass magnetometer or rotation vector sensor is unavailable on this device.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error,
+                            color = palette.accent,
                             modifier = Modifier.padding(vertical = 16.dp)
                         )
                     } else {
@@ -321,19 +345,20 @@ fun CompassScreen(onBackClick: () -> Unit) {
                             text = "${roundedDeg}° $cardinal",
                             style = MaterialTheme.typography.displaySmall.copy(
                                 fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Monospace
+                                fontFamily = AeroMonoFontFamily,
+                                fontFeatureSettings = "tnum"
                             ),
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = palette.textPrimary,
                             modifier = Modifier.testTag("compass_heading_readout")
                         )
                         Text(
                             text = if (hasCompassReading) {
-                                "${cardinalFullName(cardinal)} • $compassSourceName"
+                                "${cardinalFullName(cardinal)} · $compassSourceName"
                             } else {
                                 "Waiting for sensor event..."
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = palette.textSecondary
                         )
 
                         CompassDialCanvas(
@@ -353,9 +378,9 @@ fun CompassScreen(onBackClick: () -> Unit) {
                                 "— µT"
                             }
                             val magColor = when (fieldState) {
-                                MagneticFieldState.INTERFERENCE -> errColor
-                                MagneticFieldState.LOW -> warnColor
-                                else -> MaterialTheme.colorScheme.onSurface
+                                MagneticFieldState.INTERFERENCE -> palette.accent
+                                MagneticFieldState.LOW -> palette.instrumentWarn
+                                else -> palette.textPrimary
                             }
                             CompassReadoutTile(
                                 label = fieldState?.label ?: "Magnetic Field",
@@ -379,31 +404,32 @@ fun CompassScreen(onBackClick: () -> Unit) {
                                 label = targetLabel,
                                 value = deltaValue,
                                 accent = if (deltaFromLock != null && abs(deltaFromLock) < 1.5f) {
-                                    highColor
+                                    palette.instrumentOk
                                 } else {
-                                    MaterialTheme.colorScheme.primary
+                                    palette.textPrimary
                                 },
                                 modifier = Modifier.weight(1f)
                             )
                         }
 
-                        FilledTonalButton(
-                            onClick = {
-                                lockedHeadingDeg = if (lockedHeadingDeg == null) azimuthDeg else null
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .testTag("compass_lock_bearing_button"),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Text(
-                                text = if (lockedHeadingDeg == null) {
-                                    "Lock Current Bearing"
-                                } else {
-                                    "Clear Bearing Lock (${lockedHeadingDeg!!.roundToInt() % 360}°)"
-                                }
-                            )
+                        if (lockedHeadingDeg == null) {
+                            AeroPrimaryButton(
+                                onClick = { lockedHeadingDeg = azimuthDeg },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("compass_lock_bearing_button")
+                            ) {
+                                Text("Lock Current Bearing")
+                            }
+                        } else {
+                            AeroSecondaryButton(
+                                onClick = { lockedHeadingDeg = null },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("compass_lock_bearing_button")
+                            ) {
+                                Text("Clear Bearing Lock (${lockedHeadingDeg!!.roundToInt() % 360}°)")
+                            }
                         }
                     }
                 }
@@ -419,23 +445,30 @@ private fun CompassReadoutTile(
     accent: Color,
     modifier: Modifier = Modifier
 ) {
-    LiquidGlassCard(
-        modifier = modifier,
-        cornerRadius = 16.dp,
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+    val palette = AeroThemeTokens.palette
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(palette.surfaceSecondary)
+            .border(1.dp, palette.divider, RoundedCornerShape(12.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = label.uppercase(),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = AeroMonoFontFamily,
+                    fontSize = 10.sp
+                ),
+                color = palette.textSecondary,
                 maxLines = 1
             )
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace
+                    fontFamily = AeroMonoFontFamily,
+                    fontFeatureSettings = "tnum"
                 ),
                 color = accent,
                 maxLines = 1
@@ -451,23 +484,25 @@ private fun CompassDialCanvas(
     textMeasurer: TextMeasurer,
     modifier: Modifier = Modifier
 ) {
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val tertiaryColor = MaterialTheme.colorScheme.tertiary
-    val onSurface = MaterialTheme.colorScheme.onSurface
-    val onVariant = MaterialTheme.colorScheme.onSurfaceVariant
-    val outline = MaterialTheme.colorScheme.outlineVariant
-    val northRed = Color(0xFFEF4444)
+    val palette = AeroThemeTokens.palette
+    val onSurface = palette.textPrimary
+    val onVariant = palette.textSecondary
+    val divider = palette.divider
+    val northRed = palette.accent
+    val surfaceColor = palette.surface
 
     val labelStyleMajor = remember(onSurface) {
         TextStyle(
             fontSize = 14.sp,
+            fontFamily = AeroMonoFontFamily,
             fontWeight = FontWeight.Bold,
             color = onSurface
         )
     }
-    val labelStyleNorth = remember {
+    val labelStyleNorth = remember(northRed) {
         TextStyle(
             fontSize = 15.sp,
+            fontFamily = AeroMonoFontFamily,
             fontWeight = FontWeight.ExtraBold,
             color = northRed
         )
@@ -475,6 +510,7 @@ private fun CompassDialCanvas(
     val labelStyleMinor = remember(onVariant) {
         TextStyle(
             fontSize = 10.sp,
+            fontFamily = AeroMonoFontFamily,
             fontWeight = FontWeight.SemiBold,
             color = onVariant
         )
@@ -485,28 +521,16 @@ private fun CompassDialCanvas(
         val radius = minOf(size.width, size.height) * 0.45f
 
         drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    primaryColor.copy(alpha = 0.08f),
-                    Color.Transparent
-                ),
-                center = center,
-                radius = radius
-            ),
-            radius = radius,
-            center = center
-        )
-        drawCircle(
-            color = outline.copy(alpha = 0.55f),
+            color = divider,
             radius = radius,
             center = center,
-            style = Stroke(width = 2.5f)
+            style = Stroke(width = 2.dp.toPx())
         )
         drawCircle(
-            color = outline.copy(alpha = 0.28f),
+            color = divider.copy(alpha = 0.6f),
             radius = radius * 0.68f,
             center = center,
-            style = Stroke(width = 1.5f)
+            style = Stroke(width = 1.dp.toPx())
         )
 
         rotate(degrees = -azimuthDeg, pivot = center) {
@@ -521,15 +545,15 @@ private fun CompassDialCanvas(
                 }
                 val outerR = radius * 0.96f
                 val stroke = when {
-                    deg == 0 -> 4.5f
-                    isMajor -> 3f
-                    isMid -> 2f
-                    else -> 1.2f
+                    deg == 0 -> 3.dp.toPx()
+                    isMajor -> 2.dp.toPx()
+                    isMid -> 1.4.dp.toPx()
+                    else -> 0.9.dp.toPx()
                 }
                 val tickColor = when {
                     deg == 0 -> northRed
-                    isMajor -> onSurface.copy(alpha = 0.85f)
-                    else -> onVariant.copy(alpha = 0.45f)
+                    isMajor -> onSurface
+                    else -> onVariant.copy(alpha = 0.55f)
                 }
                 drawLine(
                     color = tickColor,
@@ -542,7 +566,7 @@ private fun CompassDialCanvas(
                         center.y + (outerR * sin(rad)).toFloat()
                     ),
                     strokeWidth = stroke,
-                    cap = StrokeCap.Round
+                    cap = StrokeCap.Butt
                 )
             }
 
@@ -574,15 +598,15 @@ private fun CompassDialCanvas(
                     center.y + (radius * 0.72f * sin(lockRad)).toFloat()
                 )
                 drawLine(
-                    color = tertiaryColor,
+                    color = onSurface,
                     start = lockInner,
                     end = lockOuter,
-                    strokeWidth = 5.5f,
-                    cap = StrokeCap.Round
+                    strokeWidth = 3.dp.toPx(),
+                    cap = StrokeCap.Butt
                 )
                 drawCircle(
-                    color = tertiaryColor,
-                    radius = 6f,
+                    color = northRed,
+                    radius = 5.dp.toPx(),
                     center = lockOuter
                 )
             }
@@ -590,30 +614,31 @@ private fun CompassDialCanvas(
             val northTip = Offset(center.x, center.y - radius * 0.43f)
             val northPath = Path().apply {
                 moveTo(northTip.x, northTip.y)
-                lineTo(center.x - 10f, center.y - 6f)
-                lineTo(center.x + 10f, center.y - 6f)
+                lineTo(center.x - 8.dp.toPx(), center.y - 4.dp.toPx())
+                lineTo(center.x + 8.dp.toPx(), center.y - 4.dp.toPx())
                 close()
             }
-            drawPath(path = northPath, color = northRed.copy(alpha = 0.88f))
+            drawPath(path = northPath, color = northRed)
 
             val southPath = Path().apply {
                 moveTo(center.x, center.y + radius * 0.43f)
-                lineTo(center.x - 10f, center.y + 6f)
-                lineTo(center.x + 10f, center.y + 6f)
+                lineTo(center.x - 8.dp.toPx(), center.y + 4.dp.toPx())
+                lineTo(center.x + 8.dp.toPx(), center.y + 4.dp.toPx())
                 close()
             }
-            drawPath(path = southPath, color = onVariant.copy(alpha = 0.45f))
+            drawPath(path = southPath, color = onVariant.copy(alpha = 0.55f))
         }
 
+        // Fixed lubber line at top
         drawLine(
-            color = primaryColor,
-            start = Offset(center.x, center.y - radius - 10f),
-            end = Offset(center.x, center.y - radius + 14f),
-            strokeWidth = 5f,
-            cap = StrokeCap.Round
+            color = northRed,
+            start = Offset(center.x, center.y - radius - 8.dp.toPx()),
+            end = Offset(center.x, center.y - radius + 12.dp.toPx()),
+            strokeWidth = 3.dp.toPx(),
+            cap = StrokeCap.Butt
         )
 
-        drawCircle(color = primaryColor, radius = 7f, center = center)
-        drawCircle(color = Color.White, radius = 3f, center = center)
+        drawCircle(color = onSurface, radius = 6.dp.toPx(), center = center)
+        drawCircle(color = surfaceColor, radius = 2.5.dp.toPx(), center = center)
     }
 }

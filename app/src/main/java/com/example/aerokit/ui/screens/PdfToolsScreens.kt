@@ -11,20 +11,38 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.aerokit.ui.components.AeroCard
+import com.example.aerokit.ui.components.AeroChip
+import com.example.aerokit.ui.components.AeroDivider
+import com.example.aerokit.ui.components.AeroPrimaryButton
 import com.example.aerokit.ui.icons.AeroTool
-import com.example.aerokit.ui.theme.LiquidGlassCard
-import com.example.aerokit.ui.theme.LiquidGlassChip
+import com.example.aerokit.ui.theme.AeroMonoFontFamily
+import com.example.aerokit.ui.theme.AeroThemeTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -98,6 +116,7 @@ private fun renderPdfPagesIntoDocument(
 @Composable
 fun MergePdfScreen(onBackClick: () -> Unit) {
     val context = LocalContext.current
+    val palette = AeroThemeTokens.palette
     val scope = rememberCoroutineScope()
 
     var selectedUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
@@ -158,15 +177,15 @@ fun MergePdfScreen(onBackClick: () -> Unit) {
 
     ToolScreenScaffold(
         title = "Merge PDF",
-        subtitle = "Combine multiple PDFs into one",
+        subtitle = "COMBINE MULTIPLE PDFS",
         tool = AeroTool.PDF_TOOLS,
-        onBackClick = onBackClick
+        onBackClick = onBackClick,
+        toolId = "merge_pdf"
     ) {
         item {
-            Button(
+            AeroPrimaryButton(
                 onClick = { pickPdfs.launch(arrayOf("application/pdf")) },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Text(if (selectedUris.isEmpty()) "Select PDF Files" else "Re-select PDF Files")
             }
@@ -174,29 +193,31 @@ fun MergePdfScreen(onBackClick: () -> Unit) {
 
         if (fileSummary.isNotEmpty()) {
             item {
-                LiquidGlassCard(
+                AeroCard(
                     modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 20.dp,
-                    elevated = true,
+                    cornerRadius = 16.dp,
                     contentPadding = PaddingValues(16.dp)
                 ) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = "SELECTED FILES (${fileSummary.size})",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary
+                            text = "SELECTED FILES [${fileSummary.size}]",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = AeroMonoFontFamily),
+                            color = palette.accent
                         )
                         fileSummary.forEachIndexed { idx, line ->
-                            Text("${idx + 1}. $line", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                text = "${idx + 1}. $line",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = AeroMonoFontFamily),
+                                color = palette.textPrimary
+                            )
+                            if (idx < fileSummary.lastIndex) AeroDivider()
                         }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Button(
+                        Spacer(modifier = Modifier.height(4.dp))
+                        AeroPrimaryButton(
                             onClick = { createMergedPdf.launch("aerokit_merged_${System.currentTimeMillis()}.pdf") },
                             enabled = !isWorking && selectedUris.size >= 2,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp)
+                            useAccent = true,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(if (isWorking) "Merging..." else "Merge & Export PDF")
                         }
@@ -204,7 +225,7 @@ fun MergePdfScreen(onBackClick: () -> Unit) {
                             Text(
                                 text = "Select at least 2 PDF files to merge.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = palette.textSecondary
                             )
                         }
                     }
@@ -214,7 +235,7 @@ fun MergePdfScreen(onBackClick: () -> Unit) {
 
         status?.let { msg ->
             item {
-                Text(msg, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                AeroInfoNoticeCard(text = msg, isError = msg.startsWith("Merge failed"))
             }
         }
     }
@@ -223,6 +244,7 @@ fun MergePdfScreen(onBackClick: () -> Unit) {
 @Composable
 fun SplitPdfScreen(onBackClick: () -> Unit) {
     val context = LocalContext.current
+    val palette = AeroThemeTokens.palette
     val scope = rememberCoroutineScope()
 
     var sourceUri by remember { mutableStateOf<Uri?>(null) }
@@ -285,15 +307,15 @@ fun SplitPdfScreen(onBackClick: () -> Unit) {
 
     ToolScreenScaffold(
         title = "Split PDF",
-        subtitle = "Extract a page range from a PDF",
+        subtitle = "EXTRACT PAGE RANGE",
         tool = AeroTool.PDF_TOOLS,
-        onBackClick = onBackClick
+        onBackClick = onBackClick,
+        toolId = "split_pdf"
     ) {
         item {
-            Button(
+            AeroPrimaryButton(
                 onClick = { pickPdf.launch(arrayOf("application/pdf")) },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Text(if (sourceUri == null) "Select PDF Document" else "Change PDF Document")
             }
@@ -301,17 +323,22 @@ fun SplitPdfScreen(onBackClick: () -> Unit) {
 
         if (sourceUri != null && totalPages > 0) {
             item {
-                LiquidGlassCard(
+                AeroCard(
                     modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 22.dp,
-                    elevated = true,
-                    contentPadding = PaddingValues(18.dp)
+                    cornerRadius = 16.dp,
+                    contentPadding = PaddingValues(16.dp)
                 ) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(fileName, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-                        Text("Total pages: $totalPages", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            text = fileName,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = palette.textPrimary
+                        )
+                        Text(
+                            text = "TOTAL PAGES: $totalPages",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = AeroMonoFontFamily),
+                            color = palette.textSecondary
+                        )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -320,26 +347,28 @@ fun SplitPdfScreen(onBackClick: () -> Unit) {
                                 value = fromPage,
                                 onValueChange = { fromPage = it.filter(Char::isDigit) },
                                 label = { Text("From page") },
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = AeroMonoFontFamily),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 singleLine = true
                             )
                             OutlinedTextField(
                                 value = toPage,
                                 onValueChange = { toPage = it.filter(Char::isDigit) },
                                 label = { Text("To page") },
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = AeroMonoFontFamily),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 singleLine = true
                             )
                         }
-                        Button(
+                        AeroPrimaryButton(
                             onClick = { saveSplitPdf.launch("aerokit_pages_${fromPage}_to_${toPage}.pdf") },
                             enabled = !isWorking,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp)
+                            useAccent = true,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(if (isWorking) "Extracting..." else "Extract Pages & Save")
                         }
@@ -350,7 +379,7 @@ fun SplitPdfScreen(onBackClick: () -> Unit) {
 
         status?.let { msg ->
             item {
-                Text(msg, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                AeroInfoNoticeCard(text = msg, isError = msg.startsWith("Split failed"))
             }
         }
     }
@@ -359,6 +388,7 @@ fun SplitPdfScreen(onBackClick: () -> Unit) {
 @Composable
 fun ImagesToPdfScreen(onBackClick: () -> Unit) {
     val context = LocalContext.current
+    val palette = AeroThemeTokens.palette
     val scope = rememberCoroutineScope()
 
     var imageUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
@@ -428,17 +458,17 @@ fun ImagesToPdfScreen(onBackClick: () -> Unit) {
 
     ToolScreenScaffold(
         title = "Images to PDF",
-        subtitle = "Convert photos into a multi-page PDF",
+        subtitle = "PHOTOS TO DOCUMENT",
         tool = AeroTool.PDF_TOOLS,
-        onBackClick = onBackClick
+        onBackClick = onBackClick,
+        toolId = "images_to_pdf"
     ) {
         item {
-            Button(
+            AeroPrimaryButton(
                 onClick = {
                     pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Text(if (imageUris.isEmpty()) "Select Photos" else "Change Photos (${imageUris.size})")
             }
@@ -446,24 +476,25 @@ fun ImagesToPdfScreen(onBackClick: () -> Unit) {
 
         if (imageUris.isNotEmpty()) {
             item {
-                LiquidGlassCard(
+                AeroCard(
                     modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 20.dp,
-                    elevated = true,
-                    contentPadding = PaddingValues(18.dp)
+                    cornerRadius = 16.dp,
+                    contentPadding = PaddingValues(16.dp)
                 ) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
-                            text = "${imageUris.size} photo(s) ready for PDF export",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                            text = "${imageUris.size} PHOTO(S) QUEUED",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = AeroMonoFontFamily,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = palette.textPrimary
                         )
-                        Button(
+                        AeroPrimaryButton(
                             onClick = { createPdf.launch("aerokit_photos_${System.currentTimeMillis()}.pdf") },
                             enabled = !isWorking,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp)
+                            useAccent = true,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(if (isWorking) "Building PDF..." else "Export PDF Document")
                         }
@@ -474,7 +505,7 @@ fun ImagesToPdfScreen(onBackClick: () -> Unit) {
 
         status?.let { msg ->
             item {
-                Text(msg, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                AeroInfoNoticeCard(text = msg, isError = msg.startsWith("PDF creation failed"))
             }
         }
     }
@@ -483,6 +514,7 @@ fun ImagesToPdfScreen(onBackClick: () -> Unit) {
 @Composable
 fun RotatePdfScreen(onBackClick: () -> Unit) {
     val context = LocalContext.current
+    val palette = AeroThemeTokens.palette
     val scope = rememberCoroutineScope()
 
     var sourceUri by remember { mutableStateOf<Uri?>(null) }
@@ -540,15 +572,15 @@ fun RotatePdfScreen(onBackClick: () -> Unit) {
 
     ToolScreenScaffold(
         title = "Rotate PDF",
-        subtitle = "Rotate pages by 90°, 180°, or 270°",
+        subtitle = "ORIENTATION ADJUSTMENT",
         tool = AeroTool.PDF_TOOLS,
-        onBackClick = onBackClick
+        onBackClick = onBackClick,
+        toolId = "rotate_pdf"
     ) {
         item {
-            Button(
+            AeroPrimaryButton(
                 onClick = { pickPdf.launch(arrayOf("application/pdf")) },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Text(if (sourceUri == null) "Select PDF Document" else "Change PDF Document")
             }
@@ -556,22 +588,26 @@ fun RotatePdfScreen(onBackClick: () -> Unit) {
 
         if (sourceUri != null && totalPages > 0) {
             item {
-                LiquidGlassCard(
+                AeroCard(
                     modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 22.dp,
-                    elevated = true,
-                    contentPadding = PaddingValues(18.dp)
+                    cornerRadius = 16.dp,
+                    contentPadding = PaddingValues(16.dp)
                 ) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text("$fileName ($totalPages pages)", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            text = "$fileName ($totalPages pages)",
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = AeroMonoFontFamily,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = palette.textPrimary
+                        )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             listOf(90, 180, 270).forEach { deg ->
-                                LiquidGlassChip(
+                                AeroChip(
                                     label = "${deg}°",
                                     selected = rotation == deg,
                                     onClick = { rotation = deg },
@@ -579,11 +615,11 @@ fun RotatePdfScreen(onBackClick: () -> Unit) {
                                 )
                             }
                         }
-                        Button(
+                        AeroPrimaryButton(
                             onClick = { saveRotatedPdf.launch("aerokit_rotated_${rotation}.pdf") },
                             enabled = !isWorking,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp)
+                            useAccent = true,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(if (isWorking) "Rotating..." else "Rotate & Export PDF")
                         }
@@ -594,7 +630,7 @@ fun RotatePdfScreen(onBackClick: () -> Unit) {
 
         status?.let { msg ->
             item {
-                Text(msg, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                AeroInfoNoticeCard(text = msg, isError = msg.startsWith("Rotation failed"))
             }
         }
     }

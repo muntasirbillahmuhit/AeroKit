@@ -10,29 +10,48 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.aerokit.data.CodeSymbology
 import com.example.aerokit.data.QrBarcodeEngine
 import com.example.aerokit.data.ScannedPayloadType
+import com.example.aerokit.ui.components.AeroCard
+import com.example.aerokit.ui.components.AeroChip
+import com.example.aerokit.ui.components.AeroPrimaryButton
+import com.example.aerokit.ui.components.AeroSecondaryButton
+import com.example.aerokit.ui.components.AeroSectionHeader
 import com.example.aerokit.ui.icons.AeroTool
-import com.example.aerokit.ui.theme.LiquidGlassCard
-import com.example.aerokit.ui.theme.LiquidGlassChip
+import com.example.aerokit.ui.theme.AeroMonoFontFamily
+import com.example.aerokit.ui.theme.AeroThemeTokens
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -81,8 +100,9 @@ fun QrScannerScreen(onBackClick: () -> Unit) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
+    val palette = AeroThemeTokens.palette
 
-    var activeMode by rememberSaveable { mutableIntStateOf(0) } // 0 = Scan, 1 = Generate
+    var activeMode by rememberSaveable { mutableIntStateOf(0) }
     var hasCameraPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
@@ -97,7 +117,6 @@ fun QrScannerScreen(onBackClick: () -> Unit) {
     var recentScans by remember { mutableStateOf<List<QrScanEntry>>(emptyList()) }
     var statusNotice by remember { mutableStateOf<String?>(null) }
 
-    // Generator state (QR + 1D/2D Barcodes)
     var generatorText by rememberSaveable { mutableStateOf("https://aerokit.app") }
     var selectedSymbologyName by rememberSaveable { mutableStateOf(CodeSymbology.QR_CODE.name) }
     var selectedErrorCorrectionName by rememberSaveable { mutableStateOf(ErrorCorrectionLevel.M.name) }
@@ -215,9 +234,9 @@ fun QrScannerScreen(onBackClick: () -> Unit) {
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                LiquidGlassChip(
+                AeroChip(
                     label = "Scan Code",
                     selected = activeMode == 0,
                     onClick = { activeMode = 0 },
@@ -225,7 +244,7 @@ fun QrScannerScreen(onBackClick: () -> Unit) {
                         .weight(1f)
                         .testTag("qr_tab_scan")
                 )
-                LiquidGlassChip(
+                AeroChip(
                     label = "Generate Code",
                     selected = activeMode == 1,
                     onClick = { activeMode = 1 },
@@ -238,10 +257,9 @@ fun QrScannerScreen(onBackClick: () -> Unit) {
 
         if (activeMode == 0) {
             item {
-                LiquidGlassCard(
+                AeroCard(
                     modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 26.dp,
-                    elevated = true,
+                    cornerRadius = 18.dp,
                     contentPadding = PaddingValues(16.dp)
                 ) {
                     Column(
@@ -252,27 +270,26 @@ fun QrScannerScreen(onBackClick: () -> Unit) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 12.dp),
+                                    .padding(vertical = 8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Text(
                                     text = "Camera Access Required for Live Scanning",
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = palette.textPrimary
                                 )
                                 Text(
                                     text = "Grant camera permission to scan QR codes and 1D/2D barcodes in real time, or pick an image from your gallery.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = palette.textSecondary
                                 )
-                                Button(
+                                AeroPrimaryButton(
                                     onClick = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) },
+                                    useAccent = true,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .heightIn(min = 48.dp)
-                                        .testTag("grant_camera_permission_button"),
-                                    shape = RoundedCornerShape(14.dp)
+                                        .testTag("grant_camera_permission_button")
                                 ) {
                                     Text("Enable Camera Scanner")
                                 }
@@ -287,12 +304,12 @@ fun QrScannerScreen(onBackClick: () -> Unit) {
                                 Text(
                                     text = cameraError ?: "Camera unavailable",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.error
+                                    color = palette.accent
                                 )
                                 Text(
                                     text = "Use 'Scan from Photo' below to decode QR or barcode images without a camera.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = palette.textSecondary
                                 )
                             }
                         } else if (isScanningActive) {
@@ -311,14 +328,15 @@ fun QrScannerScreen(onBackClick: () -> Unit) {
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Scan paused — code captured",
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.primary
+                                    text = "SCAN PAUSED · CODE CAPTURED",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontFamily = AeroMonoFontFamily,
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    color = palette.accent
                                 )
-                                FilledTonalButton(
-                                    onClick = { isScanningActive = true },
-                                    modifier = Modifier.heightIn(min = 48.dp),
-                                    shape = RoundedCornerShape(12.dp)
+                                AeroSecondaryButton(
+                                    onClick = { isScanningActive = true }
                                 ) {
                                     Text("Scan Again")
                                 }
@@ -330,17 +348,14 @@ fun QrScannerScreen(onBackClick: () -> Unit) {
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             if (hasCameraPermission && isScanningActive && hasFlash) {
-                                OutlinedButton(
+                                AeroSecondaryButton(
                                     onClick = { torchEnabled = !torchEnabled },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp),
-                                    shape = RoundedCornerShape(14.dp)
+                                    modifier = Modifier.weight(1f)
                                 ) {
                                     Text(if (torchEnabled) "Flash On" else "Flash Off")
                                 }
                             }
-                            OutlinedButton(
+                            AeroSecondaryButton(
                                 onClick = {
                                     photoPickerLauncher.launch(
                                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
@@ -348,9 +363,7 @@ fun QrScannerScreen(onBackClick: () -> Unit) {
                                 },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .testTag("qr_scan_from_photo_button"),
-                                shape = RoundedCornerShape(14.dp)
+                                    .testTag("qr_scan_from_photo_button")
                             ) {
                                 Text("Scan from Photo")
                             }
@@ -360,7 +373,7 @@ fun QrScannerScreen(onBackClick: () -> Unit) {
                             Text(
                                 text = notice,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error
+                                color = palette.accent
                             )
                         }
                     }
@@ -373,12 +386,11 @@ fun QrScannerScreen(onBackClick: () -> Unit) {
                         QrBarcodeEngine.classifyPayload(scan.text, scan.format)
                     }
 
-                    LiquidGlassCard(
+                    AeroCard(
                         modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 24.dp,
-                        elevated = true,
-                        tintColor = MaterialTheme.colorScheme.primary,
-                        contentPadding = PaddingValues(18.dp)
+                        cornerRadius = 16.dp,
+                        borderColor = palette.accent,
+                        contentPadding = PaddingValues(16.dp)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(
@@ -388,79 +400,68 @@ fun QrScannerScreen(onBackClick: () -> Unit) {
                             ) {
                                 Text(
                                     text = "DECODED ${scan.format}",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.primary
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = AeroMonoFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 1.sp
+                                    ),
+                                    color = palette.accent
                                 )
                                 Text(
-                                    text = summary.detailHint ?: summary.type.label,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = (summary.detailHint ?: summary.type.label).uppercase(),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = AeroMonoFontFamily),
+                                    color = palette.textSecondary
                                 )
                             }
                             Text(
                                 text = scan.text,
                                 style = MaterialTheme.typography.bodyLarge.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = AeroMonoFontFamily,
                                     fontWeight = FontWeight.Medium
                                 ),
-                                color = MaterialTheme.colorScheme.onSurface,
+                                color = palette.textPrimary,
                                 modifier = Modifier.testTag("qr_decoded_result_text")
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Button(
+                                AeroPrimaryButton(
                                     onClick = { clipboard.setText(AnnotatedString(scan.text)) },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp),
-                                    shape = RoundedCornerShape(12.dp)
+                                    modifier = Modifier.weight(1f)
                                 ) {
                                     Text("Copy")
                                 }
                                 when (summary.type) {
                                     ScannedPayloadType.URL -> {
-                                        FilledTonalButton(
+                                        AeroSecondaryButton(
                                             onClick = { openActionUri(scan.text) },
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .heightIn(min = 48.dp),
-                                            shape = RoundedCornerShape(12.dp)
+                                            modifier = Modifier.weight(1f)
                                         ) {
                                             Text("Open URL")
                                         }
                                     }
                                     ScannedPayloadType.EMAIL,
                                     ScannedPayloadType.PHONE -> {
-                                        FilledTonalButton(
+                                        AeroSecondaryButton(
                                             onClick = { openActionUri(scan.text) },
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .heightIn(min = 48.dp),
-                                            shape = RoundedCornerShape(12.dp)
+                                            modifier = Modifier.weight(1f)
                                         ) {
                                             Text(if (summary.type == ScannedPayloadType.EMAIL) "Email" else "Dial")
                                         }
                                     }
                                     else -> {
-                                        FilledTonalButton(
+                                        AeroSecondaryButton(
                                             onClick = { sendToGenerator(scan) },
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .heightIn(min = 48.dp),
-                                            shape = RoundedCornerShape(12.dp)
+                                            modifier = Modifier.weight(1f)
                                         ) {
                                             Text("Re-Encode")
                                         }
                                     }
                                 }
-                                OutlinedButton(
+                                AeroSecondaryButton(
                                     onClick = { shareText(scan.text) },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp),
-                                    shape = RoundedCornerShape(12.dp)
+                                    modifier = Modifier.weight(1f)
                                 ) {
                                     Text("Share")
                                 }
@@ -472,25 +473,20 @@ fun QrScannerScreen(onBackClick: () -> Unit) {
 
             if (recentScans.isNotEmpty()) {
                 item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Recent Scans (${recentScans.size})",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        TextButton(onClick = { recentScans = emptyList() }) {
-                            Text("Clear")
+                    AeroSectionHeader(
+                        title = "Recent Scans",
+                        count = "${recentScans.size}",
+                        trailing = {
+                            TextButton(onClick = { recentScans = emptyList() }) {
+                                Text("Clear", color = palette.accent)
+                            }
                         }
-                    }
+                    )
                 }
                 items(recentScans, key = { "${it.timestampMillis}-${it.text}" }) { entry ->
-                    LiquidGlassCard(
+                    AeroCard(
                         modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 18.dp,
+                        cornerRadius = 14.dp,
                         onClick = {
                             latestScan = entry
                             clipboard.setText(AnnotatedString(entry.text))
@@ -505,21 +501,25 @@ fun QrScannerScreen(onBackClick: () -> Unit) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = entry.format,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = AeroMonoFontFamily),
+                                    color = palette.accent
                                 )
                                 Text(
                                     text = entry.text,
                                     style = MaterialTheme.typography.bodyMedium,
+                                    color = palette.textPrimary,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Copy",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary
+                                text = "COPY",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = AeroMonoFontFamily,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = palette.textPrimary
                             )
                         }
                     }

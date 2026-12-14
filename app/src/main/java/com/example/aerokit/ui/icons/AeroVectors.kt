@@ -314,6 +314,23 @@ object AeroVectors {
         }
     }
 
+    val StorageAnalyzer: ImageVector by lazy {
+        strokeIcon("AeroStorageAnalyzer") {
+            roundedRect(3.5f, 4f, 17f, 6.5f, 2f)
+            roundedRect(3.5f, 13.5f, 17f, 6.5f, 2f)
+            moveTo(7.5f, 7.25f); lineTo(7.51f, 7.25f)
+            moveTo(7.5f, 16.75f); lineTo(7.51f, 16.75f)
+            moveTo(11.5f, 7.25f); lineTo(16.5f, 7.25f)
+            moveTo(11.5f, 16.75f); lineTo(16.5f, 16.75f)
+        }
+    }
+
+    val SensorTester: ImageVector by lazy {
+        strokeIcon("AeroSensorTester") {
+            moveTo(3f, 12f); lineTo(6.5f, 12f); lineTo(9f, 5.5f); lineTo(12.5f, 18.5f); lineTo(15.5f, 9f); lineTo(17.5f, 12f); lineTo(21f, 12f)
+        }
+    }
+
     // --- WEATHER & NETWORK ---
     val Weather: ImageVector by lazy {
         strokeIcon("AeroWeather") {

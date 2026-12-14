@@ -20,17 +20,35 @@ class ToolRegistryAndToolsTest {
             ToolRegistry.CATEGORY_PDF,
             ToolRegistry.CATEGORY_NETWORK,
             ToolRegistry.CATEGORY_PRODUCTIVITY,
-            ToolRegistry.CATEGORY_DEVELOPER
+            ToolRegistry.CATEGORY_DEVELOPER,
+            ToolRegistry.CATEGORY_SYSTEM
         )
-        assertEquals(8, ToolRegistry.categories.size)
+        assertEquals(9, ToolRegistry.categories.size)
         expectedCategoryIds.forEach { id ->
             val cat = ToolRegistry.categoryById(id)
             assertNotNull("Category $id should exist", cat)
             val tools = ToolRegistry.toolsForCategory(id)
-            assertTrue("Category $id should contain multiple tools", tools.size >= 3)
+            assertTrue("Category $id should contain multiple tools", tools.size >= 2)
             assertEquals(tools.size, ToolRegistry.toolCountForCategory(id))
             assertTrue(tools.all { it.categoryId == id })
         }
+
+        val networkTools = ToolRegistry.toolsForCategory(ToolRegistry.CATEGORY_NETWORK)
+        assertFalse(networkTools.any { it.id == "weather" })
+        assertEquals(setOf("speed_test", "ip_info"), networkTools.map { it.id }.toSet())
+
+        val productivityTools = ToolRegistry.toolsForCategory(ToolRegistry.CATEGORY_PRODUCTIVITY)
+        assertTrue(productivityTools.any { it.id == "weather" })
+        assertEquals(ToolRegistry.CATEGORY_PRODUCTIVITY, ToolRegistry.toolById("weather")?.categoryId)
+
+        val systemTools = ToolRegistry.toolsForCategory(ToolRegistry.CATEGORY_SYSTEM)
+        assertEquals(4, systemTools.size)
+        assertEquals(
+            setOf("device_info", "battery_monitor", "storage_analyzer", "sensor_tester"),
+            systemTools.map { it.id }.toSet()
+        )
+        val devTools = ToolRegistry.toolsForCategory(ToolRegistry.CATEGORY_DEVELOPER)
+        assertFalse(devTools.any { it.id == "device_info" || it.id == "battery_info" || it.id == "battery_monitor" })
     }
 
     @Test

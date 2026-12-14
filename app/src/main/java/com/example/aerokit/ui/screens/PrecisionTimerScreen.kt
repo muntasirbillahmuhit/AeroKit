@@ -6,18 +6,42 @@ import android.os.Build
 import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -27,7 +51,6 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,19 +61,20 @@ import com.example.aerokit.data.computeLapStatistics
 import com.example.aerokit.data.formatCountdownTime
 import com.example.aerokit.data.formatStopwatchTime
 import com.example.aerokit.notifications.TimerAlarmNotifier
+import com.example.aerokit.ui.components.AeroCard
+import com.example.aerokit.ui.components.AeroChip
+import com.example.aerokit.ui.components.AeroDivider
+import com.example.aerokit.ui.components.AeroPrimaryButton
+import com.example.aerokit.ui.components.AeroSecondaryButton
 import com.example.aerokit.ui.icons.AeroTool
-import com.example.aerokit.ui.theme.LiquidGlassCard
-import com.example.aerokit.ui.theme.LiquidGlassChip
+import com.example.aerokit.ui.theme.AeroMonoFontFamily
+import com.example.aerokit.ui.theme.AeroThemeTokens
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
-
-private val LAP_BEST_COLOR = Color(0xFF10B981)
-private val LAP_SLOW_COLOR = Color(0xFFF59E0B)
-private val ALARM_ALERT_COLOR = Color(0xFFEF4444)
 
 @Composable
 fun PrecisionTimerScreen(
@@ -59,6 +83,7 @@ fun PrecisionTimerScreen(
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    val palette = AeroThemeTokens.palette
 
     var activeTab by rememberSaveable { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
 
@@ -113,9 +138,9 @@ fun PrecisionTimerScreen(
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                LiquidGlassChip(
+                AeroChip(
                     label = "Stopwatch",
                     selected = activeTab == 0,
                     onClick = { activeTab = 0 },
@@ -123,7 +148,7 @@ fun PrecisionTimerScreen(
                         .weight(1f)
                         .testTag("timer_tab_stopwatch")
                 )
-                LiquidGlassChip(
+                AeroChip(
                     label = "Countdown",
                     selected = activeTab == 1,
                     onClick = { activeTab = 1 },
@@ -139,10 +164,9 @@ fun PrecisionTimerScreen(
             val currentLapElapsed = stopwatchState.currentLapElapsedMs(nowRealtimeMs)
 
             item {
-                LiquidGlassCard(
+                AeroCard(
                     modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 28.dp,
-                    elevated = true,
+                    cornerRadius = 18.dp,
                     contentPadding = PaddingValues(20.dp)
                 ) {
                     Column(
@@ -164,53 +188,53 @@ fun PrecisionTimerScreen(
                                     text = formatStopwatchTime(totalElapsed),
                                     style = MaterialTheme.typography.headlineLarge.copy(
                                         fontWeight = FontWeight.Bold,
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = 32.sp
+                                        fontFamily = AeroMonoFontFamily,
+                                        fontSize = 32.sp,
+                                        fontFeatureSettings = "tnum"
                                     ),
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = palette.textPrimary,
                                     modifier = Modifier.testTag("stopwatch_elapsed_readout")
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "Lap ${stopwatchState.laps.size + 1}: ${formatStopwatchTime(currentLapElapsed)}",
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontFamily = FontFamily.Monospace
+                                    text = "LAP ${stopwatchState.laps.size + 1}: ${formatStopwatchTime(currentLapElapsed)}",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = AeroMonoFontFamily,
+                                        fontFeatureSettings = "tnum"
                                     ),
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = if (stopwatchState.isRunning) palette.accent else palette.textSecondary
                                 )
                             }
                         }
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Button(
+                            AeroPrimaryButton(
                                 onClick = { PrecisionTimerEngine.toggleStopwatch() },
+                                useAccent = stopwatchState.isRunning,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .testTag("stopwatch_start_pause"),
-                                shape = RoundedCornerShape(14.dp)
+                                    .testTag("stopwatch_start_pause")
                             ) {
                                 Text(if (stopwatchState.isRunning) "Pause" else if (totalElapsed > 0L) "Resume" else "Start")
                             }
-                            FilledTonalButton(
+                            AeroSecondaryButton(
                                 onClick = { PrecisionTimerEngine.recordLap() },
                                 enabled = totalElapsed > 0L,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .testTag("stopwatch_lap_button"),
-                                shape = RoundedCornerShape(14.dp)
+                                    .testTag("stopwatch_lap_button")
                             ) {
                                 Text("Lap")
                             }
-                            OutlinedButton(
+                            AeroSecondaryButton(
                                 onClick = { PrecisionTimerEngine.resetStopwatch() },
                                 enabled = totalElapsed > 0L || stopwatchState.laps.isNotEmpty(),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .testTag("stopwatch_reset_button"),
-                                shape = RoundedCornerShape(14.dp)
+                                    .testTag("stopwatch_reset_button")
                             ) {
                                 Text("Reset")
                             }
@@ -221,9 +245,9 @@ fun PrecisionTimerScreen(
 
             if (lapStats != null) {
                 item {
-                    LiquidGlassCard(
+                    AeroCard(
                         modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 22.dp,
+                        cornerRadius = 16.dp,
                         contentPadding = PaddingValues(16.dp)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -234,17 +258,20 @@ fun PrecisionTimerScreen(
                             ) {
                                 Text(
                                     text = "LAP ANALYTICS (${stopwatchState.laps.size})",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.primary
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = AeroMonoFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 1.sp
+                                    ),
+                                    color = palette.textSecondary
                                 )
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     TextButton(
                                         onClick = {
-                                            val text = buildLapExportText(stopwatchState.laps)
-                                            clipboard.setText(AnnotatedString(text))
+                                            clipboard.setText(AnnotatedString(buildLapExportText(stopwatchState.laps)))
                                         }
                                     ) {
-                                        Text("Copy")
+                                        Text("Copy", color = palette.textPrimary)
                                     }
                                     TextButton(
                                         onClick = {
@@ -257,7 +284,7 @@ fun PrecisionTimerScreen(
                                             } catch (_: Exception) {}
                                         }
                                     ) {
-                                        Text("Share")
+                                        Text("Share", color = palette.textPrimary)
                                     }
                                 }
                             }
@@ -265,9 +292,22 @@ fun PrecisionTimerScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                LapStatChip("Best", formatStopwatchTime(lapStats.fastestMs), LAP_BEST_COLOR, Modifier.weight(1f))
-                                LapStatChip("Avg", formatStopwatchTime(lapStats.averageMs), MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-                                LapStatChip("Slowest", formatStopwatchTime(lapStats.slowestMs), LAP_SLOW_COLOR, Modifier.weight(1f))
+                                AeroStatBox(
+                                    label = "Best",
+                                    value = formatStopwatchTime(lapStats.fastestMs),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                AeroStatBox(
+                                    label = "Avg",
+                                    value = formatStopwatchTime(lapStats.averageMs),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                AeroStatBox(
+                                    label = "Slowest",
+                                    value = formatStopwatchTime(lapStats.slowestMs),
+                                    highlightAccent = true,
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
                         }
                     }
@@ -280,34 +320,32 @@ fun PrecisionTimerScreen(
                 }
             }
         } else {
-            // Countdown Tab
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPermission) {
                 item {
-                    LiquidGlassCard(
+                    AeroCard(
                         modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 22.dp,
-                        tintColor = MaterialTheme.colorScheme.primary,
+                        cornerRadius = 16.dp,
                         contentPadding = PaddingValues(16.dp)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 text = "Allow Timer Alarm Notifications",
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = palette.textPrimary
                             )
                             Text(
                                 text = "Grant notification permission so AeroKit can alert you when your countdown reaches zero.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = palette.textSecondary
                             )
-                            Button(
+                            AeroPrimaryButton(
                                 onClick = {
                                     notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                 },
+                                useAccent = true,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .testTag("grant_notification_permission_button"),
-                                shape = RoundedCornerShape(14.dp)
+                                    .testTag("grant_notification_permission_button")
                             ) {
                                 Text("Enable Notifications")
                             }
@@ -318,47 +356,44 @@ fun PrecisionTimerScreen(
 
             if (countdownState.alarmTriggered) {
                 item {
-                    LiquidGlassCard(
+                    AeroCard(
                         modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 24.dp,
-                        elevated = true,
-                        tintColor = ALARM_ALERT_COLOR,
+                        cornerRadius = 16.dp,
+                        borderColor = palette.accent,
                         contentPadding = PaddingValues(18.dp)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
                                 text = "${countdownState.label} Finished!",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = ALARM_ALERT_COLOR
+                                color = palette.accent
                             )
                             Text(
                                 text = "Countdown reached 00:00.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = palette.textSecondary
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Button(
+                                AeroPrimaryButton(
                                     onClick = { PrecisionTimerEngine.dismissAlarm(context) },
-                                    colors = ButtonDefaults.buttonColors(containerColor = ALARM_ALERT_COLOR),
+                                    useAccent = true,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .testTag("dismiss_alarm_button"),
-                                    shape = RoundedCornerShape(14.dp)
+                                        .testTag("dismiss_alarm_button")
                                 ) {
                                     Text("Dismiss Alarm")
                                 }
-                                OutlinedButton(
+                                AeroSecondaryButton(
                                     onClick = {
                                         PrecisionTimerEngine.resetCountdown(context)
                                         PrecisionTimerEngine.toggleCountdown(context)
                                     },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .testTag("restart_timer_button"),
-                                    shape = RoundedCornerShape(14.dp)
+                                        .testTag("restart_timer_button")
                                 ) {
                                     Text("Restart")
                                 }
@@ -389,7 +424,7 @@ fun PrecisionTimerScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     presets.forEach { (label, durationMs) ->
-                        LiquidGlassChip(
+                        AeroChip(
                             label = label,
                             selected = !countdownState.isRunning &&
                                 countdownState.configuredDurationMs == durationMs &&
@@ -407,26 +442,22 @@ fun PrecisionTimerScreen(
                 val finishTimeLabel = remember(countdownState.isRunning, countdownState.remainingMs) {
                     if (countdownState.isRunning && countdownState.remainingMs > 0L) {
                         val finishEpoch = System.currentTimeMillis() + countdownState.remainingMs
-                        "Ends at ${SimpleDateFormat("h:mm:ss a", Locale.getDefault()).format(Date(finishEpoch))}"
+                        "ENDS AT ${SimpleDateFormat("h:mm:ss a", Locale.getDefault()).format(Date(finishEpoch))}"
                     } else {
-                        "Set ${formatCountdownTime(countdownState.configuredDurationMs)}"
+                        "SET ${formatCountdownTime(countdownState.configuredDurationMs)}"
                     }
                 }
 
-                val dialColor by animateColorAsState(
-                    targetValue = when {
-                        countdownState.alarmTriggered -> ALARM_ALERT_COLOR
-                        countdownState.isRunning -> MaterialTheme.colorScheme.primary
-                        else -> MaterialTheme.colorScheme.secondary
-                    },
-                    label = "countdown_dial_color"
-                )
+                val dialColor = when {
+                    countdownState.alarmTriggered -> palette.accent
+                    countdownState.isRunning -> palette.accent
+                    else -> palette.textPrimary
+                }
 
-                LiquidGlassCard(
+                AeroCard(
                     modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 28.dp,
-                    elevated = true,
-                    tintColor = if (countdownState.alarmTriggered) ALARM_ALERT_COLOR else null,
+                    cornerRadius = 18.dp,
+                    borderColor = if (countdownState.alarmTriggered) palette.accent else palette.divider,
                     contentPadding = PaddingValues(20.dp)
                 ) {
                     Column(
@@ -448,48 +479,47 @@ fun PrecisionTimerScreen(
                                     text = formatCountdownTime(countdownState.remainingMs),
                                     style = MaterialTheme.typography.displaySmall.copy(
                                         fontWeight = FontWeight.Bold,
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = 38.sp
+                                        fontFamily = AeroMonoFontFamily,
+                                        fontSize = 36.sp,
+                                        fontFeatureSettings = "tnum"
                                     ),
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = palette.textPrimary,
                                     modifier = Modifier.testTag("countdown_remaining_readout")
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = finishTimeLabel,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = AeroMonoFontFamily),
+                                    color = palette.textSecondary
                                 )
                             }
                         }
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Button(
+                            AeroPrimaryButton(
                                 onClick = { PrecisionTimerEngine.toggleCountdown(context) },
                                 enabled = countdownState.remainingMs > 0L,
+                                useAccent = countdownState.isRunning,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .testTag("countdown_start_pause"),
-                                shape = RoundedCornerShape(14.dp)
+                                    .testTag("countdown_start_pause")
                             ) {
                                 Text(if (countdownState.isRunning) "Pause" else "Start")
                             }
-                            FilledTonalButton(
+                            AeroSecondaryButton(
                                 onClick = { PrecisionTimerEngine.addCountdownTime(context, 60_000L) },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(14.dp)
+                                modifier = Modifier.weight(1f)
                             ) {
                                 Text("+1m")
                             }
-                            OutlinedButton(
+                            AeroSecondaryButton(
                                 onClick = { PrecisionTimerEngine.resetCountdown(context) },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .testTag("countdown_reset_button"),
-                                shape = RoundedCornerShape(14.dp)
+                                    .testTag("countdown_reset_button")
                             ) {
                                 Text("Reset")
                             }
@@ -513,16 +543,20 @@ fun PrecisionTimerScreen(
                         PrecisionTimerEngine.setCountdownDuration(context, total.coerceAtLeast(1_000L))
                     }
 
-                    LiquidGlassCard(
+                    AeroCard(
                         modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 22.dp,
+                        cornerRadius = 16.dp,
                         contentPadding = PaddingValues(16.dp)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
                                 text = "CUSTOM DURATION",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.primary
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = AeroMonoFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.sp
+                                ),
+                                color = palette.textSecondary
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -556,16 +590,20 @@ fun PrecisionTimerScreen(
             }
 
             item {
-                LiquidGlassCard(
+                AeroCard(
                     modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 22.dp,
+                    cornerRadius = 16.dp,
                     contentPadding = PaddingValues(16.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
                             text = "NOTIFICATION & ALARM OPTIONS",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = AeroMonoFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp
+                            ),
+                            color = palette.textSecondary
                         )
                         val countdownTags = remember {
                             listOf("Countdown Timer", "Focus", "Cooking", "Workout", "Break")
@@ -577,25 +615,28 @@ fun PrecisionTimerScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             countdownTags.forEach { tag ->
-                                LiquidGlassChip(
+                                AeroChip(
                                     label = tag,
                                     selected = countdownState.label == tag,
                                     onClick = { PrecisionTimerEngine.updateCountdownLabel(tag) }
                                 )
                             }
                         }
+                        AeroDivider()
                         AlarmOptionSwitchRow(
                             title = "Notification Alert",
                             subtitle = "High-priority completion alert in status bar",
                             checked = countdownState.showNotification,
                             onCheckedChange = { PrecisionTimerEngine.updateAlarmPreferences(showNotification = it) }
                         )
+                        AeroDivider()
                         AlarmOptionSwitchRow(
                             title = "Alarm Sound",
                             subtitle = "Play system alarm ringtone on completion",
                             checked = countdownState.playSound,
                             onCheckedChange = { PrecisionTimerEngine.updateAlarmPreferences(playSound = it) }
                         )
+                        AeroDivider()
                         AlarmOptionSwitchRow(
                             title = "Vibration",
                             subtitle = "Haptic alert pulse when timer finishes",
@@ -623,12 +664,15 @@ private fun StopwatchDialCanvas(
     isRunning: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val primary = MaterialTheme.colorScheme.primary
-    val track = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-    val tickColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+    val palette = AeroThemeTokens.palette
+    val track = palette.divider
+    val tickColor = palette.textSecondary.copy(alpha = 0.55f)
+    val accentColor = palette.accent
+    val primaryColor = palette.textPrimary
+    val surfaceColor = palette.surface
 
     Canvas(modifier = modifier) {
-        val stroke = 10.dp.toPx()
+        val stroke = 8.dp.toPx()
         val inset = stroke / 2f + 6.dp.toPx()
         val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
         val topLeft = Offset(inset, inset)
@@ -644,26 +688,26 @@ private fun StopwatchDialCanvas(
         val secFraction = ((elapsedMs % 60_000L) / 60_000f).coerceIn(0f, 1f)
         if (elapsedMs > 0L) {
             drawArc(
-                color = primary,
+                color = accentColor,
                 startAngle = -90f,
                 sweepAngle = 360f * secFraction,
                 useCenter = false,
                 topLeft = topLeft,
                 size = arcSize,
-                style = Stroke(width = stroke, cap = StrokeCap.Round)
+                style = Stroke(width = stroke, cap = StrokeCap.Butt)
             )
         }
 
         val rOuter = arcSize.width / 2f - stroke * 0.9f
-        val rInner = rOuter - 6.dp.toPx()
+        val rInner = rOuter - 7.dp.toPx()
         for (i in 0 until 60 step 5) {
             val rad = Math.toRadians((i * 6.0) - 90.0)
             drawLine(
-                color = if (i % 15 == 0) primary.copy(alpha = 0.7f) else tickColor,
+                color = if (i % 15 == 0) primaryColor else tickColor,
                 start = Offset(center.x + (rInner * cos(rad)).toFloat(), center.y + (rInner * sin(rad)).toFloat()),
                 end = Offset(center.x + (rOuter * cos(rad)).toFloat(), center.y + (rOuter * sin(rad)).toFloat()),
-                strokeWidth = if (i % 15 == 0) 2.5.dp.toPx() else 1.5.dp.toPx(),
-                cap = StrokeCap.Round
+                strokeWidth = if (i % 15 == 0) 2.5.dp.toPx() else 1.25.dp.toPx(),
+                cap = StrokeCap.Butt
             )
         }
 
@@ -673,8 +717,8 @@ private fun StopwatchDialCanvas(
                 center.x + ((arcSize.width / 2f) * cos(rad)).toFloat(),
                 center.y + ((arcSize.width / 2f) * sin(rad)).toFloat()
             )
-            drawCircle(color = Color.White, radius = 5.dp.toPx(), center = tip)
-            drawCircle(color = primary, radius = 3.dp.toPx(), center = tip)
+            drawCircle(color = surfaceColor, radius = 5.dp.toPx(), center = tip)
+            drawCircle(color = accentColor, radius = 3.5.dp.toPx(), center = tip)
         }
     }
 }
@@ -685,9 +729,10 @@ private fun CountdownRingCanvas(
     ringColor: Color,
     modifier: Modifier = Modifier
 ) {
-    val track = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f)
+    val palette = AeroThemeTokens.palette
+    val track = palette.divider
     Canvas(modifier = modifier) {
-        val stroke = 12.dp.toPx()
+        val stroke = 9.dp.toPx()
         val inset = stroke / 2f + 6.dp.toPx()
         val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
         val topLeft = Offset(inset, inset)
@@ -707,36 +752,7 @@ private fun CountdownRingCanvas(
                 useCenter = false,
                 topLeft = topLeft,
                 size = arcSize,
-                style = Stroke(width = stroke, cap = StrokeCap.Round)
-            )
-        }
-    }
-}
-
-@Composable
-private fun LapStatChip(
-    label: String,
-    value: String,
-    color: Color,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
-        color = color.copy(alpha = 0.12f)
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = color)
-            Text(
-                text = value,
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold
-                ),
-                color = MaterialTheme.colorScheme.onSurface
+                style = Stroke(width = stroke, cap = StrokeCap.Butt)
             )
         }
     }
@@ -748,15 +764,16 @@ private fun LapRowCard(
     isBest: Boolean,
     isSlowest: Boolean
 ) {
+    val palette = AeroThemeTokens.palette
     val badgeColor = when {
-        isBest -> LAP_BEST_COLOR
-        isSlowest -> LAP_SLOW_COLOR
+        isBest -> palette.instrumentOk
+        isSlowest -> palette.accent
         else -> null
     }
-    LiquidGlassCard(
+    AeroCard(
         modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 18.dp,
-        tintColor = badgeColor,
+        cornerRadius = 14.dp,
+        borderColor = badgeColor ?: palette.divider,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
     ) {
         Row(
@@ -772,20 +789,24 @@ private fun LapRowCard(
                     text = "#${lap.lapNumber}",
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = AeroMonoFontFamily
                     ),
-                    color = MaterialTheme.colorScheme.primary
+                    color = palette.textPrimary
                 )
                 if (isBest || isSlowest) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = (badgeColor ?: Color.Gray).copy(alpha = 0.16f)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background((badgeColor ?: palette.textSecondary).copy(alpha = 0.14f))
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
                     ) {
                         Text(
                             text = if (isBest) "BEST" else "SLOWEST",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = badgeColor ?: Color.Gray,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = AeroMonoFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = badgeColor ?: palette.textSecondary
                         )
                     }
                 }
@@ -795,14 +816,18 @@ private fun LapRowCard(
                     text = "+${formatStopwatchTime(lap.lapDurationMs)}",
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = AeroMonoFontFamily,
+                        fontFeatureSettings = "tnum"
                     ),
-                    color = badgeColor ?: MaterialTheme.colorScheme.onSurface
+                    color = badgeColor ?: palette.textPrimary
                 )
                 Text(
-                    text = "Total ${formatStopwatchTime(lap.totalElapsedMs)}",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = "TOTAL ${formatStopwatchTime(lap.totalElapsedMs)}",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = AeroMonoFontFamily,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = palette.textSecondary
                 )
             }
         }
@@ -817,24 +842,30 @@ private fun DurationUnitStepper(
     onDecrement: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    LiquidGlassCard(
-        modifier = modifier,
-        cornerRadius = 16.dp,
-        contentPadding = PaddingValues(vertical = 8.dp, horizontal = 6.dp)
+    val palette = AeroThemeTokens.palette
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(palette.surfaceSecondary)
+            .border(1.dp, palette.divider, RoundedCornerShape(14.dp))
+            .padding(vertical = 8.dp, horizontal = 6.dp)
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FilledTonalButton(
+            Text(
+                text = label.uppercase(),
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AeroMonoFontFamily),
+                color = palette.textSecondary
+            )
+            AeroSecondaryButton(
                 onClick = onIncrement,
                 contentPadding = PaddingValues(0.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .defaultMinSize(minHeight = 48.dp),
-                shape = RoundedCornerShape(12.dp)
+                    .defaultMinSize(minHeight = 48.dp)
             ) {
                 Text("+", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
             }
@@ -842,16 +873,17 @@ private fun DurationUnitStepper(
                 text = String.format(Locale.US, "%02d", value),
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace
-                )
+                    fontFamily = AeroMonoFontFamily,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = palette.textPrimary
             )
-            OutlinedButton(
+            AeroSecondaryButton(
                 onClick = onDecrement,
                 contentPadding = PaddingValues(0.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .defaultMinSize(minHeight = 48.dp),
-                shape = RoundedCornerShape(12.dp)
+                    .defaultMinSize(minHeight = 48.dp)
             ) {
                 Text("-", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
             }
@@ -866,6 +898,7 @@ private fun AlarmOptionSwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val palette = AeroThemeTokens.palette
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -874,10 +907,26 @@ private fun AlarmOptionSwitchRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold))
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = palette.textPrimary
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.textSecondary
+            )
         }
-        Spacer(modifier = Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = palette.accent,
+                uncheckedThumbColor = palette.textSecondary,
+                uncheckedTrackColor = palette.surfaceSecondary
+            )
+        )
     }
 }

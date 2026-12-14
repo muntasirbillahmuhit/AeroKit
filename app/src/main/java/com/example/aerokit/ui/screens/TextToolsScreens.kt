@@ -1,21 +1,43 @@
 package com.example.aerokit.ui.screens
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.aerokit.data.NoteItem
 import com.example.aerokit.data.WidgetDataRepository
+import com.example.aerokit.ui.components.AeroCard
+import com.example.aerokit.ui.components.AeroChip
+import com.example.aerokit.ui.components.AeroDivider
+import com.example.aerokit.ui.components.AeroPrimaryButton
 import com.example.aerokit.ui.icons.AeroTool
-import com.example.aerokit.ui.theme.LiquidGlassCard
-import com.example.aerokit.ui.theme.LiquidGlassChip
+import com.example.aerokit.ui.theme.AeroMonoFontFamily
+import com.example.aerokit.ui.theme.AeroThemeTokens
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -23,6 +45,7 @@ import kotlin.math.ceil
 
 @Composable
 fun WordCounterScreen(onBackClick: () -> Unit) {
+    val palette = AeroThemeTokens.palette
     var input by rememberSaveable { mutableStateOf("") }
 
     val stats = remember(input) {
@@ -45,9 +68,10 @@ fun WordCounterScreen(onBackClick: () -> Unit) {
 
     ToolScreenScaffold(
         title = "Word Counter",
-        subtitle = "Words, characters, lines & reading time",
+        subtitle = "WORDS · CHARS · READ TIME",
         tool = AeroTool.TEXT_TOOLS,
-        onBackClick = onBackClick
+        onBackClick = onBackClick,
+        toolId = "word_counter"
     ) {
         item {
             OutlinedTextField(
@@ -57,40 +81,34 @@ fun WordCounterScreen(onBackClick: () -> Unit) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 180.dp),
-                shape = RoundedCornerShape(18.dp)
+                shape = RoundedCornerShape(14.dp)
             )
         }
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
-                if (input.isNotEmpty()) {
+        if (input.isNotEmpty()) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
                     TextButton(onClick = { input = "" }) {
-                        Text("Clear text")
+                        Text("Clear text", color = palette.accent)
                     }
                 }
             }
         }
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (chunk in stats.chunked(2)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         for ((label, value) in chunk) {
-                            LiquidGlassCard(
-                                modifier = Modifier.weight(1f),
-                                cornerRadius = 18.dp,
-                                contentPadding = PaddingValues(16.dp)
-                            ) {
-                                Column {
-                                    Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(value, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold))
-                                }
-                            }
+                            AeroStatBox(
+                                label = label,
+                                value = value,
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
                 }
@@ -114,9 +132,10 @@ fun CaseConverterScreen(onBackClick: () -> Unit) {
 
     ToolScreenScaffold(
         title = "Case Converter",
-        subtitle = "Transform text letter casing",
+        subtitle = "LETTER CASE TRANSFORM",
         tool = AeroTool.TEXT_TOOLS,
-        onBackClick = onBackClick
+        onBackClick = onBackClick,
+        toolId = "case_converter"
     ) {
         item {
             OutlinedTextField(
@@ -126,7 +145,7 @@ fun CaseConverterScreen(onBackClick: () -> Unit) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 120.dp),
-                shape = RoundedCornerShape(18.dp)
+                shape = RoundedCornerShape(14.dp)
             )
         }
         item {
@@ -137,7 +156,7 @@ fun CaseConverterScreen(onBackClick: () -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         for (mode in chunk) {
-                            LiquidGlassChip(
+                            AeroChip(
                                 label = mode,
                                 selected = selectedMode == mode,
                                 onClick = { selectedMode = mode },
@@ -152,7 +171,8 @@ fun CaseConverterScreen(onBackClick: () -> Unit) {
         item {
             CopyableOutputCard(
                 label = selectedMode,
-                output = converted
+                output = converted,
+                monospace = true
             )
         }
     }
@@ -204,9 +224,10 @@ fun TextCleanerScreen(onBackClick: () -> Unit) {
 
     ToolScreenScaffold(
         title = "Text Cleaner",
-        subtitle = "Trim spaces, deduplicate & sort",
+        subtitle = "NORMALIZE · DEDUPLICATE · SORT",
         tool = AeroTool.TEXT_TOOLS,
-        onBackClick = onBackClick
+        onBackClick = onBackClick,
+        toolId = "text_cleaner"
     ) {
         item {
             OutlinedTextField(
@@ -216,19 +237,22 @@ fun TextCleanerScreen(onBackClick: () -> Unit) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 140.dp),
-                shape = RoundedCornerShape(18.dp)
+                shape = RoundedCornerShape(14.dp)
             )
         }
         item {
-            LiquidGlassCard(
+            AeroCard(
                 modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 20.dp,
-                contentPadding = PaddingValues(14.dp)
+                cornerRadius = 16.dp,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
             ) {
                 Column {
                     CleanToggleRow("Collapse extra spaces & trim", trimSpaces) { trimSpaces = it }
+                    AeroDivider()
                     CleanToggleRow("Remove blank lines", removeBlankLines) { removeBlankLines = it }
+                    AeroDivider()
                     CleanToggleRow("Remove duplicate lines", deduplicateLines) { deduplicateLines = it }
+                    AeroDivider()
                     CleanToggleRow("Sort lines A–Z", sortLines) { sortLines = it }
                 }
             }
@@ -236,7 +260,8 @@ fun TextCleanerScreen(onBackClick: () -> Unit) {
         item {
             CopyableOutputCard(
                 label = "Cleaned Output",
-                output = cleaned
+                output = cleaned,
+                monospace = true
             )
         }
     }
@@ -244,47 +269,57 @@ fun TextCleanerScreen(onBackClick: () -> Unit) {
 
 @Composable
 private fun CleanToggleRow(label: String, checked: Boolean, onToggle: (Boolean) -> Unit) {
+    val palette = AeroThemeTokens.palette
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium)
-        Switch(checked = checked, onCheckedChange = onToggle)
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
+        Switch(
+            checked = checked,
+            onCheckedChange = onToggle,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = palette.accent,
+                uncheckedThumbColor = palette.textSecondary,
+                uncheckedTrackColor = palette.surfaceSecondary,
+                uncheckedBorderColor = palette.divider
+            )
+        )
     }
 }
 
 @Composable
 fun QuickNotesScreen(onBackClick: () -> Unit) {
     val context = LocalContext.current
+    val palette = AeroThemeTokens.palette
     var notes by remember { mutableStateOf(WidgetDataRepository.getNotes(context)) }
     var titleInput by rememberSaveable { mutableStateOf("") }
     var contentInput by rememberSaveable { mutableStateOf("") }
 
     ToolScreenScaffold(
         title = "Quick Notes",
-        subtitle = "Save and manage local notes",
+        subtitle = "LOCAL SCRATCHPAD",
         tool = AeroTool.NOTES,
-        onBackClick = onBackClick
+        onBackClick = onBackClick,
+        toolId = "quick_notes"
     ) {
         item {
-            LiquidGlassCard(
+            AeroCard(
                 modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 22.dp,
-                elevated = true,
+                cornerRadius = 16.dp,
                 contentPadding = PaddingValues(16.dp)
             ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = titleInput,
                         onValueChange = { titleInput = it },
                         label = { Text("Note title") },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         singleLine = true
                     )
                     OutlinedTextField(
@@ -294,9 +329,9 @@ fun QuickNotesScreen(onBackClick: () -> Unit) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 90.dp),
-                        shape = RoundedCornerShape(14.dp)
+                        shape = RoundedCornerShape(12.dp)
                     )
-                    Button(
+                    AeroPrimaryButton(
                         onClick = {
                             if (titleInput.isNotBlank() || contentInput.isNotBlank()) {
                                 val resolvedTitle = titleInput.ifBlank { "Quick Note" }
@@ -307,8 +342,7 @@ fun QuickNotesScreen(onBackClick: () -> Unit) {
                             }
                         },
                         enabled = titleInput.isNotBlank() || contentInput.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp)
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Save Note")
                     }
@@ -320,9 +354,9 @@ fun QuickNotesScreen(onBackClick: () -> Unit) {
             val formattedDate = remember(note.updatedAt) {
                 SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date(note.updatedAt))
             }
-            LiquidGlassCard(
+            AeroCard(
                 modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 20.dp,
+                cornerRadius = 16.dp,
                 contentPadding = PaddingValues(16.dp)
             ) {
                 Column {
@@ -333,7 +367,8 @@ fun QuickNotesScreen(onBackClick: () -> Unit) {
                     ) {
                         Text(
                             text = note.title,
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = palette.textPrimary,
                             modifier = Modifier.weight(1f)
                         )
                         TextButton(
@@ -343,19 +378,19 @@ fun QuickNotesScreen(onBackClick: () -> Unit) {
                                 notes = updated
                             }
                         ) {
-                            Text("Delete", color = MaterialTheme.colorScheme.error)
+                            Text("Delete", color = palette.accent)
                         }
                     }
                     Text(
                         text = note.content,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = palette.textSecondary
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = formattedDate,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = AeroMonoFontFamily),
+                        color = palette.textSecondary
                     )
                 }
             }

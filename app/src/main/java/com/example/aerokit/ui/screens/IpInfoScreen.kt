@@ -2,36 +2,65 @@ package com.example.aerokit.ui.screens
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.aerokit.data.DeviceNetworkSnapshot
 import com.example.aerokit.data.IpInfoRepository
 import com.example.aerokit.data.IpLookupDetails
+import com.example.aerokit.ui.components.AeroCard
+import com.example.aerokit.ui.components.AeroChip
+import com.example.aerokit.ui.components.AeroDivider
+import com.example.aerokit.ui.components.AeroPrimaryButton
+import com.example.aerokit.ui.components.AeroSecondaryButton
 import com.example.aerokit.ui.icons.AeroActionIcon
 import com.example.aerokit.ui.icons.AeroTool
 import com.example.aerokit.ui.icons.AeroVectors
-import com.example.aerokit.ui.theme.LiquidGlassCard
-import com.example.aerokit.ui.theme.LiquidGlassChip
+import com.example.aerokit.ui.theme.AeroMonoFontFamily
+import com.example.aerokit.ui.theme.AeroSansFontFamily
+import com.example.aerokit.ui.theme.AeroThemeTokens
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -39,6 +68,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun IpInfoScreen(onBackClick: () -> Unit) {
     val context = LocalContext.current
+    val palette = AeroThemeTokens.palette
     val clipboard = LocalClipboardManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val scope = rememberCoroutineScope()
@@ -110,16 +140,15 @@ fun IpInfoScreen(onBackClick: () -> Unit) {
 
     ToolScreenScaffold(
         title = "IP Information",
-        subtitle = "Public IP, geolocation, ISP & device network",
+        subtitle = "PUBLIC IP · GEO · DEVICE NETWORK",
         tool = AeroTool.NETWORK_TOOLS,
-        onBackClick = onBackClick
+        onBackClick = onBackClick,
+        toolId = "ip_info"
     ) {
-        // IP Lookup Bar & Quick Presets
         item {
-            LiquidGlassCard(
+            AeroCard(
                 modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 24.dp,
-                elevated = true,
+                cornerRadius = 16.dp,
                 contentPadding = PaddingValues(16.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -131,12 +160,14 @@ fun IpInfoScreen(onBackClick: () -> Unit) {
                         },
                         label = { Text("Look up any IPv4 or IPv6 address") },
                         placeholder = { Text("Blank for your IP, or e.g. 8.8.8.8") },
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = AeroMonoFontFamily),
                         singleLine = true,
                         trailingIcon = {
                             if (ipQuery.isNotEmpty()) {
                                 AeroActionIcon(
                                     vector = AeroVectors.Close,
                                     contentDescription = "Clear IP input",
+                                    tint = palette.textSecondary,
                                     onClick = { ipQuery = "" }
                                 )
                             }
@@ -154,35 +185,34 @@ fun IpInfoScreen(onBackClick: () -> Unit) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("ip_lookup_input"),
-                        shape = RoundedCornerShape(16.dp)
+                        shape = RoundedCornerShape(12.dp)
                     )
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Button(
+                        AeroPrimaryButton(
                             onClick = {
                                 keyboardController?.hide()
                                 refreshAll(ipQuery)
                             },
                             enabled = !isLoading,
+                            useAccent = true,
                             modifier = Modifier
                                 .weight(1f)
-                                .testTag("ip_lookup_button"),
-                            shape = RoundedCornerShape(14.dp)
+                                .testTag("ip_lookup_button")
                         ) {
                             Text(if (ipQuery.isBlank()) "Check My IP" else "Lookup IP")
                         }
-                        FilledTonalButton(
+                        AeroSecondaryButton(
                             onClick = {
                                 keyboardController?.hide()
                                 ipQuery = ""
                                 refreshAll(null)
                             },
                             enabled = !isLoading,
-                            modifier = Modifier.testTag("ip_my_ip_button"),
-                            shape = RoundedCornerShape(14.dp)
+                            modifier = Modifier.testTag("ip_my_ip_button")
                         ) {
                             Text("My IP")
                         }
@@ -193,7 +223,7 @@ fun IpInfoScreen(onBackClick: () -> Unit) {
                             val (label, target) = quickTargets[idx]
                             val isSelected = (target.isEmpty() && activeTargetIp == null) ||
                                 (target.isNotEmpty() && activeTargetIp == target)
-                            LiquidGlassChip(
+                            AeroChip(
                                 label = label,
                                 selected = isSelected,
                                 onClick = {
@@ -208,14 +238,11 @@ fun IpInfoScreen(onBackClick: () -> Unit) {
             }
         }
 
-        // Public IP Hero Card
         item {
-            LiquidGlassCard(
+            AeroCard(
                 modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 26.dp,
-                elevated = true,
-                tintColor = MaterialTheme.colorScheme.primary,
-                contentPadding = PaddingValues(20.dp)
+                cornerRadius = 18.dp,
+                contentPadding = PaddingValues(18.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
@@ -225,19 +252,25 @@ fun IpInfoScreen(onBackClick: () -> Unit) {
                     ) {
                         Text(
                             text = if (activeTargetIp == null) "MY PUBLIC IP" else "IP LOOKUP RESULT",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = AeroMonoFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 1.sp
+                            ),
+                            color = palette.accent
                         )
                         ipDetails?.let { details ->
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(palette.surfaceSecondary)
+                                    .border(1.dp, palette.divider, RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
                             ) {
                                 Text(
                                     text = "${details.ipVersion} · ${details.providerName}",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = AeroMonoFontFamily),
+                                    color = palette.textPrimary
                                 )
                             }
                         }
@@ -249,23 +282,20 @@ fun IpInfoScreen(onBackClick: () -> Unit) {
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.padding(vertical = 8.dp)
                         ) {
-                            CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp)
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                                color = palette.accent
+                            )
                             Text(
                                 text = "Resolving public IP & geolocation...",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = palette.textSecondary
                             )
                         }
                     } else if (errorMsg != null && ipDetails == null) {
-                        Text(
-                            text = errorMsg.orEmpty(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                        OutlinedButton(
-                            onClick = { refreshAll(activeTargetIp) },
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
+                        AeroInfoNoticeCard(text = errorMsg.orEmpty(), isError = true)
+                        AeroSecondaryButton(onClick = { refreshAll(activeTargetIp) }) {
                             Text("Retry")
                         }
                     } else {
@@ -274,9 +304,9 @@ fun IpInfoScreen(onBackClick: () -> Unit) {
                                 text = details.ip,
                                 style = MaterialTheme.typography.headlineSmall.copy(
                                     fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Monospace
+                                    fontFamily = AeroMonoFontFamily
                                 ),
-                                color = MaterialTheme.colorScheme.onSurface,
+                                color = palette.textPrimary,
                                 modifier = Modifier.testTag("ip_info_address")
                             )
 
@@ -291,52 +321,49 @@ fun IpInfoScreen(onBackClick: () -> Unit) {
                                 Text(
                                     text = locationSummary,
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = palette.textSecondary
                                 )
                             }
 
                             if (isLoading) {
-                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                LinearProgressIndicator(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = palette.accent,
+                                    trackColor = palette.divider
+                                )
                             }
 
                             errorMsg?.let { msg ->
-                                Text(
-                                    text = msg,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.error
-                                )
+                                AeroInfoNoticeCard(text = msg, isError = true)
                             }
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                FilledTonalButton(
+                                AeroPrimaryButton(
                                     onClick = {
                                         clipboard.setText(AnnotatedString(details.ip))
                                         copiedIp = true
                                     },
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(12.dp)
+                                    modifier = Modifier.weight(1f)
                                 ) {
                                     Text(if (copiedIp) "Copied" else "Copy IP")
                                 }
-                                OutlinedButton(
+                                AeroSecondaryButton(
                                     onClick = { shareIpReport(details) },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .testTag("ip_share_button"),
-                                    shape = RoundedCornerShape(12.dp)
+                                        .testTag("ip_share_button")
                                 ) {
                                     Text("Share")
                                 }
                                 if (details.latitude != null && details.longitude != null) {
-                                    OutlinedButton(
+                                    AeroSecondaryButton(
                                         onClick = {
                                             openCoordinatesInMap(details.latitude, details.longitude, details.ip)
                                         },
-                                        modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(12.dp)
+                                        modifier = Modifier.weight(1f)
                                     ) {
                                         Text("Map")
                                     }
@@ -348,7 +375,6 @@ fun IpInfoScreen(onBackClick: () -> Unit) {
             }
         }
 
-        // Geolocation & Timezone Card
         ipDetails?.let { details ->
             val geoRows = buildList {
                 details.city?.takeIf { it.isNotBlank() }?.let { add("City" to it) }
@@ -367,19 +393,23 @@ fun IpInfoScreen(onBackClick: () -> Unit) {
 
             if (geoRows.isNotEmpty()) {
                 item {
-                    LiquidGlassCard(
+                    AeroCard(
                         modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 22.dp,
-                        contentPadding = PaddingValues(18.dp)
+                        cornerRadius = 16.dp,
+                        contentPadding = PaddingValues(16.dp)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 text = "GEOLOCATION & TIMEZONE",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.primary
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = AeroMonoFontFamily,
+                                    letterSpacing = 1.sp
+                                ),
+                                color = palette.accent
                             )
-                            geoRows.forEach { (key, value) ->
+                            geoRows.forEachIndexed { idx, (key, value) ->
                                 IpDetailRow(label = key, value = value)
+                                if (idx < geoRows.lastIndex) AeroDivider()
                             }
                         }
                     }
@@ -396,19 +426,23 @@ fun IpInfoScreen(onBackClick: () -> Unit) {
 
             if (ispRows.isNotEmpty()) {
                 item {
-                    LiquidGlassCard(
+                    AeroCard(
                         modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 22.dp,
-                        contentPadding = PaddingValues(18.dp)
+                        cornerRadius = 16.dp,
+                        contentPadding = PaddingValues(16.dp)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 text = "ISP & ROUTING",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.primary
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = AeroMonoFontFamily,
+                                    letterSpacing = 1.sp
+                                ),
+                                color = palette.accent
                             )
-                            ispRows.forEach { (key, value) ->
+                            ispRows.forEachIndexed { idx, (key, value) ->
                                 IpDetailRow(label = key, value = value)
+                                if (idx < ispRows.lastIndex) AeroDivider()
                             }
                         }
                     }
@@ -416,37 +450,47 @@ fun IpInfoScreen(onBackClick: () -> Unit) {
             }
         }
 
-        // Local Device Network Telemetry Card
         deviceSnapshot?.let { net ->
             item {
-                LiquidGlassCard(
+                AeroCard(
                     modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 22.dp,
-                    elevated = true,
-                    contentPadding = PaddingValues(18.dp)
+                    cornerRadius = 16.dp,
+                    contentPadding = PaddingValues(16.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "THIS DEVICE NETWORK",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = AeroMonoFontFamily,
+                                letterSpacing = 1.sp
+                            ),
+                            color = palette.accent
                         )
                         IpDetailRow("Transport", net.transport)
+                        AeroDivider()
                         IpDetailRow("Internet Validated", if (net.isInternetValidated) "Yes" else "No")
+                        AeroDivider()
                         IpDetailRow("Metered Connection", if (net.isMetered) "Yes" else "No")
+                        AeroDivider()
                         IpDetailRow("Link Bandwidth", net.linkDownstreamMbps?.let { "$it Mbps" } ?: "Unknown")
+                        AeroDivider()
                         IpDetailRow("Local IPv4", net.localIpv4, monospace = true)
-                        net.localIpv6?.let { IpDetailRow("Local IPv6", it, monospace = true) }
-                        net.dnsServers?.let { IpDetailRow("DNS Servers", it, monospace = true) }
+                        net.localIpv6?.let {
+                            AeroDivider()
+                            IpDetailRow("Local IPv6", it, monospace = true)
+                        }
+                        net.dnsServers?.let {
+                            AeroDivider()
+                            IpDetailRow("DNS Servers", it, monospace = true)
+                        }
 
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Button(
+                        Spacer(modifier = Modifier.height(6.dp))
+                        AeroPrimaryButton(
                             onClick = { refreshAll(activeTargetIp) },
                             enabled = !isLoading,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("ip_refresh_button"),
-                            shape = RoundedCornerShape(14.dp)
+                                .testTag("ip_refresh_button")
                         ) {
                             Text("Refresh Network Details")
                         }
@@ -463,6 +507,7 @@ private fun IpDetailRow(
     value: String,
     monospace: Boolean = false
 ) {
+    val palette = AeroThemeTokens.palette
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -471,16 +516,16 @@ private fun IpDetailRow(
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = palette.textSecondary,
             modifier = Modifier.padding(end = 12.dp)
         )
         Text(
             text = value,
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontWeight = FontWeight.SemiBold,
-                fontFamily = if (monospace) FontFamily.Monospace else FontFamily.Default
+                fontFamily = if (monospace) AeroMonoFontFamily else AeroSansFontFamily
             ),
-            color = MaterialTheme.colorScheme.onSurface,
+            color = palette.textPrimary,
             textAlign = TextAlign.End,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

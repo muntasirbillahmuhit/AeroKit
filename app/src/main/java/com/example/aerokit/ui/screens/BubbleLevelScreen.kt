@@ -5,19 +5,37 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -25,15 +43,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.example.aerokit.ui.components.AeroCard
+import com.example.aerokit.ui.components.AeroChip
+import com.example.aerokit.ui.components.AeroPrimaryButton
+import com.example.aerokit.ui.components.AeroSecondaryButton
 import com.example.aerokit.ui.icons.AeroTool
-import com.example.aerokit.ui.theme.LiquidGlassCard
-import com.example.aerokit.ui.theme.LiquidGlassChip
-import com.example.aerokit.ui.theme.LocalAeroDarkTheme
+import com.example.aerokit.ui.theme.AeroMonoFontFamily
+import com.example.aerokit.ui.theme.AeroThemeTokens
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -43,7 +64,7 @@ fun BubbleLevelScreen(onBackClick: () -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val haptic = LocalHapticFeedback.current
-    val darkTheme = LocalAeroDarkTheme.current
+    val palette = AeroThemeTokens.palette
 
     var isHeld by rememberSaveable { mutableStateOf(false) }
     var hapticSnapEnabled by rememberSaveable { mutableStateOf(true) }
@@ -163,11 +184,7 @@ fun BubbleLevelScreen(onBackClick: () -> Unit) {
         wasLevel = isLevel
     }
 
-    val levelOkColor = if (darkTheme) Color(0xFF34D399) else Color(0xFF059669)
-    val levelAccent by animateColorAsState(
-        targetValue = if (isLevel) levelOkColor else MaterialTheme.colorScheme.primary,
-        label = "bubble_level_accent"
-    )
+    val levelAccent = if (isLevel) palette.instrumentOk else palette.accent
     val hasCustomCalibration = pitchOffsetDeg != 0f || rollOffsetDeg != 0f
 
     ToolScreenScaffold(
@@ -181,7 +198,7 @@ fun BubbleLevelScreen(onBackClick: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                LiquidGlassChip(
+                AeroChip(
                     label = if (isHeld) "Resume Live" else "Hold Reading",
                     selected = isHeld,
                     onClick = { isHeld = !isHeld },
@@ -189,7 +206,7 @@ fun BubbleLevelScreen(onBackClick: () -> Unit) {
                         .weight(1f)
                         .testTag("level_hold_toggle")
                 )
-                LiquidGlassChip(
+                AeroChip(
                     label = if (hapticSnapEnabled) "Level Snap: On" else "Level Snap: Off",
                     selected = hapticSnapEnabled,
                     onClick = { hapticSnapEnabled = !hapticSnapEnabled },
@@ -201,11 +218,10 @@ fun BubbleLevelScreen(onBackClick: () -> Unit) {
         }
 
         item {
-            LiquidGlassCard(
+            AeroCard(
                 modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 26.dp,
-                elevated = true,
-                tintColor = if (isLevel) levelOkColor else null,
+                cornerRadius = 18.dp,
+                borderColor = if (isLevel) palette.instrumentOk else palette.divider,
                 contentPadding = PaddingValues(18.dp)
             ) {
                 Column(
@@ -220,20 +236,28 @@ fun BubbleLevelScreen(onBackClick: () -> Unit) {
                     ) {
                         Text(
                             text = if (isHeld) "SPIRIT LEVEL · HELD" else "2D SPIRIT LEVEL",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = levelAccent
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = AeroMonoFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp
+                            ),
+                            color = if (isLevel) palette.instrumentOk else palette.textSecondary
                         )
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = levelAccent.copy(alpha = 0.16f)
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(palette.surfaceSecondary)
+                                .border(1.dp, levelAccent, RoundedCornerShape(8.dp))
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
                             Text(
                                 text = if (isLevel) "LEVEL" else String.format(Locale.US, "%.1f° TILT", totalTilt),
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = AeroMonoFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
                                 color = levelAccent,
-                                modifier = Modifier
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                                    .testTag("level_status_badge")
+                                modifier = Modifier.testTag("level_status_badge")
                             )
                         }
                     }
@@ -242,14 +266,14 @@ fun BubbleLevelScreen(onBackClick: () -> Unit) {
                         Text(
                             text = "Gravity / accelerometer sensor is unavailable on this device.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error,
+                            color = palette.accent,
                             modifier = Modifier.padding(vertical = 16.dp)
                         )
                     } else {
                         Text(
-                            text = sensorSourceName,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = sensorSourceName.uppercase(),
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = AeroMonoFontFamily),
+                            color = palette.textSecondary
                         )
 
                         BubbleLevelCanvas(
@@ -263,7 +287,7 @@ fun BubbleLevelScreen(onBackClick: () -> Unit) {
                         HorizontalSpiritTubeBar(
                             rollDeg = calRoll,
                             isAxisLevel = abs(calRoll) <= 1.0f,
-                            levelAccent = levelAccent,
+                            levelAccent = if (abs(calRoll) <= 1.0f) palette.instrumentOk else palette.accent,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(36.dp)
@@ -276,13 +300,13 @@ fun BubbleLevelScreen(onBackClick: () -> Unit) {
                             LevelAxisTile(
                                 label = "Pitch (Y)",
                                 value = String.format(Locale.US, "%+.1f°", calPitch),
-                                accent = levelAccent,
+                                accent = if (abs(calPitch) <= 1.0f) palette.instrumentOk else palette.textPrimary,
                                 modifier = Modifier.weight(1f)
                             )
                             LevelAxisTile(
                                 label = "Roll (X)",
                                 value = String.format(Locale.US, "%+.1f°", calRoll),
-                                accent = levelAccent,
+                                accent = if (abs(calRoll) <= 1.0f) palette.instrumentOk else palette.textPrimary,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -291,30 +315,26 @@ fun BubbleLevelScreen(onBackClick: () -> Unit) {
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Button(
+                            AeroPrimaryButton(
                                 onClick = {
                                     pitchOffsetDeg = rawPitchDeg
                                     rollOffsetDeg = rawRollDeg
                                 },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .testTag("level_calibrate_button"),
-                                shape = RoundedCornerShape(14.dp)
+                                    .testTag("level_calibrate_button")
                             ) {
                                 Text("Zero / Calibrate")
                             }
                             if (hasCustomCalibration) {
-                                OutlinedButton(
+                                AeroSecondaryButton(
                                     onClick = {
                                         pitchOffsetDeg = 0f
                                         rollOffsetDeg = 0f
                                     },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .heightIn(min = 48.dp)
-                                        .testTag("level_reset_button"),
-                                    shape = RoundedCornerShape(14.dp)
+                                        .testTag("level_reset_button")
                                 ) {
                                     Text("Reset Zero")
                                 }
@@ -334,23 +354,30 @@ private fun LevelAxisTile(
     accent: Color,
     modifier: Modifier = Modifier
 ) {
-    LiquidGlassCard(
-        modifier = modifier,
-        cornerRadius = 16.dp,
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+    val palette = AeroThemeTokens.palette
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(palette.surfaceSecondary)
+            .border(1.dp, palette.divider, RoundedCornerShape(12.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = label.uppercase(),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = AeroMonoFontFamily,
+                    fontSize = 10.sp
+                ),
+                color = palette.textSecondary,
                 maxLines = 1
             )
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace
+                    fontFamily = AeroMonoFontFamily,
+                    fontFeatureSettings = "tnum"
                 ),
                 color = accent,
                 maxLines = 1
@@ -366,56 +393,58 @@ private fun HorizontalSpiritTubeBar(
     levelAccent: Color,
     modifier: Modifier = Modifier
 ) {
-    val outline = MaterialTheme.colorScheme.outlineVariant
+    val palette = AeroThemeTokens.palette
+    val divider = palette.divider
+    val tubeBg = palette.surfaceSecondary
+    val primary = palette.textPrimary
+
     Canvas(modifier = modifier) {
         val h = size.height
         val w = size.width
-        val corner = h / 2f
-        val bubbleR = h * 0.34f
+        val corner = 10.dp.toPx()
+        val bubbleR = h * 0.30f
         val travel = (w / 2f) - bubbleR - 10f
         val normX = (-rollDeg / 45f).coerceIn(-1f, 1f)
         val cx = (w / 2f) + normX * travel
         val cy = h / 2f
 
         drawRoundRect(
-            color = levelAccent.copy(alpha = if (isAxisLevel) 0.18f else 0.08f),
+            color = tubeBg,
             topLeft = Offset.Zero,
             size = Size(w, h),
             cornerRadius = CornerRadius(corner, corner)
         )
         drawRoundRect(
-            color = if (isAxisLevel) levelAccent else outline.copy(alpha = 0.55f),
+            color = if (isAxisLevel) levelAccent else divider,
             topLeft = Offset.Zero,
             size = Size(w, h),
             cornerRadius = CornerRadius(corner, corner),
-            style = Stroke(width = 2f)
+            style = Stroke(width = 1.5.dp.toPx())
         )
 
-        val bandOffset = bubbleR + 4f
+        val bandOffset = bubbleR + 5f
         drawLine(
-            color = outline.copy(alpha = 0.65f),
-            start = Offset(w / 2f - bandOffset, 4f),
-            end = Offset(w / 2f - bandOffset, h - 4f),
-            strokeWidth = 2f
+            color = primary.copy(alpha = 0.55f),
+            start = Offset(w / 2f - bandOffset, 5f),
+            end = Offset(w / 2f - bandOffset, h - 5f),
+            strokeWidth = 1.5.dp.toPx()
         )
         drawLine(
-            color = outline.copy(alpha = 0.65f),
-            start = Offset(w / 2f + bandOffset, 4f),
-            end = Offset(w / 2f + bandOffset, h - 4f),
-            strokeWidth = 2f
+            color = primary.copy(alpha = 0.55f),
+            start = Offset(w / 2f + bandOffset, 5f),
+            end = Offset(w / 2f + bandOffset, h - 5f),
+            strokeWidth = 1.5.dp.toPx()
         )
 
         drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = 0.92f),
-                    levelAccent.copy(alpha = 0.85f)
-                ),
-                center = Offset(cx - bubbleR * 0.2f, cy - bubbleR * 0.2f),
-                radius = bubbleR * 1.2f
-            ),
+            color = levelAccent,
             radius = bubbleR,
             center = Offset(cx, cy)
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = 0.7f),
+            radius = bubbleR * 0.32f,
+            center = Offset(cx - bubbleR * 0.2f, cy - bubbleR * 0.2f)
         )
     }
 }
@@ -428,58 +457,52 @@ private fun BubbleLevelCanvas(
     levelAccent: Color,
     modifier: Modifier = Modifier
 ) {
-    val outline = MaterialTheme.colorScheme.outlineVariant
-    val onVariant = MaterialTheme.colorScheme.onSurfaceVariant
+    val palette = AeroThemeTokens.palette
+    val divider = palette.divider
+    val onVariant = palette.textSecondary
+    val dialBg = palette.surfaceSecondary
 
     Canvas(modifier = modifier) {
         val center = Offset(size.width / 2f, size.height / 2f)
         val vialRadius = minOf(size.width, size.height) * 0.45f
-        val bubbleRadius = vialRadius * 0.19f
+        val bubbleRadius = vialRadius * 0.17f
         val maxTravel = vialRadius - bubbleRadius - 6f
 
         drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    levelAccent.copy(alpha = if (isLevel) 0.22f else 0.10f),
-                    levelAccent.copy(alpha = 0.03f)
-                ),
-                center = center,
-                radius = vialRadius
-            ),
+            color = dialBg,
             radius = vialRadius,
             center = center
         )
-
         drawCircle(
-            color = outline.copy(alpha = 0.6f),
+            color = divider,
             radius = vialRadius,
             center = center,
-            style = Stroke(width = 2.5f)
+            style = Stroke(width = 2.dp.toPx())
         )
         drawCircle(
-            color = outline.copy(alpha = 0.35f),
+            color = divider.copy(alpha = 0.65f),
             radius = vialRadius * 0.62f,
             center = center,
-            style = Stroke(width = 1.5f)
+            style = Stroke(width = 1.dp.toPx())
         )
         drawCircle(
-            color = if (isLevel) levelAccent else outline.copy(alpha = 0.55f),
-            radius = bubbleRadius + 4f,
+            color = if (isLevel) levelAccent else divider,
+            radius = bubbleRadius + 4.dp.toPx(),
             center = center,
-            style = Stroke(width = if (isLevel) 3f else 1.8f)
+            style = Stroke(width = if (isLevel) 2.dp.toPx() else 1.2.dp.toPx())
         )
 
         drawLine(
-            color = onVariant.copy(alpha = 0.3f),
+            color = onVariant.copy(alpha = 0.4f),
             start = Offset(center.x - vialRadius, center.y),
             end = Offset(center.x + vialRadius, center.y),
-            strokeWidth = 1.5f
+            strokeWidth = 1.dp.toPx()
         )
         drawLine(
-            color = onVariant.copy(alpha = 0.3f),
+            color = onVariant.copy(alpha = 0.4f),
             start = Offset(center.x, center.y - vialRadius),
             end = Offset(center.x, center.y + vialRadius),
-            strokeWidth = 1.5f
+            strokeWidth = 1.dp.toPx()
         )
 
         val normX = (-rollDeg / 45f).coerceIn(-1f, 1f)
@@ -494,23 +517,14 @@ private fun BubbleLevelCanvas(
 
         val bubbleCenter = Offset(center.x + dx, center.y + dy)
         drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = 0.92f),
-                    levelAccent.copy(alpha = 0.85f),
-                    levelAccent.copy(alpha = 0.45f)
-                ),
-                center = Offset(bubbleCenter.x - bubbleRadius * 0.25f, bubbleCenter.y - bubbleRadius * 0.25f),
-                radius = bubbleRadius * 1.2f
-            ),
+            color = levelAccent,
             radius = bubbleRadius,
             center = bubbleCenter
         )
         drawCircle(
-            color = Color.White.copy(alpha = 0.6f),
-            radius = bubbleRadius,
-            center = bubbleCenter,
-            style = Stroke(width = 1.5f)
+            color = Color.White.copy(alpha = 0.8f),
+            radius = bubbleRadius * 0.28f,
+            center = Offset(bubbleCenter.x - bubbleRadius * 0.22f, bubbleCenter.y - bubbleRadius * 0.22f)
         )
     }
 }

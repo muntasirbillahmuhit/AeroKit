@@ -36,6 +36,7 @@ object ToolRegistry {
     const val CATEGORY_NETWORK = "network"
     const val CATEGORY_PRODUCTIVITY = "productivity"
     const val CATEGORY_DEVELOPER = "developer"
+    const val CATEGORY_SYSTEM = "system"
 
     val categories: List<AeroCategoryInfo> = listOf(
         AeroCategoryInfo(
@@ -72,19 +73,25 @@ object ToolRegistry {
             id = CATEGORY_NETWORK,
             category = AeroCategory.NETWORK,
             name = "Network",
-            description = "Check connection speed, inspect IP info, and view live weather."
+            description = "Check connection speed and inspect IP and transport info."
         ),
         AeroCategoryInfo(
             id = CATEGORY_PRODUCTIVITY,
             category = AeroCategory.PRODUCTIVITY,
             name = "Productivity",
-            description = "World clock, stopwatch, timers, Pomodoro focus, calendar, and tasks."
+            description = "World clock, live weather, stopwatch, timers, Pomodoro focus, calendar, and tasks."
         ),
         AeroCategoryInfo(
             id = CATEGORY_DEVELOPER,
             category = AeroCategory.DEVELOPER,
             name = "Developer Tools",
-            description = "JSON, QR codes, passwords, UUIDs, timestamps, Base64, and device info."
+            description = "JSON, QR codes, passwords, UUIDs, timestamps, Base64, and haptic diagnostics."
+        ),
+        AeroCategoryInfo(
+            id = CATEGORY_SYSTEM,
+            category = AeroCategory.SYSTEM,
+            name = "Device & System",
+            description = "Explore your device hardware, monitor battery performance, analyze storage and test hardware sensors."
         )
     )
 
@@ -290,15 +297,6 @@ object ToolRegistry {
             shortSubtitle = "LibreSpeed test"
         ),
         AeroToolItem(
-            id = "weather",
-            name = "Weather",
-            description = "Check live temperature, wind speed, and humidity forecasts.",
-            categoryId = CATEGORY_NETWORK,
-            icon = AeroTool.WEATHER,
-            route = Screen.Weather.route,
-            shortSubtitle = "Live forecast"
-        ),
-        AeroToolItem(
             id = "ip_info",
             name = "IP Information",
             description = "Inspect active connection type, local IP, and public IP address.",
@@ -317,6 +315,15 @@ object ToolRegistry {
             icon = AeroTool.CLOCK,
             route = Screen.Clock.route,
             shortSubtitle = "World time"
+        ),
+        AeroToolItem(
+            id = "weather",
+            name = "Weather",
+            description = "Check live temperature, wind speed, and humidity forecasts.",
+            categoryId = CATEGORY_PRODUCTIVITY,
+            icon = AeroTool.WEATHER,
+            route = Screen.Weather.route,
+            shortSubtitle = "Live forecast"
         ),
         AeroToolItem(
             id = "stopwatch",
@@ -465,31 +472,51 @@ object ToolRegistry {
             shortSubtitle = "Encode & decode"
         ),
         AeroToolItem(
-            id = "battery_info",
-            name = "Battery Information",
-            description = "Inspect live charge level, health, temperature, and voltage.",
-            categoryId = CATEGORY_DEVELOPER,
-            icon = AeroTool.BATTERY_INFO,
-            route = Screen.BatteryInfo.route,
-            shortSubtitle = "Power telemetry"
-        ),
-        AeroToolItem(
-            id = "device_info",
-            name = "Device Information",
-            description = "View model, Android version, ABI, RAM, and internal storage.",
-            categoryId = CATEGORY_DEVELOPER,
-            icon = AeroTool.DEVICE_INFO,
-            route = Screen.DeviceInfo.route,
-            shortSubtitle = "Hardware & RAM"
-        ),
-        AeroToolItem(
             id = "haptic_tester",
-            name = "Haptic & Vibration Tester",
-            description = "Diagnose vibration motor capabilities, amplitude control, haptic primitives, and custom waveforms.",
+            name = "Vibration Meter",
+            description = "Measure relative device acceleration on an analog gauge and test built-in vibration motor patterns.",
             categoryId = CATEGORY_DEVELOPER,
             icon = AeroTool.HAPTIC_TESTER,
             route = Screen.HapticTester.route,
-            shortSubtitle = "Motor diagnostics"
+            shortSubtitle = "Meter & motor test"
+        ),
+
+        // --- DEVICE & SYSTEM ---
+        AeroToolItem(
+            id = "device_info",
+            name = "Device Information",
+            description = "Inspect device hardware, Android OS details, memory, and display metrics.",
+            categoryId = CATEGORY_SYSTEM,
+            icon = AeroTool.DEVICE_INFO,
+            route = Screen.DeviceInfo.route,
+            shortSubtitle = "Hardware, OS & display"
+        ),
+        AeroToolItem(
+            id = "battery_monitor",
+            name = "Battery Monitor",
+            description = "Monitor battery level, charging state, power source, temperature, and voltage.",
+            categoryId = CATEGORY_SYSTEM,
+            icon = AeroTool.BATTERY_INFO,
+            route = Screen.BatteryMonitor.route,
+            shortSubtitle = "Power, health & thermal"
+        ),
+        AeroToolItem(
+            id = "storage_analyzer",
+            name = "Storage Analyzer",
+            description = "Analyze storage capacity, app cache, and accessible files via Storage Access Framework.",
+            categoryId = CATEGORY_SYSTEM,
+            icon = AeroTool.STORAGE_ANALYZER,
+            route = Screen.StorageAnalyzer.route,
+            shortSubtitle = "Space, cache & files"
+        ),
+        AeroToolItem(
+            id = "sensor_tester",
+            name = "Sensor Tester",
+            description = "Detect hardware sensors and visualize live motion, magnetic, light, and pressure readings.",
+            categoryId = CATEGORY_SYSTEM,
+            icon = AeroTool.SENSOR_TESTER,
+            route = Screen.SensorTester.route,
+            shortSubtitle = "Live hardware sensors"
         )
     )
 

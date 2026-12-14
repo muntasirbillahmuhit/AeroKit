@@ -5,20 +5,40 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -26,13 +46,19 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.example.aerokit.ui.components.AeroCard
+import com.example.aerokit.ui.components.AeroDivider
+import com.example.aerokit.ui.components.AeroPrimaryButton
+import com.example.aerokit.ui.components.AeroSecondaryButton
+import com.example.aerokit.ui.components.AeroSlider
 import com.example.aerokit.ui.icons.AeroTool
-import com.example.aerokit.ui.theme.LiquidGlassCard
+import com.example.aerokit.ui.theme.AeroMonoFontFamily
+import com.example.aerokit.ui.theme.AeroThemeTokens
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.log10
@@ -46,12 +72,12 @@ data class IlluminanceClassification(
     val color: Color
 )
 
-private val LUX_NIGHT = Color(0xFF6366F1)
-private val LUX_DIM = Color(0xFF3B82F6)
-private val LUX_COZY = Color(0xFF06B6D4)
-private val LUX_OFFICE = Color(0xFF10B981)
-private val LUX_BRIGHT = Color(0xFFF59E0B)
-private val LUX_DAYLIGHT = Color(0xFFF97316)
+private val LUX_NIGHT = Color(0xFF4F46E5)
+private val LUX_DIM = Color(0xFF2563EB)
+private val LUX_COZY = Color(0xFF0E7490)
+private val LUX_OFFICE = Color(0xFF15803D)
+private val LUX_BRIGHT = Color(0xFFD97706)
+private val LUX_DAYLIGHT = Color(0xFFE53935)
 
 fun luxToFootCandles(lux: Float): Float = (lux * 0.092903f).coerceAtLeast(0f)
 
@@ -87,6 +113,7 @@ fun classifyIlluminance(lux: Float): IlluminanceClassification = when {
 fun LightMeterScreen(onBackClick: () -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val palette = AeroThemeTokens.palette
 
     var sensorAvailable by remember { mutableStateOf(true) }
     var sensorName by remember { mutableStateOf("Ambient Light Sensor") }
@@ -166,10 +193,7 @@ fun LightMeterScreen(onBackClick: () -> Unit) {
     val avgLux = if (sampleCount > 0) ((rawSumLux / sampleCount).toFloat() * calibrationFactor) else null
 
     val classification = classifyIlluminance(currentLux)
-    val animatedAccent by animateColorAsState(
-        targetValue = if (sensorAvailable) classification.color else MaterialTheme.colorScheme.primary,
-        label = "lux_accent"
-    )
+    val isHighSunlight = currentLux >= 2_000f
     val animatedFraction by animateFloatAsState(
         targetValue = if (hasReading) luxGaugeFraction(currentLux) else 0f,
         animationSpec = tween(durationMillis = 160),
@@ -192,33 +216,32 @@ fun LightMeterScreen(onBackClick: () -> Unit) {
     ) {
         if (!sensorAvailable) {
             item {
-                LiquidGlassCard(
+                AeroCard(
                     modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 26.dp,
-                    elevated = true,
-                    contentPadding = PaddingValues(22.dp)
+                    cornerRadius = 18.dp,
+                    borderColor = palette.accent,
+                    contentPadding = PaddingValues(20.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "Light Sensor Unavailable",
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.error
+                            color = palette.accent
                         )
                         Text(
                             text = "This device does not expose an Android hardware ambient light sensor (Sensor.TYPE_LIGHT).",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = palette.textSecondary
                         )
                     }
                 }
             }
         } else {
             item {
-                LiquidGlassCard(
+                AeroCard(
                     modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 28.dp,
-                    elevated = true,
-                    tintColor = animatedAccent,
+                    cornerRadius = 18.dp,
+                    borderColor = if (isHighSunlight) palette.accent else palette.divider,
                     contentPadding = PaddingValues(20.dp)
                 ) {
                     Column(
@@ -233,18 +256,27 @@ fun LightMeterScreen(onBackClick: () -> Unit) {
                         ) {
                             Text(
                                 text = "ILLUMINANCE",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = animatedAccent
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = AeroMonoFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.sp
+                                ),
+                                color = palette.textSecondary
                             )
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = animatedAccent.copy(alpha = 0.16f)
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(palette.surfaceSecondary)
+                                    .border(1.dp, if (isHeld) palette.accent else palette.divider, RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
                             ) {
                                 Text(
-                                    text = if (isHeld) "Held" else classification.label,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = animatedAccent,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    text = if (isHeld) "HELD" else classification.label.uppercase(),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = AeroMonoFontFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = if (isHeld || isHighSunlight) palette.accent else palette.textPrimary
                                 )
                             }
                         }
@@ -257,7 +289,7 @@ fun LightMeterScreen(onBackClick: () -> Unit) {
                         ) {
                             LuxLogArcGauge(
                                 fraction = animatedFraction,
-                                accentColor = animatedAccent,
+                                highlightAccent = isHighSunlight,
                                 modifier = Modifier.size(210.dp)
                             )
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -265,15 +297,16 @@ fun LightMeterScreen(onBackClick: () -> Unit) {
                                     text = if (hasReading) formatLuxValue(currentLux) else "—",
                                     style = MaterialTheme.typography.displayMedium.copy(
                                         fontWeight = FontWeight.Bold,
-                                        fontFamily = FontFamily.Monospace
+                                        fontFamily = AeroMonoFontFamily,
+                                        fontFeatureSettings = "tnum"
                                     ),
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = if (isHighSunlight) palette.accent else palette.textPrimary,
                                     modifier = Modifier.testTag("light_meter_lux_readout")
                                 )
                                 Text(
                                     text = "lx (lumens/m²)",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = AeroMonoFontFamily),
+                                    color = palette.textSecondary
                                 )
                             }
                         }
@@ -281,28 +314,27 @@ fun LightMeterScreen(onBackClick: () -> Unit) {
                         Text(
                             text = if (hasReading) classification.recommendation else "Waiting for light sensor update...",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = palette.textSecondary
                         )
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Button(
+                            AeroPrimaryButton(
                                 onClick = { isHeld = !isHeld },
+                                useAccent = isHeld,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .testTag("light_meter_hold_button"),
-                                shape = RoundedCornerShape(14.dp)
+                                    .testTag("light_meter_hold_button")
                             ) {
                                 Text(if (isHeld) "Resume" else "Hold Reading")
                             }
-                            OutlinedButton(
+                            AeroSecondaryButton(
                                 onClick = { resetSessionStats() },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .testTag("light_meter_reset_button"),
-                                shape = RoundedCornerShape(14.dp)
+                                    .testTag("light_meter_reset_button")
                             ) {
                                 Text("Reset Stats")
                             }
@@ -311,64 +343,56 @@ fun LightMeterScreen(onBackClick: () -> Unit) {
                 }
             }
 
-            // Photographic & Secondary Units
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    LightMetricTile(
+                    AeroStatBox(
                         label = "Foot-Candles",
                         value = if (hasReading) String.format(Locale.US, "%.1f fc", luxToFootCandles(currentLux)) else "—",
-                        accent = animatedAccent,
                         modifier = Modifier.weight(1f)
                     )
-                    LightMetricTile(
+                    AeroStatBox(
                         label = "EV (ISO 100)",
                         value = if (hasReading) String.format(Locale.US, "%.1f EV", luxToEv100(currentLux)) else "—",
-                        accent = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.weight(1f)
                     )
                 }
             }
 
-            // Min / Avg / Peak Strip
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    LightMetricTile(
+                    AeroStatBox(
                         label = "Min",
                         value = minLux?.let { "${formatLuxValue(it)} lx" } ?: "—",
-                        accent = LUX_COZY,
                         modifier = Modifier.weight(1f)
                     )
-                    LightMetricTile(
+                    AeroStatBox(
                         label = "Avg",
                         value = avgLux?.let { "${formatLuxValue(it)} lx" } ?: "—",
-                        accent = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.weight(1f)
                     )
-                    LightMetricTile(
+                    AeroStatBox(
                         label = "Peak",
                         value = maxLux?.let { "${formatLuxValue(it)} lx" } ?: "—",
-                        accent = LUX_DAYLIGHT,
+                        highlightAccent = (maxLux ?: 0f) >= 2_000f,
                         modifier = Modifier.weight(1f)
                     )
                 }
             }
 
-            // Live Illuminance History Chart
             item {
                 val scaledHistory = remember(rawHistory, calibrationFactor) {
                     rawHistory.map { luxGaugeFraction(it * calibrationFactor) }
                 }
-                LiquidGlassCard(
+                AeroCard(
                     modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 24.dp,
-                    elevated = true,
-                    contentPadding = PaddingValues(18.dp)
+                    cornerRadius = 16.dp,
+                    contentPadding = PaddingValues(16.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
@@ -377,19 +401,23 @@ fun LightMeterScreen(onBackClick: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "ILLUMINANCE TREND (LOG SCALE)",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.primary
+                                text = "ILLUMINANCE TREND (LOG)",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = AeroMonoFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.sp
+                                ),
+                                color = palette.textSecondary
                             )
                             Text(
-                                text = if (sensorMaxRange > 0f) "Max ${formatLuxValue(sensorMaxRange)} lx" else sensorName,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = if (sensorMaxRange > 0f) "MAX ${formatLuxValue(sensorMaxRange)} lx" else sensorName,
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AeroMonoFontFamily),
+                                color = palette.textSecondary
                             )
                         }
                         LuxTrendChart(
                             normalizedSamples = scaledHistory,
-                            accentColor = animatedAccent,
+                            lineColor = if (isHighSunlight) palette.accent else palette.textPrimary,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(104.dp)
@@ -399,12 +427,11 @@ fun LightMeterScreen(onBackClick: () -> Unit) {
             }
         }
 
-        // Calibration Multiplier
         item {
-            LiquidGlassCard(
+            AeroCard(
                 modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 22.dp,
-                contentPadding = PaddingValues(18.dp)
+                cornerRadius = 16.dp,
+                contentPadding = PaddingValues(16.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
@@ -414,23 +441,29 @@ fun LightMeterScreen(onBackClick: () -> Unit) {
                     ) {
                         Text(
                             text = "SENSOR CALIBRATION",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = AeroMonoFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp
+                            ),
+                            color = palette.textSecondary
                         )
                         Text(
                             text = String.format(Locale.US, "%.2fx", calibrationFactor),
                             style = MaterialTheme.typography.labelLarge.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = AeroMonoFontFamily,
                                 fontWeight = FontWeight.Bold
-                            )
+                            ),
+                            color = palette.textPrimary
                         )
                     }
-                    Slider(
+                    AeroSlider(
                         value = calibrationFactor,
                         onValueChange = { raw ->
                             calibrationFactor = (raw * 20f).roundToInt() / 20f
                         },
                         valueRange = 0.5f..2.0f,
+                        useAccent = calibrationFactor != 1.0f,
                         modifier = Modifier.testTag("light_meter_calibration_slider")
                     )
                     if (calibrationFactor != 1.0f) {
@@ -438,31 +471,38 @@ fun LightMeterScreen(onBackClick: () -> Unit) {
                             onClick = { calibrationFactor = 1.0f },
                             modifier = Modifier.align(Alignment.End)
                         ) {
-                            Text("Reset 1.00x")
+                            Text("Reset 1.00x", color = palette.accent)
                         }
                     }
                 }
             }
         }
 
-        // Illuminance Reference Guide
         item {
-            LiquidGlassCard(
+            AeroCard(
                 modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 22.dp,
-                contentPadding = PaddingValues(18.dp)
+                cornerRadius = 16.dp,
+                contentPadding = PaddingValues(16.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "LUX REFERENCE GUIDE",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.primary
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = AeroMonoFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp
+                        ),
+                        color = palette.textSecondary
                     )
-                    LuxGuideRow("10 – 50 lx", "Evening room / hallway", LUX_DIM)
-                    LuxGuideRow("150 – 250 lx", "Home living & kitchen", LUX_COZY)
-                    LuxGuideRow("300 – 500 lx", "Office desk & reading", LUX_OFFICE)
-                    LuxGuideRow("1,000 lx", "Overcast outdoor / studio", LUX_BRIGHT)
-                    LuxGuideRow("10,000+ lx", "Direct sunlight", LUX_DAYLIGHT)
+                    LuxGuideRow("10 – 50 lx", "Evening room / hallway", isHighlight = false)
+                    AeroDivider()
+                    LuxGuideRow("150 – 250 lx", "Home living & kitchen", isHighlight = false)
+                    AeroDivider()
+                    LuxGuideRow("300 – 500 lx", "Office desk & reading", isHighlight = false)
+                    AeroDivider()
+                    LuxGuideRow("1,000 lx", "Overcast outdoor / studio", isHighlight = false)
+                    AeroDivider()
+                    LuxGuideRow("10,000+ lx", "Direct sunlight", isHighlight = true)
                 }
             }
         }
@@ -470,37 +510,8 @@ fun LightMeterScreen(onBackClick: () -> Unit) {
 }
 
 @Composable
-private fun LightMetricTile(
-    label: String,
-    value: String,
-    accent: Color,
-    modifier: Modifier = Modifier
-) {
-    LiquidGlassCard(
-        modifier = modifier,
-        cornerRadius = 18.dp,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace
-                ),
-                color = accent
-            )
-        }
-    }
-}
-
-@Composable
-private fun LuxGuideRow(range: String, label: String, color: Color) {
+private fun LuxGuideRow(range: String, label: String, isHighlight: Boolean) {
+    val palette = AeroThemeTokens.palette
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -512,14 +523,14 @@ private fun LuxGuideRow(range: String, label: String, color: Color) {
             text = range,
             style = MaterialTheme.typography.labelMedium.copy(
                 fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace
+                fontFamily = AeroMonoFontFamily
             ),
-            color = color
+            color = if (isHighlight) palette.accent else palette.textPrimary
         )
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = palette.textSecondary
         )
     }
 }
@@ -527,14 +538,18 @@ private fun LuxGuideRow(range: String, label: String, color: Color) {
 @Composable
 private fun LuxLogArcGauge(
     fraction: Float,
-    accentColor: Color,
+    highlightAccent: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-    val tickColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+    val palette = AeroThemeTokens.palette
+    val trackColor = palette.divider
+    val tickColor = palette.textSecondary.copy(alpha = 0.65f)
+    val sweepColor = if (highlightAccent) palette.accent else palette.textPrimary
+    val tipDotColor = palette.accent
+    val surfaceColor = palette.surface
 
     Canvas(modifier = modifier) {
-        val strokeWidth = 18.dp.toPx()
+        val strokeWidth = 14.dp.toPx()
         val inset = strokeWidth / 2f + 10.dp.toPx()
         val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
         val topLeft = Offset(inset, inset)
@@ -550,53 +565,51 @@ private fun LuxLogArcGauge(
             useCenter = false,
             topLeft = topLeft,
             size = arcSize,
-            style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+            style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
         )
 
         if (fraction > 0.005f) {
             drawArc(
-                brush = Brush.sweepGradient(
-                    colors = listOf(LUX_NIGHT, LUX_DIM, LUX_COZY, LUX_OFFICE, LUX_BRIGHT, LUX_DAYLIGHT)
-                ),
+                color = sweepColor,
                 startAngle = startAngle,
                 sweepAngle = maxSweep * fraction.coerceIn(0f, 1f),
                 useCenter = false,
                 topLeft = topLeft,
                 size = arcSize,
-                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
             )
         }
 
-        // Decade ticks: 1, 10, 100, 1K, 10K, 100K lx
         val outerR = arcSize.width / 2f - strokeWidth * 0.85f
         val innerR = outerR - 8.dp.toPx()
         for (decade in 0..5) {
             val angleDeg = startAngle + (decade / 5f) * maxSweep
             val rad = Math.toRadians(angleDeg.toDouble())
             drawLine(
-                color = tickColor,
+                color = if (decade == 5) tipDotColor else tickColor,
                 start = Offset(center.x + (innerR * cos(rad)).toFloat(), center.y + (innerR * sin(rad)).toFloat()),
                 end = Offset(center.x + (outerR * cos(rad)).toFloat(), center.y + (outerR * sin(rad)).toFloat()),
                 strokeWidth = 2.dp.toPx(),
-                cap = StrokeCap.Round
+                cap = StrokeCap.Butt
             )
         }
 
         val tipRad = Math.toRadians((startAngle + maxSweep * fraction.coerceIn(0f, 1f)).toDouble())
         val tipR = arcSize.width / 2f
         val tip = Offset(center.x + (tipR * cos(tipRad)).toFloat(), center.y + (tipR * sin(tipRad)).toFloat())
-        drawCircle(color = Color.White, radius = 6.dp.toPx(), center = tip)
-        drawCircle(color = accentColor, radius = 3.5.dp.toPx(), center = tip)
+        drawCircle(color = surfaceColor, radius = 5.dp.toPx(), center = tip)
+        drawCircle(color = tipDotColor, radius = 3.5.dp.toPx(), center = tip)
     }
 }
 
 @Composable
 private fun LuxTrendChart(
     normalizedSamples: List<Float>,
-    accentColor: Color,
+    lineColor: Color,
     modifier: Modifier = Modifier
 ) {
-    val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+    val palette = AeroThemeTokens.palette
+    val gridColor = palette.divider
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
@@ -605,34 +618,18 @@ private fun LuxTrendChart(
         if (normalizedSamples.size < 2) return@Canvas
 
         val linePath = Path()
-        val fillPath = Path()
         val stepX = w / (normalizedSamples.size - 1).coerceAtLeast(1)
 
         normalizedSamples.forEachIndexed { idx, frac ->
             val x = idx * stepX
             val y = h * (1f - frac.coerceIn(0f, 1f))
-            if (idx == 0) {
-                linePath.moveTo(x, y)
-                fillPath.moveTo(x, h)
-                fillPath.lineTo(x, y)
-            } else {
-                linePath.lineTo(x, y)
-                fillPath.lineTo(x, y)
-            }
+            if (idx == 0) linePath.moveTo(x, y) else linePath.lineTo(x, y)
         }
-        fillPath.lineTo((normalizedSamples.size - 1) * stepX, h)
-        fillPath.close()
 
         drawPath(
-            path = fillPath,
-            brush = Brush.verticalGradient(
-                colors = listOf(accentColor.copy(alpha = 0.32f), Color.Transparent)
-            )
-        )
-        drawPath(
             path = linePath,
-            color = accentColor,
-            style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+            color = lineColor,
+            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Butt)
         )
     }
 }

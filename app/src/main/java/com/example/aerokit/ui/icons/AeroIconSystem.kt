@@ -1,9 +1,10 @@
 package com.example.aerokit.ui.icons
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,16 +23,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.aerokit.ui.theme.AeroThemeTokens
 import com.example.aerokit.ui.theme.LocalAeroDarkTheme
+import com.example.aerokit.ui.theme.LocalAeroReducedMotion
 
 /**
- * Coordinated accent palettes per category with balanced saturation and
- * full Light & Dark theme compatibility.
+ * Exhaustive category registry for AeroKit tools.
+ * Visual rendering follows monochrome industrial minimalism across all categories.
  */
 enum class AeroCategory(
     val id: String,
@@ -48,100 +49,100 @@ enum class AeroCategory(
     CALCULATOR(
         id = "calculator",
         title = "Calculators",
-        lightStart = Color(0xFFEEF2FF),
-        lightEnd = Color(0xFFE0E7FF),
-        darkStart = Color(0xFF232B52),
-        darkEnd = Color(0xFF1A203E),
-        lightTint = Color(0xFF4338CA),
-        darkTint = Color(0xFF818CF8),
+        lightStart = Color(0xFFEBEBE8),
+        lightEnd = Color(0xFFEBEBE8),
+        darkStart = Color(0xFF242424),
+        darkEnd = Color(0xFF242424),
+        lightTint = Color(0xFF111111),
+        darkTint = Color(0xFFFFFFFF),
         vector = AeroVectors.Calculator
     ),
     CONVERTER(
         id = "converter",
         title = "Converters",
-        lightStart = Color(0xFFE6FCF5),
-        lightEnd = Color(0xFFC3FAE8),
-        darkStart = Color(0xFF123832),
-        darkEnd = Color(0xFF0E2B26),
-        lightTint = Color(0xFF099268),
-        darkTint = Color(0xFF38D9A9),
+        lightStart = Color(0xFFEBEBE8),
+        lightEnd = Color(0xFFEBEBE8),
+        darkStart = Color(0xFF242424),
+        darkEnd = Color(0xFF242424),
+        lightTint = Color(0xFF111111),
+        darkTint = Color(0xFFFFFFFF),
         vector = AeroVectors.UnitConverter
     ),
     PRODUCTIVITY(
         id = "productivity",
         title = "Productivity",
-        lightStart = Color(0xFFFFF4E6),
-        lightEnd = Color(0xFFFFE8CC),
-        darkStart = Color(0xFF3D2814),
-        darkEnd = Color(0xFF2D1E10),
-        lightTint = Color(0xFFD9480F),
-        darkTint = Color(0xFFFFA94D),
+        lightStart = Color(0xFFEBEBE8),
+        lightEnd = Color(0xFFEBEBE8),
+        darkStart = Color(0xFF242424),
+        darkEnd = Color(0xFF242424),
+        lightTint = Color(0xFF111111),
+        darkTint = Color(0xFFFFFFFF),
         vector = AeroVectors.Stopwatch
     ),
     TEXT(
         id = "text",
         title = "Text Tools",
-        lightStart = Color(0xFFE7F5FF),
-        lightEnd = Color(0xFFD0EBFF),
-        darkStart = Color(0xFF172F4B),
-        darkEnd = Color(0xFF122339),
-        lightTint = Color(0xFF1864AB),
-        darkTint = Color(0xFF4DABF7),
+        lightStart = Color(0xFFEBEBE8),
+        lightEnd = Color(0xFFEBEBE8),
+        darkStart = Color(0xFF242424),
+        darkEnd = Color(0xFF242424),
+        lightTint = Color(0xFF111111),
+        darkTint = Color(0xFFFFFFFF),
         vector = AeroVectors.TextTools
     ),
     IMAGE(
         id = "image",
         title = "Image Tools",
-        lightStart = Color(0xFFFFF0F6),
-        lightEnd = Color(0xFFFFDEEB),
-        darkStart = Color(0xFF421A2E),
-        darkEnd = Color(0xFF311423),
-        lightTint = Color(0xFFC2255C),
-        darkTint = Color(0xFFF783AC),
+        lightStart = Color(0xFFEBEBE8),
+        lightEnd = Color(0xFFEBEBE8),
+        darkStart = Color(0xFF242424),
+        darkEnd = Color(0xFF242424),
+        lightTint = Color(0xFF111111),
+        darkTint = Color(0xFFFFFFFF),
         vector = AeroVectors.ImageTools
     ),
     PDF(
         id = "pdf",
         title = "PDF Tools",
-        lightStart = Color(0xFFFFF5F5),
-        lightEnd = Color(0xFFFFE3E3),
-        darkStart = Color(0xFF44191D),
-        darkEnd = Color(0xFF331317),
-        lightTint = Color(0xFFC92A2A),
-        darkTint = Color(0xFFFF8787),
+        lightStart = Color(0xFFEBEBE8),
+        lightEnd = Color(0xFFEBEBE8),
+        darkStart = Color(0xFF242424),
+        darkEnd = Color(0xFF242424),
+        lightTint = Color(0xFF111111),
+        darkTint = Color(0xFFFFFFFF),
         vector = AeroVectors.PdfTools
     ),
     NETWORK(
         id = "network",
         title = "Network",
-        lightStart = Color(0xFFE3FAFC),
-        lightEnd = Color(0xFFC5F6FA),
-        darkStart = Color(0xFF12363F),
-        darkEnd = Color(0xFF0E282F),
-        lightTint = Color(0xFF0B7285),
-        darkTint = Color(0xFF3BC9DB),
+        lightStart = Color(0xFFEBEBE8),
+        lightEnd = Color(0xFFEBEBE8),
+        darkStart = Color(0xFF242424),
+        darkEnd = Color(0xFF242424),
+        lightTint = Color(0xFF111111),
+        darkTint = Color(0xFFFFFFFF),
         vector = AeroVectors.NetworkTools
     ),
     DEVELOPER(
         id = "developer",
         title = "Developer Tools",
-        lightStart = Color(0xFFF3F0FF),
-        lightEnd = Color(0xFFE5DBFF),
-        darkStart = Color(0xFF2B1F4D),
-        darkEnd = Color(0xFF20173A),
-        lightTint = Color(0xFF5F3DC4),
-        darkTint = Color(0xFFB197FC),
+        lightStart = Color(0xFFEBEBE8),
+        lightEnd = Color(0xFFEBEBE8),
+        darkStart = Color(0xFF242424),
+        darkEnd = Color(0xFF242424),
+        lightTint = Color(0xFF111111),
+        darkTint = Color(0xFFFFFFFF),
         vector = AeroVectors.DeveloperTools
     ),
     SYSTEM(
         id = "system",
-        title = "System & Device",
-        lightStart = Color(0xFFEBFBEE),
-        lightEnd = Color(0xFFD3F9D8),
-        darkStart = Color(0xFF163820),
-        darkEnd = Color(0xFF102A18),
-        lightTint = Color(0xFF2B8A3E),
-        darkTint = Color(0xFF69DB7C),
+        title = "Device & System",
+        lightStart = Color(0xFFEBEBE8),
+        lightEnd = Color(0xFFEBEBE8),
+        darkStart = Color(0xFF242424),
+        darkEnd = Color(0xFF242424),
+        lightTint = Color(0xFF111111),
+        darkTint = Color(0xFFFFFFFF),
         vector = AeroVectors.DeviceInfo
     );
 
@@ -191,13 +192,15 @@ enum class AeroTool(
     TIMESTAMP_CONVERTER("timestamp_converter", "Timestamp Converter", AeroCategory.DEVELOPER, AeroVectors.Clock),
     BASE64("base64", "Base64 Encoder", AeroCategory.DEVELOPER, AeroVectors.DeveloperTools),
 
-    BATTERY_INFO("battery_info", "Battery Information", AeroCategory.SYSTEM, AeroVectors.BatteryInfo),
+    BATTERY_INFO("battery_info", "Battery Monitor", AeroCategory.SYSTEM, AeroVectors.BatteryInfo),
     DEVICE_INFO("device_info", "Device Information", AeroCategory.SYSTEM, AeroVectors.DeviceInfo),
+    STORAGE_ANALYZER("storage_analyzer", "Storage Analyzer", AeroCategory.SYSTEM, AeroVectors.StorageAnalyzer),
+    SENSOR_TESTER("sensor_tester", "Sensor Tester", AeroCategory.SYSTEM, AeroVectors.SensorTester),
     SETTINGS("settings", "Settings", AeroCategory.SYSTEM, AeroVectors.SettingsOutlined),
     WIDGETS("widgets", "Home Screen Widgets", AeroCategory.CALCULATOR, AeroVectors.Widgets),
     TOOLBOX("toolbox", "AeroKit Toolbox", AeroCategory.CALCULATOR, AeroVectors.Toolbox),
 
-    WEATHER("weather", "Weather", AeroCategory.NETWORK, AeroVectors.Weather),
+    WEATHER("weather", "Weather", AeroCategory.PRODUCTIVITY, AeroVectors.Weather),
     NETWORK_TOOLS("network_tools", "Network Tools", AeroCategory.NETWORK, AeroVectors.NetworkTools),
     SPEED_TEST("speed_test", "Internet Speed Test", AeroCategory.NETWORK, AeroVectors.SpeedTest),
 
@@ -239,6 +242,8 @@ enum class AeroTool(
                 "timestamp" in lower -> TIMESTAMP_CONVERTER
                 "base64" in lower || "jwt" in lower -> BASE64
                 "battery" in lower -> BATTERY_INFO
+                "storage" in lower || "disk" in lower -> STORAGE_ANALYZER
+                "sensor" in lower || "gyro" in lower || "accel" in lower || "pressure" in lower || "proximity" in lower -> SENSOR_TESTER
                 "device" in lower -> DEVICE_INFO
                 "weather" in lower -> WEATHER
                 "speed" in lower -> SPEED_TEST
@@ -257,6 +262,7 @@ enum class AeroTool(
                     "pdf" -> PDF_TOOLS
                     "network" -> NETWORK_TOOLS
                     "productivity" -> STOPWATCH
+                    "system" -> DEVICE_INFO
                     else -> DEVELOPER_TOOLS
                 }
             }
@@ -268,9 +274,9 @@ enum class AeroTool(
 fun AeroIconContainer(
     modifier: Modifier = Modifier,
     size: Dp = 44.dp,
-    cornerRadius: Dp = 14.dp,
+    cornerRadius: Dp = 12.dp,
     backgroundColor: Color? = null,
-    gradientColors: List<Color>? = null,
+    @Suppress("UNUSED_PARAMETER") gradientColors: List<Color>? = null,
     strokeWidth: Dp = 1.dp,
     strokeColor: Color? = null,
     contentAlignment: Alignment = Alignment.Center,
@@ -278,55 +284,34 @@ fun AeroIconContainer(
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
+    val palette = AeroThemeTokens.palette
+    val reducedMotion = LocalAeroReducedMotion.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val scale by animateFloatAsState(
-        targetValue = when {
-            isPressed -> 0.92f
-            selected -> 1.05f
-            else -> 1f
-        },
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+        targetValue = if (!reducedMotion && onClick != null && isPressed) 0.94f else 1f,
+        animationSpec = if (reducedMotion) snap() else tween(durationMillis = 110),
         label = "icon_container_scale"
     )
 
+    val resolvedBg by animateColorAsState(
+        targetValue = backgroundColor ?: if (selected) palette.accent.copy(alpha = 0.12f) else palette.surfaceSecondary,
+        animationSpec = if (reducedMotion) snap() else tween(durationMillis = 150),
+        label = "icon_container_bg"
+    )
+
     val resolvedStrokeColor by animateColorAsState(
-        targetValue = strokeColor ?: if (selected) {
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
-        } else {
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f)
-        },
+        targetValue = strokeColor ?: if (selected) palette.accent else palette.divider,
+        animationSpec = if (reducedMotion) snap() else tween(durationMillis = 150),
         label = "icon_container_stroke"
     )
 
-    val darkTheme = LocalAeroDarkTheme.current
     val shape = RoundedCornerShape(cornerRadius)
-    val bgModifier = when {
-        gradientColors != null && gradientColors.size >= 2 -> Modifier.background(Brush.linearGradient(gradientColors))
-        backgroundColor != null -> Modifier.background(backgroundColor)
-        else -> Modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
-    }
-    val specularHighlight = Brush.verticalGradient(
-        listOf(
-            Color.White.copy(alpha = if (darkTheme) 0.16f else 0.55f),
-            Color.Transparent
-        )
-    )
-    val rimBorder = Brush.linearGradient(
-        listOf(
-            if (darkTheme) Color.White.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.92f),
-            resolvedStrokeColor
-        )
-    )
-
     val clickableModifier = if (onClick != null) {
         Modifier.clickable(
             interactionSource = interactionSource,
-            indication = null,
+            indication = LocalIndication.current,
             onClick = onClick
         )
     } else {
@@ -338,11 +323,10 @@ fun AeroIconContainer(
             .scale(scale)
             .size(size)
             .clip(shape)
-            .then(bgModifier)
-            .background(specularHighlight)
+            .background(resolvedBg)
             .then(
                 if (strokeWidth > 0.dp) {
-                    Modifier.border(width = strokeWidth, brush = rimBorder, shape = shape)
+                    Modifier.border(width = strokeWidth, color = resolvedStrokeColor, shape = shape)
                 } else {
                     Modifier
                 }
@@ -358,28 +342,23 @@ fun AeroIconContainer(
 fun AeroToolIcon(
     tool: AeroTool,
     modifier: Modifier = Modifier,
-    size: Dp = 44.dp,
-    iconSize: Dp = (size.value * 0.5f).dp,
-    cornerRadius: Dp = 14.dp,
+    size: Dp = 42.dp,
+    iconSize: Dp = (size.value * 0.48f).dp,
+    cornerRadius: Dp = 12.dp,
     backgroundColor: Color? = null,
     gradientColors: List<Color>? = null,
     strokeWidth: Dp = 1.dp,
     contentAlignment: Alignment = Alignment.Center,
     selected: Boolean = false,
-    darkTheme: Boolean = LocalAeroDarkTheme.current,
+    @Suppress("UNUSED_PARAMETER") darkTheme: Boolean = LocalAeroDarkTheme.current,
     tintOverride: Color? = null,
     onClick: (() -> Unit)? = null
 ) {
-    val cat = tool.category
-    val defaultGradient = if (darkTheme) {
-        listOf(cat.darkStart, cat.darkEnd)
-    } else {
-        listOf(cat.lightStart, cat.lightEnd)
-    }
-    val defaultTint = if (darkTheme) cat.darkTint else cat.lightTint
-
+    val palette = AeroThemeTokens.palette
+    val reducedMotion = LocalAeroReducedMotion.current
     val resolvedTint by animateColorAsState(
-        targetValue = tintOverride ?: if (selected) MaterialTheme.colorScheme.primary else defaultTint,
+        targetValue = tintOverride ?: if (selected) palette.accent else palette.textPrimary,
+        animationSpec = if (reducedMotion) snap() else tween(durationMillis = 150),
         label = "tool_icon_tint"
     )
 
@@ -388,9 +367,9 @@ fun AeroToolIcon(
         size = size,
         cornerRadius = cornerRadius,
         backgroundColor = backgroundColor,
-        gradientColors = if (backgroundColor == null) (gradientColors ?: defaultGradient) else null,
+        gradientColors = gradientColors,
         strokeWidth = strokeWidth,
-        strokeColor = if (selected) resolvedTint.copy(alpha = 0.8f) else resolvedTint.copy(alpha = 0.16f),
+        strokeColor = if (selected) palette.accent else palette.divider,
         contentAlignment = contentAlignment,
         selected = selected,
         onClick = onClick
@@ -408,32 +387,28 @@ fun AeroToolIcon(
 fun AeroCategoryIcon(
     category: AeroCategory,
     modifier: Modifier = Modifier,
-    size: Dp = 44.dp,
-    iconSize: Dp = (size.value * 0.5f).dp,
-    cornerRadius: Dp = 14.dp,
+    size: Dp = 42.dp,
+    iconSize: Dp = (size.value * 0.48f).dp,
+    cornerRadius: Dp = 12.dp,
     backgroundColor: Color? = null,
     gradientColors: List<Color>? = null,
     strokeWidth: Dp = 1.dp,
     contentAlignment: Alignment = Alignment.Center,
     selected: Boolean = false,
-    darkTheme: Boolean = LocalAeroDarkTheme.current,
+    @Suppress("UNUSED_PARAMETER") darkTheme: Boolean = LocalAeroDarkTheme.current,
     onClick: (() -> Unit)? = null
 ) {
-    val defaultGradient = if (darkTheme) {
-        listOf(category.darkStart, category.darkEnd)
-    } else {
-        listOf(category.lightStart, category.lightEnd)
-    }
-    val tint = if (darkTheme) category.darkTint else category.lightTint
+    val palette = AeroThemeTokens.palette
+    val tint = if (selected) palette.accent else palette.textPrimary
 
     AeroIconContainer(
         modifier = modifier,
         size = size,
         cornerRadius = cornerRadius,
         backgroundColor = backgroundColor,
-        gradientColors = if (backgroundColor == null) (gradientColors ?: defaultGradient) else null,
+        gradientColors = gradientColors,
         strokeWidth = strokeWidth,
-        strokeColor = if (selected) tint.copy(alpha = 0.8f) else tint.copy(alpha = 0.18f),
+        strokeColor = if (selected) palette.accent else palette.divider,
         contentAlignment = contentAlignment,
         selected = selected,
         onClick = onClick
@@ -454,22 +429,13 @@ fun AeroNavigationIcon(
     contentDescription: String,
     selected: Boolean,
     modifier: Modifier = Modifier,
-    size: Dp = 24.dp
+    size: Dp = 22.dp
 ) {
-    val scale by animateFloatAsState(
-        targetValue = if (selected) 1.08f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "nav_icon_scale"
-    )
+    val palette = AeroThemeTokens.palette
+    val reducedMotion = LocalAeroReducedMotion.current
     val tint by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
+        targetValue = if (selected) palette.textPrimary else palette.textSecondary,
+        animationSpec = if (reducedMotion) snap() else tween(durationMillis = 150),
         label = "nav_icon_tint"
     )
 
@@ -477,9 +443,7 @@ fun AeroNavigationIcon(
         imageVector = if (selected) selectedVector else unselectedVector,
         contentDescription = contentDescription,
         tint = tint,
-        modifier = modifier
-            .scale(scale)
-            .size(size)
+        modifier = modifier.size(size)
     )
 }
 
@@ -489,7 +453,7 @@ fun AeroActionIcon(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     size: Dp = 20.dp,
-    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    tint: Color = AeroThemeTokens.palette.textPrimary,
     onClick: (() -> Unit)? = null
 ) {
     if (onClick != null) {

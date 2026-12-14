@@ -1,13 +1,30 @@
 package com.example.aerokit.ui.screens
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -16,9 +33,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.aerokit.data.UnitConverterEngine
+import com.example.aerokit.ui.components.AeroCard
+import com.example.aerokit.ui.components.AeroChip
+import com.example.aerokit.ui.components.AeroDivider
 import com.example.aerokit.ui.icons.AeroTool
-import com.example.aerokit.ui.theme.LiquidGlassCard
-import com.example.aerokit.ui.theme.LiquidGlassChip
+import com.example.aerokit.ui.theme.AeroMonoFontFamily
+import com.example.aerokit.ui.theme.AeroThemeTokens
 import java.util.Calendar
 import java.util.Locale
 
@@ -26,6 +46,7 @@ private val BASIC_CALC_OPERATORS = setOf("÷", "×", "-", "+", "%")
 
 @Composable
 fun BasicCalculatorScreen(onBackClick: () -> Unit) {
+    val palette = AeroThemeTokens.palette
     var expression by rememberSaveable { mutableStateOf("") }
     var result by rememberSaveable { mutableStateOf("0") }
     var history by remember { mutableStateOf(listOf<String>()) }
@@ -91,16 +112,16 @@ fun BasicCalculatorScreen(onBackClick: () -> Unit) {
 
     ToolScreenScaffold(
         title = "Basic Calculator",
-        subtitle = "Fast everyday arithmetic",
+        subtitle = "ARITHMETIC ENGINE",
         tool = AeroTool.CALCULATOR,
-        onBackClick = onBackClick
+        onBackClick = onBackClick,
+        toolId = "basic_calculator"
     ) {
         item {
-            LiquidGlassCard(
+            AeroCard(
                 modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 24.dp,
-                elevated = true,
-                contentPadding = PaddingValues(20.dp)
+                cornerRadius = 18.dp,
+                contentPadding = PaddingValues(18.dp)
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -108,21 +129,28 @@ fun BasicCalculatorScreen(onBackClick: () -> Unit) {
                 ) {
                     Text(
                         text = expression.ifEmpty { "0" },
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = AeroMonoFontFamily,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = palette.textSecondary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.End,
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(modifier = Modifier.height(8.dp))
+                    AeroDivider()
+                    Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = result,
                         style = MaterialTheme.typography.displaySmall.copy(
+                            fontFamily = AeroMonoFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 38.sp
+                            fontSize = 38.sp,
+                            fontFeatureSettings = "tnum"
                         ),
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = palette.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.End,
@@ -135,44 +163,49 @@ fun BasicCalculatorScreen(onBackClick: () -> Unit) {
         }
 
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 rows.forEach { rowKeys ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         rowKeys.forEach { key ->
                             val isOperator = key in BASIC_CALC_OPERATORS
                             val isEquals = key == "="
                             val isClear = key == "C" || key == "⌫"
                             val containerColor = when {
-                                isEquals -> MaterialTheme.colorScheme.primary
-                                isOperator -> MaterialTheme.colorScheme.primaryContainer
-                                isClear -> MaterialTheme.colorScheme.secondaryContainer
-                                else -> MaterialTheme.colorScheme.surface
+                                isEquals -> palette.accent
+                                isOperator || isClear -> palette.surfaceSecondary
+                                else -> palette.surface
                             }
                             val contentColor = when {
-                                isEquals -> MaterialTheme.colorScheme.onPrimary
-                                isOperator -> MaterialTheme.colorScheme.onPrimaryContainer
-                                isClear -> MaterialTheme.colorScheme.onSecondaryContainer
-                                else -> MaterialTheme.colorScheme.onSurface
+                                isEquals -> Color.White
+                                key == "C" -> palette.accent
+                                else -> palette.textPrimary
                             }
 
                             Button(
                                 onClick = { onKey(key) },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(62.dp),
-                                shape = RoundedCornerShape(18.dp),
+                                    .height(60.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                border = if (isEquals) null else BorderStroke(1.dp, palette.divider),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = containerColor,
                                     contentColor = contentColor
                                 ),
-                                elevation = ButtonDefaults.buttonElevation(defaultElevation = 1.dp)
+                                elevation = ButtonDefaults.buttonElevation(
+                                    defaultElevation = 0.dp,
+                                    pressedElevation = 0.dp
+                                )
                             ) {
                                 Text(
                                     text = key,
-                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                                    style = MaterialTheme.typography.titleLarge.copy(
+                                        fontFamily = AeroMonoFontFamily,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
                                 )
                             }
                         }
@@ -183,24 +216,29 @@ fun BasicCalculatorScreen(onBackClick: () -> Unit) {
 
         if (history.isNotEmpty()) {
             item {
-                LiquidGlassCard(
+                AeroCard(
                     modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 20.dp,
+                    cornerRadius = 16.dp,
                     contentPadding = PaddingValues(16.dp)
                 ) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = "RECENT CALCULATIONS",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary
+                            text = "SESSION TAPE",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = AeroMonoFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 1.sp
+                            ),
+                            color = palette.accent
                         )
                         history.forEach { entry ->
                             Text(
                                 text = entry,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontFamily = AeroMonoFontFamily,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = palette.textSecondary
                             )
                         }
                     }
@@ -309,9 +347,10 @@ fun PercentageCalculatorScreen(onBackClick: () -> Unit) {
 
     ToolScreenScaffold(
         title = "Percentage Calculator",
-        subtitle = "Percentages, ratios, and changes",
+        subtitle = "RATIOS & CHANGES",
         tool = AeroTool.PERCENTAGE,
-        onBackClick = onBackClick
+        onBackClick = onBackClick,
+        toolId = "percentage_calculator"
     ) {
         item {
             Row(
@@ -319,7 +358,7 @@ fun PercentageCalculatorScreen(onBackClick: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 listOf("X% of Y", "X / Y %", "% Change").forEachIndexed { idx, label ->
-                    LiquidGlassChip(
+                    AeroChip(
                         label = label,
                         selected = mode == idx,
                         onClick = { mode = idx },
@@ -330,15 +369,12 @@ fun PercentageCalculatorScreen(onBackClick: () -> Unit) {
         }
 
         item {
-            LiquidGlassCard(
+            AeroCard(
                 modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 22.dp,
-                elevated = true,
-                contentPadding = PaddingValues(20.dp)
+                cornerRadius = 16.dp,
+                contentPadding = PaddingValues(16.dp)
             ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
                         value = valueA,
                         onValueChange = { valueA = it },
@@ -351,9 +387,10 @@ fun PercentageCalculatorScreen(onBackClick: () -> Unit) {
                                 }
                             )
                         },
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = AeroMonoFontFamily),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         singleLine = true
                     )
                     OutlinedTextField(
@@ -368,9 +405,10 @@ fun PercentageCalculatorScreen(onBackClick: () -> Unit) {
                                 }
                             )
                         },
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = AeroMonoFontFamily),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         singleLine = true
                     )
                 }
@@ -380,7 +418,8 @@ fun PercentageCalculatorScreen(onBackClick: () -> Unit) {
         item {
             CopyableOutputCard(
                 label = answerLabel,
-                output = "$answerValue\n$summary"
+                output = "$answerValue\n$summary",
+                monospace = true
             )
         }
     }
@@ -406,7 +445,7 @@ internal fun calculateAgeBreakdown(
         set(Calendar.MILLISECOND, 0)
     }
     return try {
-        dob.timeInMillis // validates lenient=false date
+        dob.timeInMillis
         val now = (today.clone() as Calendar).apply {
             set(Calendar.HOUR_OF_DAY, 0)
             set(Calendar.MINUTE, 0)
@@ -448,6 +487,7 @@ internal fun calculateAgeBreakdown(
 
 @Composable
 fun AgeCalculatorScreen(onBackClick: () -> Unit) {
+    val palette = AeroThemeTokens.palette
     var yearStr by rememberSaveable { mutableStateOf("1998") }
     var monthStr by rememberSaveable { mutableStateOf("6") }
     var dayStr by rememberSaveable { mutableStateOf("15") }
@@ -465,54 +505,59 @@ fun AgeCalculatorScreen(onBackClick: () -> Unit) {
 
     ToolScreenScaffold(
         title = "Age Calculator",
-        subtitle = "Exact age & birthday countdown",
+        subtitle = "EXACT AGE & COUNTDOWN",
         tool = AeroTool.AGE_CALCULATOR,
-        onBackClick = onBackClick
+        onBackClick = onBackClick,
+        toolId = "age_calculator"
     ) {
         item {
-            LiquidGlassCard(
+            AeroCard(
                 modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 22.dp,
-                elevated = true,
-                contentPadding = PaddingValues(20.dp)
+                cornerRadius = 16.dp,
+                contentPadding = PaddingValues(16.dp)
             ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = "DATE OF BIRTH",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.primary
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = AeroMonoFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 1.sp
+                        ),
+                        color = palette.textSecondary
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         OutlinedTextField(
                             value = dayStr,
                             onValueChange = { if (it.length <= 2) dayStr = it.filter(Char::isDigit) },
                             label = { Text("Day") },
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = AeroMonoFontFamily),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             singleLine = true
                         )
                         OutlinedTextField(
                             value = monthStr,
                             onValueChange = { if (it.length <= 2) monthStr = it.filter(Char::isDigit) },
                             label = { Text("Month") },
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = AeroMonoFontFamily),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             singleLine = true
                         )
                         OutlinedTextField(
                             value = yearStr,
                             onValueChange = { if (it.length <= 4) yearStr = it.filter(Char::isDigit) },
                             label = { Text("Year") },
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = AeroMonoFontFamily),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1.3f),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             singleLine = true
                         )
                     }
@@ -522,59 +567,50 @@ fun AgeCalculatorScreen(onBackClick: () -> Unit) {
 
         item {
             if (breakdown == null) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
-                ) {
-                    Text(
-                        text = "Enter a valid past date (Day 1–31, Month 1–12, Year 1900–current).",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(18.dp)
-                    )
-                }
+                AeroInfoNoticeCard(
+                    text = "Enter a valid past date (Day 1–31, Month 1–12, Year 1900–current).",
+                    isError = true
+                )
             } else {
-                LiquidGlassCard(
+                AeroCard(
                     modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 22.dp,
-                    elevated = true,
-                    tintColor = MaterialTheme.colorScheme.primary,
-                    contentPadding = PaddingValues(22.dp)
+                    cornerRadius = 16.dp,
+                    contentPadding = PaddingValues(18.dp)
                 ) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
                             text = "EXACT AGE",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = AeroMonoFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 1.sp
+                            ),
+                            color = palette.accent
                         )
                         Text(
-                            text = "${breakdown.years} years, ${breakdown.months} months, ${breakdown.days} days",
-                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
+                            text = "${breakdown.years}y · ${breakdown.months}m · ${breakdown.days}d",
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                fontFamily = AeroMonoFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = palette.textPrimary
                         )
-                        HorizontalDivider()
+                        AeroDivider()
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Column {
-                                Text("Total days lived", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(
-                                    text = String.format(Locale.US, "%,d days", breakdown.totalDays),
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                                )
-                            }
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text("Next birthday", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(
-                                    text = if (breakdown.daysUntilNextBirthday == 0) "Today!" else "${breakdown.daysUntilNextBirthday} days",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
+                            AeroStatBox(
+                                label = "Total days",
+                                value = String.format(Locale.US, "%,d", breakdown.totalDays),
+                                modifier = Modifier.weight(1f)
+                            )
+                            AeroStatBox(
+                                label = "Next birthday",
+                                value = if (breakdown.daysUntilNextBirthday == 0) "TODAY" else "${breakdown.daysUntilNextBirthday}d",
+                                highlightAccent = true,
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
                 }

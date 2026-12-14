@@ -1,26 +1,52 @@
 package com.example.aerokit.ui.theme
 
 import android.os.Build
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.aerokit.data.ThemeMode
+import com.example.aerokit.ui.components.AeroCard
+import com.example.aerokit.ui.components.AeroChip
+import com.example.aerokit.ui.components.AeroDialog
+import com.example.aerokit.ui.components.AeroDivider
+import com.example.aerokit.ui.components.AeroPrimaryButton
 import com.example.aerokit.ui.icons.AeroActionIcon
 import com.example.aerokit.ui.icons.AeroVectors
 
 @Composable
 fun QuickThemeSwitcherButton(
     modifier: Modifier = Modifier,
-    tint: Color = MaterialTheme.colorScheme.onBackground,
+    tint: Color = AeroThemeTokens.palette.textPrimary,
     testTag: String = "quick_theme_switcher_button"
 ) {
     val controller = LocalAeroThemeController.current
@@ -32,13 +58,28 @@ fun QuickThemeSwitcherButton(
         ThemeMode.DARK -> AeroVectors.ThemeMoon
     }
 
-    AeroActionIcon(
-        vector = icon,
-        contentDescription = "Appearance & theme switcher",
-        tint = tint,
-        modifier = modifier.testTag(testTag),
-        onClick = { showDialog = true }
-    )
+    IconButton(
+        onClick = { showDialog = true },
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .testTag(testTag)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(AeroThemeTokens.palette.surface)
+                .border(1.dp, AeroThemeTokens.palette.divider, RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = "Appearance & theme switcher",
+                tint = tint,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
 
     if (showDialog) {
         QuickThemeSwitcherDialog(onDismissRequest = { showDialog = false })
@@ -49,39 +90,41 @@ fun QuickThemeSwitcherButton(
 fun QuickThemeSwitcherDialog(
     onDismissRequest: () -> Unit
 ) {
+    val palette = AeroThemeTokens.palette
     val controller = LocalAeroThemeController.current
     val prefs = controller.preferences
     val supportsDynamic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-    LiquidGlassDialog(onDismissRequest = onDismissRequest) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    AeroDialog(onDismissRequest = onDismissRequest) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Appearance",
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = palette.textPrimary
                     )
                     Text(
                         text = activeThemeSummary(prefs.themeMode, controller.isDarkTheme),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = AeroMonoFontFamily),
+                        color = palette.textSecondary
                     )
                 }
                 AeroActionIcon(
                     vector = AeroVectors.Close,
                     contentDescription = "Close theme switcher",
+                    tint = palette.textPrimary,
                     onClick = onDismissRequest
                 )
             }
 
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(ThemeMode.entries) { mode ->
-                    LiquidGlassChip(
+                    AeroChip(
                         label = mode.label,
                         selected = prefs.themeMode == mode,
                         onClick = { controller.onSetThemeMode(mode) },
@@ -90,12 +133,14 @@ fun QuickThemeSwitcherDialog(
                 }
             }
 
+            AeroDivider()
+
             ThemeToggleRow(
                 title = "Dark Mode",
                 subtitle = if (prefs.themeMode == ThemeMode.SYSTEM) {
-                    "Currently ${if (controller.isDarkTheme) "dark" else "light"} via System"
+                    "Currently ${if (controller.isDarkTheme) "Dark" else "Light"} via System"
                 } else {
-                    "Toggle dark glass directly"
+                    "High-contrast industrial dark surface"
                 },
                 checked = controller.isDarkTheme,
                 testTag = "quick_dark_mode_switch",
@@ -105,7 +150,7 @@ fun QuickThemeSwitcherDialog(
             ThemeToggleRow(
                 title = "Dynamic Color",
                 subtitle = if (supportsDynamic) {
-                    "Match Material You wallpaper palette"
+                    "Match Material You wallpaper accents"
                 } else {
                     "Requires Android 12 or newer"
                 },
@@ -115,12 +160,9 @@ fun QuickThemeSwitcherDialog(
                 onCheckedChange = controller.onSetDynamicColor
             )
 
-            Button(
+            AeroPrimaryButton(
                 onClick = onDismissRequest,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp),
-                shape = RoundedCornerShape(14.dp)
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Done")
             }
@@ -132,15 +174,15 @@ fun QuickThemeSwitcherDialog(
 fun AeroThemeSwitcherCard(
     modifier: Modifier = Modifier
 ) {
+    val palette = AeroThemeTokens.palette
     val controller = LocalAeroThemeController.current
     val prefs = controller.preferences
     val supportsDynamic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-    LiquidGlassCard(
+    AeroCard(
         modifier = modifier.fillMaxWidth(),
-        cornerRadius = 24.dp,
-        elevated = true,
-        contentPadding = PaddingValues(20.dp)
+        cornerRadius = 18.dp,
+        contentPadding = PaddingValues(18.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
@@ -151,33 +193,37 @@ fun AeroThemeSwitcherCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Appearance & Theme",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = palette.textPrimary
                     )
                     Text(
                         text = prefs.themeMode.description,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = palette.textSecondary
                     )
                 }
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(palette.surfaceSecondary)
+                        .border(1.dp, palette.divider, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
                 ) {
                     Text(
                         text = activeThemeSummary(prefs.themeMode, controller.isDarkTheme),
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                            .testTag("settings_theme_status_badge")
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = AeroMonoFontFamily,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = palette.accent,
+                        modifier = Modifier.testTag("settings_theme_status_badge")
                     )
                 }
             }
 
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(ThemeMode.entries) { mode ->
-                    LiquidGlassChip(
+                    AeroChip(
                         label = mode.label,
                         selected = prefs.themeMode == mode,
                         onClick = { controller.onSetThemeMode(mode) },
@@ -186,7 +232,7 @@ fun AeroThemeSwitcherCard(
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+            AeroDivider()
 
             ThemeToggleRow(
                 title = "Follow System Theme",
@@ -202,7 +248,7 @@ fun AeroThemeSwitcherCard(
 
             ThemeToggleRow(
                 title = "Dark Mode",
-                subtitle = "Switch between light and dark glass",
+                subtitle = "Switch between light and dark monochrome surfaces",
                 checked = controller.isDarkTheme,
                 testTag = "settings_dark_mode_switch",
                 onCheckedChange = controller.onSetDarkModeEnabled
@@ -211,7 +257,7 @@ fun AeroThemeSwitcherCard(
             ThemeToggleRow(
                 title = "Material You Dynamic Color",
                 subtitle = if (supportsDynamic) {
-                    "Adapt accent and glass tint to your wallpaper"
+                    "Blend wallpaper accent colors while preserving contrast"
                 } else {
                     "Requires Android 12 or newer"
                 },
@@ -233,6 +279,7 @@ private fun ThemeToggleRow(
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val palette = AeroThemeTokens.palette
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -243,23 +290,26 @@ private fun ThemeToggleRow(
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = if (enabled) {
-                    MaterialTheme.colorScheme.onSurface
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                color = if (enabled) palette.textPrimary else palette.textSecondary
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = palette.textSecondary
             )
         }
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             enabled = enabled,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = palette.accent,
+                uncheckedThumbColor = palette.textSecondary,
+                uncheckedTrackColor = palette.surfaceSecondary,
+                uncheckedBorderColor = palette.divider
+            ),
             modifier = Modifier.testTag(testTag)
         )
     }
@@ -267,7 +317,7 @@ private fun ThemeToggleRow(
 
 private fun activeThemeSummary(mode: ThemeMode, isDarkTheme: Boolean): String =
     when (mode) {
-        ThemeMode.SYSTEM -> "System · ${if (isDarkTheme) "Dark" else "Light"}"
-        ThemeMode.LIGHT -> "Light"
-        ThemeMode.DARK -> "Dark"
+        ThemeMode.SYSTEM -> "SYS · ${if (isDarkTheme) "DARK" else "LIGHT"}"
+        ThemeMode.LIGHT -> "LIGHT"
+        ThemeMode.DARK -> "DARK"
     }
