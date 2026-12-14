@@ -4,46 +4,47 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.example.aerokit.ui.icons.AeroNavigationIcon
+import com.example.aerokit.data.ToolRegistry
 import com.example.aerokit.ui.icons.AeroVectors
 import com.example.aerokit.ui.navigation.Screen
-import com.example.aerokit.ui.screens.CalculatorScreen
-import com.example.aerokit.ui.screens.ConverterScreen
-import com.example.aerokit.ui.screens.DeveloperScreen
-import com.example.aerokit.ui.screens.ExploreScreen
-import com.example.aerokit.ui.screens.FavoritesScreen
-import com.example.aerokit.ui.screens.HistoryScreen
-import com.example.aerokit.ui.screens.HomeScreen
-import com.example.aerokit.ui.screens.ImageScreen
-import com.example.aerokit.ui.screens.NetworkScreen
-import com.example.aerokit.ui.screens.PdfScreen
-import com.example.aerokit.ui.screens.ProductivityScreen
-import com.example.aerokit.ui.screens.SettingsScreen
+import com.example.aerokit.ui.screens.*
 import com.example.aerokit.ui.theme.AeroKitTheme
+import com.example.aerokit.ui.theme.LiquidGlassBackdrop
+import com.example.aerokit.ui.theme.LiquidGlassBottomBar
+import com.example.aerokit.ui.theme.LiquidNavItem
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            var darkTheme by remember { mutableStateOf(false) }
+            var darkTheme by rememberSaveable { mutableStateOf(false) }
 
             AeroKitTheme(darkTheme = darkTheme) {
                 val navController = rememberNavController()
@@ -59,127 +60,280 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                Scaffold(
-                    bottomBar = {
-                        val showBottomBar = currentRoute in listOf(
-                            Screen.Home.route,
-                            Screen.Explore.route,
-                            Screen.Favorites.route,
-                            Screen.Settings.route
-                        )
-                        if (showBottomBar) {
-                            NavigationBar {
-                                NavigationBarItem(
-                                    selected = currentRoute == Screen.Home.route,
-                                    onClick = { navController.navigate(Screen.Home.route) },
-                                    icon = {
-                                        AeroNavigationIcon(
-                                            selectedVector = AeroVectors.HomeFilled,
-                                            unselectedVector = AeroVectors.HomeOutlined,
-                                            contentDescription = "Home",
-                                            selected = currentRoute == Screen.Home.route
-                                        )
-                                    },
-                                    label = { Text("Home") }
+                fun navigateBottomTab(route: String) {
+                    navController.navigate(route) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                }
+
+                val navItems = remember {
+                    listOf(
+                        LiquidNavItem(Screen.Home.route, "Home", AeroVectors.HomeFilled, AeroVectors.HomeOutlined),
+                        LiquidNavItem(Screen.Explore.route, "Explore", AeroVectors.ExploreFilled, AeroVectors.ExploreOutlined),
+                        LiquidNavItem(Screen.Favorites.route, "Favorites", AeroVectors.FavoritesFilled, AeroVectors.FavoritesOutlined),
+                        LiquidNavItem(Screen.Settings.route, "Settings", AeroVectors.SettingsFilled, AeroVectors.SettingsOutlined)
+                    )
+                }
+
+                val showBottomBar = currentRoute in listOf(
+                    Screen.Home.route,
+                    Screen.Explore.route,
+                    Screen.Favorites.route,
+                    Screen.Settings.route
+                )
+
+                LiquidGlassBackdrop(darkTheme = darkTheme) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        NavHost(
+                            navController = navController,
+                            startDestination = Screen.Home.route,
+                            modifier = Modifier.fillMaxSize(),
+                            enterTransition = {
+                                fadeIn(tween(220)) +
+                                    scaleIn(initialScale = 0.98f, animationSpec = tween(220)) +
+                                    slideInHorizontally(animationSpec = tween(220)) { it / 16 }
+                            },
+                            exitTransition = {
+                                fadeOut(tween(180)) +
+                                    slideOutHorizontally(animationSpec = tween(180)) { -it / 16 }
+                            },
+                            popEnterTransition = {
+                                fadeIn(tween(220)) +
+                                    scaleIn(initialScale = 0.98f, animationSpec = tween(220)) +
+                                    slideInHorizontally(animationSpec = tween(220)) { -it / 16 }
+                            },
+                            popExitTransition = {
+                                fadeOut(tween(180)) +
+                                    slideOutHorizontally(animationSpec = tween(180)) { it / 16 }
+                            }
+                        ) {
+                            composable(Screen.Home.route) {
+                                HomeScreen(
+                                    onNavigate = { route ->
+                                        if (route == Screen.Explore.route) {
+                                            navigateBottomTab(route)
+                                        } else {
+                                            navController.navigate(route)
+                                        }
+                                    }
                                 )
-                                NavigationBarItem(
-                                    selected = currentRoute == Screen.Explore.route,
-                                    onClick = { navController.navigate(Screen.Explore.route) },
-                                    icon = {
-                                        AeroNavigationIcon(
-                                            selectedVector = AeroVectors.ExploreFilled,
-                                            unselectedVector = AeroVectors.ExploreOutlined,
-                                            contentDescription = "Explore",
-                                            selected = currentRoute == Screen.Explore.route
-                                        )
-                                    },
-                                    label = { Text("Explore") }
+                            }
+                            composable(Screen.Explore.route) {
+                                ExploreScreen(
+                                    onToolClick = { tool ->
+                                        navController.navigate(tool.route)
+                                    }
                                 )
-                                NavigationBarItem(
-                                    selected = currentRoute == Screen.Favorites.route,
-                                    onClick = { navController.navigate(Screen.Favorites.route) },
-                                    icon = {
-                                        AeroNavigationIcon(
-                                            selectedVector = AeroVectors.FavoritesFilled,
-                                            unselectedVector = AeroVectors.FavoritesOutlined,
-                                            contentDescription = "Favorites",
-                                            selected = currentRoute == Screen.Favorites.route
-                                        )
-                                    },
-                                    label = { Text("Favorites") }
+                            }
+
+                            composable(
+                                route = Screen.CategoryTools.route,
+                                arguments = listOf(
+                                    navArgument("categoryId") { type = NavType.StringType }
                                 )
-                                NavigationBarItem(
-                                    selected = currentRoute == Screen.Settings.route,
-                                    onClick = { navController.navigate(Screen.Settings.route) },
-                                    icon = {
-                                        AeroNavigationIcon(
-                                            selectedVector = AeroVectors.SettingsFilled,
-                                            unselectedVector = AeroVectors.SettingsOutlined,
-                                            contentDescription = "Settings",
-                                            selected = currentRoute == Screen.Settings.route
-                                        )
-                                    },
-                                    label = { Text("Settings") }
+                            ) { backStackEntry ->
+                                val categoryId = backStackEntry.arguments?.getString("categoryId").orEmpty()
+                                CategoryToolsScreen(
+                                    categoryId = categoryId,
+                                    onToolClick = { tool -> navController.navigate(tool.route) },
+                                    onBackClick = { navController.popBackStack() }
+                                )
+                            }
+
+                            // Legacy / Widget category aliases routed consistently through CategoryToolsScreen
+                            composable(Screen.Network.route) {
+                                CategoryToolsScreen(
+                                    categoryId = ToolRegistry.CATEGORY_NETWORK,
+                                    onToolClick = { tool -> navController.navigate(tool.route) },
+                                    onBackClick = { navController.popBackStack() }
+                                )
+                            }
+                            composable(Screen.Image.route) {
+                                CategoryToolsScreen(
+                                    categoryId = ToolRegistry.CATEGORY_IMAGE,
+                                    onToolClick = { tool -> navController.navigate(tool.route) },
+                                    onBackClick = { navController.popBackStack() }
+                                )
+                            }
+                            composable(Screen.Pdf.route) {
+                                CategoryToolsScreen(
+                                    categoryId = ToolRegistry.CATEGORY_PDF,
+                                    onToolClick = { tool -> navController.navigate(tool.route) },
+                                    onBackClick = { navController.popBackStack() }
+                                )
+                            }
+                            composable(Screen.Productivity.route) {
+                                CategoryToolsScreen(
+                                    categoryId = ToolRegistry.CATEGORY_PRODUCTIVITY,
+                                    onToolClick = { tool -> navController.navigate(tool.route) },
+                                    onBackClick = { navController.popBackStack() }
+                                )
+                            }
+                            composable(Screen.Developer.route) {
+                                CategoryToolsScreen(
+                                    categoryId = ToolRegistry.CATEGORY_DEVELOPER,
+                                    onToolClick = { tool -> navController.navigate(tool.route) },
+                                    onBackClick = { navController.popBackStack() }
+                                )
+                            }
+
+                            // Calculators
+                            composable(Screen.Calculator.route) { CalculatorScreen() }
+                            composable(Screen.BasicCalculator.route) {
+                                BasicCalculatorScreen(onBackClick = { navController.popBackStack() })
+                            }
+                            composable(Screen.PercentageCalculator.route) {
+                                PercentageCalculatorScreen(onBackClick = { navController.popBackStack() })
+                            }
+                            composable(Screen.AgeCalculator.route) {
+                                AgeCalculatorScreen(onBackClick = { navController.popBackStack() })
+                            }
+
+                            // Converters
+                            composable(
+                                route = "converter?tab={tab}",
+                                arguments = listOf(
+                                    navArgument("tab") {
+                                        type = NavType.StringType
+                                        defaultValue = "length"
+                                        nullable = true
+                                    }
+                                )
+                            ) { backStackEntry ->
+                                val tab = backStackEntry.arguments?.getString("tab")
+                                ConverterScreen(
+                                    initialTab = tab,
+                                    onBackClick = { navController.popBackStack() }
+                                )
+                            }
+                            composable(Screen.Converter.route) {
+                                ConverterScreen(onBackClick = { navController.popBackStack() })
+                            }
+
+                            // Text Tools
+                            composable(Screen.WordCounter.route) {
+                                WordCounterScreen(onBackClick = { navController.popBackStack() })
+                            }
+                            composable(Screen.CaseConverter.route) {
+                                CaseConverterScreen(onBackClick = { navController.popBackStack() })
+                            }
+                            composable(Screen.TextCleaner.route) {
+                                TextCleanerScreen(onBackClick = { navController.popBackStack() })
+                            }
+                            composable(Screen.QuickNotes.route) {
+                                QuickNotesScreen(onBackClick = { navController.popBackStack() })
+                            }
+
+                            // Image Tools
+                            composable(Screen.ImageCompressor.route) {
+                                ImageCompressorScreen(onBackClick = { navController.popBackStack() })
+                            }
+                            composable(Screen.ImageResizer.route) {
+                                ImageResizerScreen(onBackClick = { navController.popBackStack() })
+                            }
+                            composable(Screen.ImageCropper.route) {
+                                ImageCropperScreen(onBackClick = { navController.popBackStack() })
+                            }
+                            composable(Screen.ColorPicker.route) {
+                                ColorPickerScreen(onBackClick = { navController.popBackStack() })
+                            }
+
+                            // PDF Tools
+                            composable(Screen.MergePdf.route) {
+                                MergePdfScreen(onBackClick = { navController.popBackStack() })
+                            }
+                            composable(Screen.SplitPdf.route) {
+                                SplitPdfScreen(onBackClick = { navController.popBackStack() })
+                            }
+                            composable(Screen.ImagesToPdf.route) {
+                                ImagesToPdfScreen(onBackClick = { navController.popBackStack() })
+                            }
+                            composable(Screen.RotatePdf.route) {
+                                RotatePdfScreen(onBackClick = { navController.popBackStack() })
+                            }
+
+                            // Network Tools
+                            composable(Screen.SpeedTest.route) {
+                                SpeedTestScreen(onBackClick = { navController.popBackStack() })
+                            }
+                            composable(Screen.Weather.route) {
+                                WeatherScreen(onBackClick = { navController.popBackStack() })
+                            }
+                            composable(Screen.IpInfo.route) {
+                                IpInfoScreen(onBackClick = { navController.popBackStack() })
+                            }
+
+                            // Productivity Tools
+                            composable(Screen.Clock.route) {
+                                ClockScreen(onBackClick = { navController.popBackStack() })
+                            }
+                            composable(Screen.Stopwatch.route) {
+                                StopwatchScreen(onBackClick = { navController.popBackStack() })
+                            }
+                            composable(Screen.CountdownTimer.route) {
+                                CountdownTimerScreen(onBackClick = { navController.popBackStack() })
+                            }
+                            composable(Screen.PomodoroTimer.route) {
+                                PomodoroTimerScreen(onBackClick = { navController.popBackStack() })
+                            }
+                            composable(Screen.Calendar.route) {
+                                CalendarScreen(onBackClick = { navController.popBackStack() })
+                            }
+                            composable(Screen.DailyTasks.route) {
+                                DailyTasksScreen(onBackClick = { navController.popBackStack() })
+                            }
+
+                            // Developer Tools
+                            composable(Screen.JsonFormatter.route) {
+                                JsonFormatterScreen(onBackClick = { navController.popBackStack() })
+                            }
+                            composable(Screen.QrGenerator.route) {
+                                QrGeneratorScreen(onBackClick = { navController.popBackStack() })
+                            }
+                            composable(Screen.PasswordGenerator.route) {
+                                PasswordGeneratorScreen(onBackClick = { navController.popBackStack() })
+                            }
+                            composable(Screen.UuidGenerator.route) {
+                                UuidGeneratorScreen(onBackClick = { navController.popBackStack() })
+                            }
+                            composable(Screen.TimestampConverter.route) {
+                                TimestampConverterScreen(onBackClick = { navController.popBackStack() })
+                            }
+                            composable(Screen.Base64Encoder.route) {
+                                Base64EncoderScreen(onBackClick = { navController.popBackStack() })
+                            }
+                            composable(Screen.BatteryInfo.route) {
+                                BatteryInfoScreen(onBackClick = { navController.popBackStack() })
+                            }
+                            composable(Screen.DeviceInfo.route) {
+                                DeviceInfoScreen(onBackClick = { navController.popBackStack() })
+                            }
+
+                            // Bottom Tabs
+                            composable(Screen.Favorites.route) { FavoritesScreen() }
+                            composable(Screen.History.route) { HistoryScreen() }
+                            composable(Screen.Settings.route) {
+                                SettingsScreen(
+                                    darkTheme = darkTheme,
+                                    onThemeChanged = { darkTheme = it }
                                 )
                             }
                         }
-                    }
-                ) { innerPadding ->
-                    NavHost(
-                        navController = navController,
-                        startDestination = Screen.Home.route,
-                        modifier = Modifier.padding(innerPadding)
-                    ) {
-                        composable(Screen.Home.route) {
-                            HomeScreen(
-                                onNavigate = { route -> navController.navigate(route) }
-                            )
-                        }
-                        composable(Screen.Explore.route) {
-                            ExploreScreen(
-                                onToolClick = { category, name ->
-                                    if (category == "converter") {
-                                        val tab = when {
-                                            name.contains("Currency", ignoreCase = true) -> "currency"
-                                            name.contains("Temperature", ignoreCase = true) -> "temperature"
-                                            name.contains("Weight", ignoreCase = true) -> "weight"
-                                            else -> "length"
-                                        }
-                                        navController.navigate("converter?tab=$tab")
-                                    } else if (category == "text") {
-                                        navController.navigate(Screen.Developer.route)
-                                    } else {
-                                        navController.navigate(category)
-                                    }
-                                }
-                            )
-                        }
-                        composable(Screen.Calculator.route) { CalculatorScreen() }
-                        composable(
-                            route = "converter?tab={tab}",
-                            arguments = listOf(
-                                navArgument("tab") {
-                                    type = NavType.StringType
-                                    defaultValue = "length"
-                                    nullable = true
-                                }
-                            )
-                        ) { backStackEntry ->
-                            val tab = backStackEntry.arguments?.getString("tab")
-                            ConverterScreen(initialTab = tab)
-                        }
-                        composable(Screen.Converter.route) { ConverterScreen() }
-                        composable(Screen.Network.route) { NetworkScreen() }
-                        composable(Screen.Image.route) { ImageScreen() }
-                        composable(Screen.Pdf.route) { PdfScreen() }
-                        composable(Screen.Productivity.route) { ProductivityScreen() }
-                        composable(Screen.Developer.route) { DeveloperScreen() }
-                        composable(Screen.Favorites.route) { FavoritesScreen() }
-                        composable(Screen.History.route) { HistoryScreen() }
-                        composable(Screen.Settings.route) {
-                            SettingsScreen(
-                                darkTheme = darkTheme,
-                                onThemeChanged = { darkTheme = it }
+
+                        AnimatedVisibility(
+                            visible = showBottomBar,
+                            enter = fadeIn(tween(200)) + slideInVertically(tween(240)) { it / 2 },
+                            exit = fadeOut(tween(160)) + slideOutVertically(tween(180)) { it / 2 },
+                            modifier = Modifier.align(Alignment.BottomCenter)
+                        ) {
+                            LiquidGlassBottomBar(
+                                items = navItems,
+                                currentRoute = currentRoute,
+                                onNavigate = { route -> navigateBottomTab(route) }
                             )
                         }
                     }

@@ -21,33 +21,49 @@ import androidx.core.view.WindowCompat
 val LocalAeroDarkTheme = compositionLocalOf { false }
 
 private val DarkColorScheme = darkColorScheme(
-    primary = PurplePrimaryVariant,
-    secondary = BlueAccent,
-    background = DarkBg,
-    surface = DarkSurface,
-    surfaceVariant = DarkSurfaceVariant,
-    onPrimary = Color.White,
+    primary = AzurePrimaryDark,
+    onPrimary = Color(0xFF07152B),
+    primaryContainer = Color(0xFF1A355B),
+    onPrimaryContainer = Color(0xFFD6E6FF),
+    secondary = IndigoAccent,
     onSecondary = Color.White,
+    secondaryContainer = Color(0xFF1F2B47),
+    onSecondaryContainer = Color(0xFFDCE5FA),
+    tertiary = TealAccent,
+    background = DarkBg,
     onBackground = TextLight,
-    onSurface = TextLight
+    surface = DarkSurface,
+    onSurface = TextLight,
+    surfaceVariant = DarkSurfaceVariant,
+    onSurfaceVariant = MutedLight,
+    outline = Color(0xFF475569),
+    outlineVariant = Color(0xFF2B374C)
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = PurplePrimary,
-    secondary = BlueAccent,
-    background = LightBg,
-    surface = LightSurface,
-    surfaceVariant = LightSurfaceVariant,
+    primary = AzurePrimary,
     onPrimary = Color.White,
+    primaryContainer = Color(0xFFDCEBFF),
+    onPrimaryContainer = Color(0xFF0A2E6B),
+    secondary = IndigoAccent,
     onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE6ECFA),
+    onSecondaryContainer = Color(0xFF1E2B4D),
+    tertiary = TealAccent,
+    background = LightBg,
     onBackground = TextDark,
-    onSurface = TextDark
+    surface = LightSurface,
+    onSurface = TextDark,
+    surfaceVariant = LightSurfaceVariant,
+    onSurfaceVariant = MutedDark,
+    outline = Color(0xFF94A3B8),
+    outlineVariant = Color(0xFFCBD5E1)
 )
 
 @Composable
 fun AeroKitTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
@@ -64,7 +80,9 @@ fun AeroKitTheme(
             val window = (view.context as Activity).window
             window.statusBarColor = Color.Transparent.toArgb()
             window.navigationBarColor = Color.Transparent.toArgb()
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !darkTheme
+            controller.isAppearanceLightNavigationBars = !darkTheme
         }
     }
 

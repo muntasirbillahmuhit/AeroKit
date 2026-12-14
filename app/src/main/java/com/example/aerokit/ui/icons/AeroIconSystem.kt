@@ -80,7 +80,7 @@ enum class AeroCategory(
     ),
     TEXT(
         id = "text",
-        title = "Text tools",
+        title = "Text Tools",
         lightStart = Color(0xFFE7F5FF),
         lightEnd = Color(0xFFD0EBFF),
         darkStart = Color(0xFF172F4B),
@@ -91,7 +91,7 @@ enum class AeroCategory(
     ),
     IMAGE(
         id = "image",
-        title = "Image tools",
+        title = "Image Tools",
         lightStart = Color(0xFFFFF0F6),
         lightEnd = Color(0xFFFFDEEB),
         darkStart = Color(0xFF421A2E),
@@ -102,7 +102,7 @@ enum class AeroCategory(
     ),
     PDF(
         id = "pdf",
-        title = "PDF tools",
+        title = "PDF Tools",
         lightStart = Color(0xFFFFF5F5),
         lightEnd = Color(0xFFFFE3E3),
         darkStart = Color(0xFF44191D),
@@ -124,7 +124,7 @@ enum class AeroCategory(
     ),
     DEVELOPER(
         id = "developer",
-        title = "Developer tools",
+        title = "Developer Tools",
         lightStart = Color(0xFFF3F0FF),
         lightEnd = Color(0xFFE5DBFF),
         darkStart = Color(0xFF2B1F4D),
@@ -291,12 +291,25 @@ fun AeroIconContainer(
         label = "icon_container_stroke"
     )
 
+    val darkTheme = LocalAeroDarkTheme.current
     val shape = RoundedCornerShape(cornerRadius)
     val bgModifier = when {
         gradientColors != null && gradientColors.size >= 2 -> Modifier.background(Brush.linearGradient(gradientColors))
         backgroundColor != null -> Modifier.background(backgroundColor)
-        else -> Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
+        else -> Modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
     }
+    val specularHighlight = Brush.verticalGradient(
+        listOf(
+            Color.White.copy(alpha = if (darkTheme) 0.16f else 0.55f),
+            Color.Transparent
+        )
+    )
+    val rimBorder = Brush.linearGradient(
+        listOf(
+            if (darkTheme) Color.White.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.92f),
+            resolvedStrokeColor
+        )
+    )
 
     val clickableModifier = if (onClick != null) {
         Modifier.clickable(
@@ -314,9 +327,10 @@ fun AeroIconContainer(
             .size(size)
             .clip(shape)
             .then(bgModifier)
+            .background(specularHighlight)
             .then(
                 if (strokeWidth > 0.dp) {
-                    Modifier.border(width = strokeWidth, color = resolvedStrokeColor, shape = shape)
+                    Modifier.border(width = strokeWidth, brush = rimBorder, shape = shape)
                 } else {
                     Modifier
                 }

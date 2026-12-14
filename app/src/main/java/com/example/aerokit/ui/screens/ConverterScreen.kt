@@ -34,6 +34,10 @@ import com.example.aerokit.ui.icons.AeroActionIcon
 import com.example.aerokit.ui.icons.AeroTool
 import com.example.aerokit.ui.icons.AeroToolIcon
 import com.example.aerokit.ui.icons.AeroVectors
+import com.example.aerokit.ui.theme.LiquidGlassCard
+import com.example.aerokit.ui.theme.LiquidGlassChip
+import com.example.aerokit.ui.theme.LiquidGlassSearchBar
+import com.example.aerokit.ui.theme.liquidGlassSheetContainerColor
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -48,6 +52,7 @@ private data class SelectorOption(
 @Composable
 fun ConverterScreen(
     initialTab: String? = null,
+    onBackClick: (() -> Unit)? = null,
     viewModel: ConverterViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -60,7 +65,6 @@ fun ConverterScreen(
         label = "swap_rotation"
     )
 
-    // Sheet picker state: null = closed, true = selecting From, false = selecting To
     var pickingFrom by remember { mutableStateOf<Boolean?>(null) }
 
     LaunchedEffect(initialTab) {
@@ -117,24 +121,38 @@ fun ConverterScreen(
         else -> AeroTool.UNIT_CONVERTER
     }
 
-    LazyColumn(
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp),
-        contentPadding = PaddingValues(top = 24.dp, bottom = 100.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .statusBarsPadding()
     ) {
-        // Header
-        item {
+        // Liquid Glass Header Pill
+        LiquidGlassCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            cornerRadius = 22.dp,
+            elevated = true,
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                if (onBackClick != null) {
+                    AeroActionIcon(
+                        vector = AeroVectors.ArrowBack,
+                        contentDescription = "Back",
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.testTag("converter_back_button"),
+                        onClick = onBackClick
+                    )
+                }
                 AeroToolIcon(
                     tool = activeToolIcon,
-                    size = 48.dp,
-                    cornerRadius = 15.dp
+                    size = 40.dp,
+                    cornerRadius = 13.dp
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -143,274 +161,276 @@ fun ConverterScreen(
                         } else {
                             "Unit converter"
                         },
-                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                     )
                     Text(
                         text = "Length, weight, temperature & live currency rates.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
         }
 
-        // Category Tabs
-        item {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 20.dp),
+            contentPadding = PaddingValues(top = 6.dp, bottom = 48.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Frosted Category Tabs
+            item {
+                LiquidGlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 18.dp,
+                    contentPadding = PaddingValues(5.dp)
                 ) {
-                    ConverterCategory.entries.forEach { cat ->
-                        TabButton(
-                            title = cat.label,
-                            selected = state.category == cat,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("converter_tab_${cat.id}")
-                        ) {
-                            viewModel.selectCategory(cat)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        ConverterCategory.entries.forEach { cat ->
+                            TabButton(
+                                title = cat.label,
+                                selected = state.category == cat,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("converter_tab_${cat.id}")
+                            ) {
+                                viewModel.selectCategory(cat)
+                            }
                         }
                     }
                 }
             }
-        }
 
-        // Main Converter Card
-        item {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 2.dp,
-                shadowElevation = 2.dp
-            ) {
-                Column(modifier = Modifier.padding(20.dp)) {
-                    // Input Field
-                    OutlinedTextField(
-                        value = state.inputAmount,
-                        onValueChange = { viewModel.updateInput(it) },
-                        label = { Text("Amount (${fromOption?.subtitle ?: state.fromCode})") },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("converter_amount_input"),
-                        shape = RoundedCornerShape(16.dp),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = if (state.category == ConverterCategory.TEMPERATURE) {
-                                KeyboardType.Number
-                            } else {
-                                KeyboardType.Decimal
-                            }
-                        ),
-                        trailingIcon = {
-                            if (state.inputAmount.isNotEmpty()) {
-                                TextButton(onClick = { viewModel.updateInput("") }) {
-                                    Text("Clear", style = MaterialTheme.typography.labelMedium)
-                                }
-                            }
-                        }
-                    )
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // Quick Preset Chips
-                    val presets = if (state.category == ConverterCategory.TEMPERATURE) {
-                        listOf("0", "25", "100", "-40")
-                    } else {
-                        listOf("1", "10", "100", "1000")
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        presets.forEach { preset ->
-                            FilterChip(
-                                selected = state.inputAmount == preset,
-                                onClick = { viewModel.updateInput(preset) },
-                                label = { Text(preset) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // From / Swap / To Selector Row
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        UnitSelectorCard(
-                            label = "From",
-                            code = fromOption?.title ?: state.fromCode,
-                            name = fromOption?.subtitle ?: "",
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("converter_from_selector"),
-                            onClick = { pickingFrom = true }
-                        )
-
-                        FilledIconButton(
-                            onClick = {
-                                swapRotation += 180f
-                                viewModel.swapUnits()
-                            },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("converter_swap_button"),
-                            shape = CircleShape
-                        ) {
-                            AeroActionIcon(
-                                vector = AeroVectors.SwapVert,
-                                contentDescription = "Swap units",
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.rotate(animatedSwapAngle)
-                            )
-                        }
-
-                        UnitSelectorCard(
-                            label = "To",
-                            code = toOption?.title ?: state.toCode,
-                            name = toOption?.subtitle ?: "",
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("converter_to_selector"),
-                            onClick = { pickingFrom = false }
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(18.dp))
-
-                    // Conversion Result Box
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                    ) {
-                        Row(
+            // Main Converter Glass Card
+            item {
+                LiquidGlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 26.dp,
+                    elevated = true,
+                    contentPadding = PaddingValues(20.dp)
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = state.inputAmount,
+                            onValueChange = { viewModel.updateInput(it) },
+                            label = { Text("Amount (${fromOption?.subtitle ?: state.fromCode})") },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(18.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                                .testTag("converter_amount_input"),
+                            shape = RoundedCornerShape(16.dp),
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = if (state.category == ConverterCategory.TEMPERATURE) {
+                                    KeyboardType.Number
+                                } else {
+                                    KeyboardType.Decimal
+                                }
+                            ),
+                            trailingIcon = {
+                                if (state.inputAmount.isNotEmpty()) {
+                                    TextButton(onClick = { viewModel.updateInput("") }) {
+                                        Text("Clear", style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
+                            }
+                        )
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        val presets = if (state.category == ConverterCategory.TEMPERATURE) {
+                            listOf("0", "25", "100", "-40")
+                        } else {
+                            listOf("1", "10", "100", "1000")
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "CONVERTED RESULT",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "${state.resultText} ${toOption?.code ?: state.toCode}",
-                                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.testTag("converter_result_text")
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = state.unitRateSummary,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                            presets.forEach { preset ->
+                                LiquidGlassChip(
+                                    label = preset,
+                                    selected = state.inputAmount == preset,
+                                    onClick = { viewModel.updateInput(preset) },
+                                    modifier = Modifier.weight(1f)
                                 )
                             }
-
-                            AeroActionIcon(
-                                vector = if (copiedFeedback) AeroVectors.Check else AeroVectors.ContentCopy,
-                                contentDescription = "Copy conversion result",
-                                tint = MaterialTheme.colorScheme.primary,
-                                onClick = {
-                                    clipboard.setText(AnnotatedString(state.resultText))
-                                    copiedFeedback = true
-                                }
-                            )
                         }
-                    }
-                }
-            }
-        }
 
-        // Live Currency Rate Status Card
-        if (state.category == ConverterCategory.CURRENCY) {
-            item {
-                val snapshot = state.currencySnapshot
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 1.dp
-                ) {
-                    Column(modifier = Modifier.padding(18.dp)) {
+                        Spacer(modifier = Modifier.height(14.dp))
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                val sourceText = snapshot?.source?.label ?: "Exchange Rates"
-                                val badgeColor = when (snapshot?.source) {
-                                    RateSource.LIVE -> Color(0xFF099268)
-                                    RateSource.CACHED -> MaterialTheme.colorScheme.primary
-                                    else -> MaterialTheme.colorScheme.tertiary
-                                }
-                                Text(
-                                    text = sourceText,
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = badgeColor
-                                )
-                                val formattedDate = remember(snapshot?.updatedAtMillis) {
-                                    val ts = snapshot?.updatedAtMillis ?: 0L
-                                    if (ts > 0L) {
-                                        "Updated " + SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date(ts))
-                                    } else {
-                                        "Tap refresh to fetch live market rates"
-                                    }
-                                }
-                                Text(
-                                    text = formattedDate,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                            UnitSelectorCard(
+                                label = "From",
+                                code = fromOption?.title ?: state.fromCode,
+                                name = fromOption?.subtitle ?: "",
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("converter_from_selector"),
+                                onClick = { pickingFrom = true }
+                            )
+
+                            FilledIconButton(
+                                onClick = {
+                                    swapRotation += 180f
+                                    viewModel.swapUnits()
+                                },
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("converter_swap_button"),
+                                shape = CircleShape
+                            ) {
+                                AeroActionIcon(
+                                    vector = AeroVectors.SwapVert,
+                                    contentDescription = "Swap units",
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.rotate(animatedSwapAngle)
                                 )
                             }
 
-                            if (state.isLoadingRates) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(24.dp),
-                                    strokeWidth = 2.5.dp
-                                )
-                            } else {
-                                FilledTonalButton(
-                                    onClick = { viewModel.refreshCurrencyRates(silent = false) },
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.testTag("converter_refresh_rates")
-                                ) {
-                                    AeroActionIcon(
-                                        vector = AeroVectors.Refresh,
-                                        contentDescription = null,
-                                        size = 16.dp,
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Refresh")
-                                }
-                            }
+                            UnitSelectorCard(
+                                label = "To",
+                                code = toOption?.title ?: state.toCode,
+                                name = toOption?.subtitle ?: "",
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("converter_to_selector"),
+                                onClick = { pickingFrom = false }
+                            )
                         }
 
-                        AnimatedVisibility(visible = state.rateError != null) {
-                            Text(
-                                text = state.rateError.orEmpty(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.padding(top = 8.dp)
-                            )
+                        Spacer(modifier = Modifier.height(18.dp))
+
+                        // Tinted Glass Result Box
+                        LiquidGlassCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = 20.dp,
+                            tintColor = MaterialTheme.colorScheme.primary,
+                            contentPadding = PaddingValues(18.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "CONVERTED RESULT",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "${state.resultText} ${toOption?.code ?: state.toCode}",
+                                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.testTag("converter_result_text")
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = state.unitRateSummary,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+
+                                AeroActionIcon(
+                                    vector = if (copiedFeedback) AeroVectors.Check else AeroVectors.ContentCopy,
+                                    contentDescription = "Copy conversion result",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    onClick = {
+                                        clipboard.setText(AnnotatedString(state.resultText))
+                                        copiedFeedback = true
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Live Currency Rate Status Card
+            if (state.category == ConverterCategory.CURRENCY) {
+                item {
+                    val snapshot = state.currencySnapshot
+                    LiquidGlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = 22.dp,
+                        contentPadding = PaddingValues(18.dp)
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    val sourceText = snapshot?.source?.label ?: "Exchange Rates"
+                                    val badgeColor = when (snapshot?.source) {
+                                        RateSource.LIVE -> Color(0xFF099268)
+                                        RateSource.CACHED -> MaterialTheme.colorScheme.primary
+                                        else -> MaterialTheme.colorScheme.tertiary
+                                    }
+                                    Text(
+                                        text = sourceText,
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = badgeColor
+                                    )
+                                    val formattedDate = remember(snapshot?.updatedAtMillis) {
+                                        val ts = snapshot?.updatedAtMillis ?: 0L
+                                        if (ts > 0L) {
+                                            "Updated " + SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date(ts))
+                                        } else {
+                                            "Tap refresh to fetch live market rates"
+                                        }
+                                    }
+                                    Text(
+                                        text = formattedDate,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+
+                                if (state.isLoadingRates) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(24.dp),
+                                        strokeWidth = 2.5.dp
+                                    )
+                                } else {
+                                    FilledTonalButton(
+                                        onClick = { viewModel.refreshCurrencyRates(silent = false) },
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.testTag("converter_refresh_rates")
+                                    ) {
+                                        AeroActionIcon(
+                                            vector = AeroVectors.Refresh,
+                                            contentDescription = null,
+                                            size = 16.dp,
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("Refresh")
+                                    }
+                                }
+                            }
+
+                            AnimatedVisibility(visible = state.rateError != null) {
+                                Text(
+                                    text = state.rateError.orEmpty(),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.padding(top = 8.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -427,15 +447,13 @@ private fun UnitSelectorCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    Surface(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .minimumInteractiveComponentSize(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+    LiquidGlassCard(
+        modifier = modifier.minimumInteractiveComponentSize(),
+        cornerRadius = 18.dp,
+        onClick = onClick,
+        contentPadding = PaddingValues(12.dp)
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
@@ -482,7 +500,10 @@ private fun UnitOrCurrencyPickerSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = liquidGlassSheetContainerColor()
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -493,38 +514,29 @@ private fun UnitOrCurrencyPickerSheet(
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
             )
             Spacer(modifier = Modifier.height(12.dp))
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text("Search code or name...") },
-                leadingIcon = {
-                    AeroActionIcon(vector = AeroVectors.Search, contentDescription = null)
-                },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                singleLine = true
+            LiquidGlassSearchBar(
+                query = query,
+                onQueryChange = { query = it },
+                placeholder = "Search code or name..."
             )
             Spacer(modifier = Modifier.height(12.dp))
             LazyColumn(
                 modifier = Modifier.heightIn(max = 380.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(bottom = 28.dp)
             ) {
                 items(filtered, key = { it.code }) { option ->
                     val isSelected = option.code == selectedCode
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable { onSelect(option) },
-                        color = if (isSelected) {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-                        } else {
-                            MaterialTheme.colorScheme.surface
-                        }
+                    LiquidGlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = 16.dp,
+                        selected = isSelected,
+                        tintColor = if (isSelected) MaterialTheme.colorScheme.primary else null,
+                        onClick = { onSelect(option) },
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -563,8 +575,10 @@ fun TabButton(
 ) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) MaterialTheme.colorScheme.surface else Color.Transparent)
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color.Transparent
+            )
             .clickable(onClick = onClick)
             .minimumInteractiveComponentSize()
             .padding(vertical = 8.dp),

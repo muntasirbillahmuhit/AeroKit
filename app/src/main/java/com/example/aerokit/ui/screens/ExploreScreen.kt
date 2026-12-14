@@ -1,91 +1,48 @@
 package com.example.aerokit.ui.screens
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.aerokit.data.AeroToolItem
+import com.example.aerokit.data.ToolRegistry
 import com.example.aerokit.ui.icons.AeroActionIcon
 import com.example.aerokit.ui.icons.AeroTool
 import com.example.aerokit.ui.icons.AeroToolIcon
 import com.example.aerokit.ui.icons.AeroVectors
-
-data class ToolItem(
-    val name: String,
-    val desc: String,
-    val category: String,
-    val iconTool: AeroTool = AeroTool.resolveForName(name, category)
-)
+import com.example.aerokit.ui.theme.LiquidGlassCard
+import com.example.aerokit.ui.theme.LiquidGlassChip
+import com.example.aerokit.ui.theme.LiquidGlassSearchBar
 
 @Composable
 fun ExploreScreen(
-    onToolClick: (String, String) -> Unit
+    onToolClick: (AeroToolItem) -> Unit
 ) {
-    var searchQuery by remember { mutableStateOf("") }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedCategoryId by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val tools = remember {
-        listOf(
-            ToolItem("Basic Calculator", "Perform quick calculations", "calculator", AeroTool.CALCULATOR),
-            ToolItem("Scientific Calculator", "Advanced mathematical functions", "calculator", AeroTool.SCIENTIFIC_CALCULATOR),
-            ToolItem("Percentage Calculator", "Calculate percentages and discounts", "calculator", AeroTool.PERCENTAGE),
-            ToolItem("Age Calculator", "Calculate age from date of birth", "calculator", AeroTool.AGE_CALCULATOR),
-            ToolItem("Length Converter", "Convert length units", "converter", AeroTool.UNIT_CONVERTER),
-            ToolItem("Weight Converter", "Convert weight and mass", "converter", AeroTool.UNIT_CONVERTER),
-            ToolItem("Temperature Converter", "Convert Celsius, Fahrenheit, Kelvin", "converter", AeroTool.TEMPERATURE_CONVERTER),
-            ToolItem("Currency Converter", "Convert currencies with live market rates", "converter", AeroTool.CURRENCY_CONVERTER),
-            ToolItem("Clock", "World time and live clock", "productivity", AeroTool.CLOCK),
-            ToolItem("Stopwatch", "Measure elapsed time", "productivity", AeroTool.STOPWATCH),
-            ToolItem("Countdown Timer", "Set a precise countdown", "productivity", AeroTool.TIMER),
-            ToolItem("Pomodoro Timer", "Focus with work sessions", "productivity", AeroTool.POMODORO),
-            ToolItem("Calendar", "Browse dates and upcoming schedules", "productivity", AeroTool.CALENDAR),
-            ToolItem("Daily Tasks", "Manage to-do checklists", "productivity", AeroTool.TASKS),
-            ToolItem("Quick Notes", "Capture notes and snippets", "developer", AeroTool.NOTES),
-            ToolItem("Word Counter", "Count words and characters", "text", AeroTool.TEXT_TOOLS),
-            ToolItem("Case Converter", "Change text letter case", "text", AeroTool.TEXT_TOOLS),
-            ToolItem("Text Cleaner", "Remove extra spaces and lines", "text", AeroTool.TEXT_TOOLS),
-            ToolItem("Image Compressor", "Reduce image file size", "image", AeroTool.IMAGE_TOOLS),
-            ToolItem("Image Resizer", "Resize images", "image", AeroTool.IMAGE_TOOLS),
-            ToolItem("Image Cropper", "Crop photos", "image", AeroTool.IMAGE_TOOLS),
-            ToolItem("Color Picker", "Pick colors from images", "image", AeroTool.COLOR_PICKER),
-            ToolItem("Merge PDF", "Combine multiple PDF files", "pdf", AeroTool.PDF_TOOLS),
-            ToolItem("Split PDF", "Extract PDF pages", "pdf", AeroTool.PDF_TOOLS),
-            ToolItem("Compress PDF", "Reduce PDF file size", "pdf", AeroTool.PDF_TOOLS),
-            ToolItem("Internet Speed Test", "Measure connection speed", "network", AeroTool.SPEED_TEST),
-            ToolItem("Weather", "View local forecast & conditions", "network", AeroTool.WEATHER),
-            ToolItem("IP Information", "View network IP details", "network", AeroTool.NETWORK_TOOLS),
-            ToolItem("Battery Information", "Check battery health & charge status", "developer", AeroTool.BATTERY_INFO),
-            ToolItem("Device Information", "Inspect hardware, RAM & storage", "developer", AeroTool.DEVICE_INFO),
-            ToolItem("QR Generator", "Generate scannable QR codes", "developer", AeroTool.QR_GENERATOR),
-            ToolItem("Password Generator", "Create strong random passwords", "developer", AeroTool.PASSWORD_GENERATOR),
-            ToolItem("JSON Formatter", "Format and validate JSON data", "developer", AeroTool.JSON_FORMATTER),
-            ToolItem("Timestamp Converter", "Convert Unix timestamps & dates", "developer", AeroTool.TIMESTAMP_CONVERTER),
-            ToolItem("Base64 Encoder", "Encode and decode Base64", "developer", AeroTool.BASE64),
-            ToolItem("UUID Generator", "Generate unique identifiers", "developer", AeroTool.UUID_GENERATOR)
-        )
-    }
-
-    val filteredTools = remember(searchQuery) {
-        tools.filter {
-            it.name.contains(searchQuery, ignoreCase = true) ||
-                it.desc.contains(searchQuery, ignoreCase = true) ||
-                it.category.contains(searchQuery, ignoreCase = true)
-        }
+    val categories = remember { ToolRegistry.categories }
+    val filteredTools = remember(searchQuery, selectedCategoryId) {
+        ToolRegistry.searchTools(searchQuery, selectedCategoryId)
     }
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
+            .statusBarsPadding()
             .padding(horizontal = 20.dp),
-        contentPadding = PaddingValues(top = 24.dp, bottom = 100.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(top = 20.dp, bottom = 124.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
             Text(
@@ -98,20 +55,37 @@ fun ExploreScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("explore_search_input"),
-                placeholder = { Text("Search tools...") },
-                leadingIcon = {
-                    AeroActionIcon(vector = AeroVectors.Search, contentDescription = null)
-                },
-                shape = RoundedCornerShape(16.dp),
-                singleLine = true
+            Spacer(modifier = Modifier.height(12.dp))
+            LiquidGlassSearchBar(
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
+                placeholder = "Search tools or categories...",
+                inputTestTag = "explore_search_input"
             )
+        }
+
+        item {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                item {
+                    LiquidGlassChip(
+                        label = "All (${ToolRegistry.tools.size})",
+                        selected = selectedCategoryId == null,
+                        onClick = { selectedCategoryId = null }
+                    )
+                }
+                items(categories, key = { it.id }) { cat ->
+                    val count = ToolRegistry.toolCountForCategory(cat.id)
+                    LiquidGlassChip(
+                        label = "${cat.name} ($count)",
+                        selected = selectedCategoryId == cat.id,
+                        onClick = {
+                            selectedCategoryId = if (selectedCategoryId == cat.id) null else cat.id
+                        }
+                    )
+                }
+            }
         }
 
         item {
@@ -120,9 +94,11 @@ fun ExploreScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val activeName = selectedCategoryId?.let { ToolRegistry.categoryById(it)?.name } ?: "All tools"
                 Text(
-                    text = "All tools",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    text = activeName,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
                     text = "${filteredTools.size} tools",
@@ -132,42 +108,91 @@ fun ExploreScreen(
             }
         }
 
-        items(filteredTools, key = { it.name }) { tool ->
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable { onToolClick(tool.category, tool.name) },
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 1.dp,
-                shadowElevation = 1.dp
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+        if (filteredTools.isEmpty()) {
+            item {
+                LiquidGlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 24.dp,
+                    elevated = true,
+                    contentPadding = PaddingValues(28.dp)
                 ) {
-                    AeroToolIcon(
-                        tool = tool.iconTool,
-                        size = 44.dp,
-                        cornerRadius = 13.dp
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = tool.name,
-                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        AeroToolIcon(
+                            tool = AeroTool.TOOLBOX,
+                            size = 52.dp,
+                            cornerRadius = 16.dp
                         )
+                        Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = tool.desc,
+                            text = "No matching tools",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Try a different keyword or reset your filters.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        Spacer(modifier = Modifier.height(14.dp))
+                        FilledTonalButton(
+                            onClick = {
+                                searchQuery = ""
+                                selectedCategoryId = null
+                            },
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("Reset filters")
+                        }
                     }
-                    AeroActionIcon(
-                        vector = AeroVectors.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                }
+            }
+        } else {
+            items(filteredTools, key = { it.id }) { tool ->
+                val categoryTitle = remember(tool.categoryId) {
+                    ToolRegistry.categoryById(tool.categoryId)?.name.orEmpty()
+                }
+                LiquidGlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("explore_tool_${tool.id}"),
+                    cornerRadius = 20.dp,
+                    onClick = { onToolClick(tool) },
+                    contentPadding = PaddingValues(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        AeroToolIcon(
+                            tool = tool.icon,
+                            size = 44.dp,
+                            cornerRadius = 14.dp
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = tool.name,
+                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "$categoryTitle · ${tool.description}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        AeroActionIcon(
+                            vector = AeroVectors.ChevronRight,
+                            contentDescription = "Open ${tool.name}",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }

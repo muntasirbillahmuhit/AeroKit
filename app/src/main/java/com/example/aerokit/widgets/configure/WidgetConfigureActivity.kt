@@ -30,6 +30,9 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import com.example.aerokit.data.WidgetConfig
 import com.example.aerokit.data.WidgetDataRepository
 import com.example.aerokit.ui.theme.AeroKitTheme
+import com.example.aerokit.ui.theme.LiquidGlassBackdrop
+import com.example.aerokit.ui.theme.LiquidGlassCard
+import com.example.aerokit.ui.theme.LiquidGlassChip
 import com.example.aerokit.widgets.glance.UniversalConfigurableGlanceWidget
 import kotlinx.coroutines.launch
 
@@ -58,10 +61,10 @@ class WidgetConfigureActivity : ComponentActivity() {
 
         setContent {
             AeroKitTheme {
-                Scaffold { innerPadding ->
+                LiquidGlassBackdrop {
                     ConfigureScreen(
                         initialConfig = existingConfig,
-                        modifier = Modifier.padding(innerPadding),
+                        modifier = Modifier.systemBarsPadding(),
                         onSave = { config ->
                             WidgetDataRepository.saveWidgetConfig(this@WidgetConfigureActivity, appWidgetId, config)
 
@@ -151,10 +154,10 @@ fun ConfigureScreen(
             tools.chunked(2).forEach { row ->
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { (key, label) ->
-                        FilterChip(
+                        LiquidGlassChip(
+                            label = label,
                             selected = selectedTool == key,
                             onClick = { selectedTool = key },
-                            label = { Text(label) },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -172,10 +175,10 @@ fun ConfigureScreen(
         Spacer(modifier = Modifier.height(8.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             themes.forEach { (key, label) ->
-                FilterChip(
+                LiquidGlassChip(
+                    label = label,
                     selected = selectedTheme == key,
                     onClick = { selectedTheme = key },
-                    label = { Text(label) },
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -227,13 +230,13 @@ fun ConfigureScreen(
         Spacer(modifier = Modifier.height(24.dp))
 
         // Live Preview Box
-        Surface(
+        LiquidGlassCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            color = if (selectedTheme == "light") Color(0xFFF5F7FB) else Color(0xFF1E202A),
-            tonalElevation = 2.dp
+            cornerRadius = 20.dp,
+            elevated = true,
+            contentPadding = PaddingValues(16.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column {
                 Text(
                     text = "Live Preview",
                     style = MaterialTheme.typography.labelSmall,
@@ -250,7 +253,7 @@ fun ConfigureScreen(
                 Text(
                     text = "Interactive launcher widget configured for your home screen.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (selectedTheme == "light") Color(0xFF424242) else Color(0xFFB0BEC5)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

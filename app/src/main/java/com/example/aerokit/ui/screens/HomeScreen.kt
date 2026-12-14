@@ -1,44 +1,31 @@
 package com.example.aerokit.ui.screens
 
 import android.content.Context
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.aerokit.ui.icons.AeroCategory
+import com.example.aerokit.data.AeroCategoryInfo
+import com.example.aerokit.data.ToolRegistry
+import com.example.aerokit.ui.icons.AeroActionIcon
 import com.example.aerokit.ui.icons.AeroCategoryIcon
-import com.example.aerokit.ui.icons.AeroIconContainer
 import com.example.aerokit.ui.icons.AeroTool
 import com.example.aerokit.ui.icons.AeroToolIcon
 import com.example.aerokit.ui.icons.AeroVectors
+import com.example.aerokit.ui.theme.LiquidGlassCard
+import com.example.aerokit.ui.theme.LiquidGlassSearchBar
+import com.example.aerokit.ui.theme.liquidGlassSheetContainerColor
 import java.util.Calendar
-
-data class CategoryItem(
-    val category: AeroCategory,
-    val desc: String,
-    val count: String
-)
-
-data class QuickToolItem(
-    val id: String,
-    val title: String,
-    val subtitle: String,
-    val tool: AeroTool,
-    val route: String
-)
 
 @Composable
 fun HomeScreen(
@@ -52,30 +39,13 @@ fun HomeScreen(
         else -> "Good evening"
     }
 
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     var showWidgetGuideSheet by remember { mutableStateOf(false) }
 
-    val quickTools = remember {
-        listOf(
-            QuickToolItem("calc", "Scientific Calc", "fx-991CW", AeroTool.SCIENTIFIC_CALCULATOR, "calculator"),
-            QuickToolItem("conv", "Unit Converter", "Length, mass, temp", AeroTool.UNIT_CONVERTER, "converter?tab=length"),
-            QuickToolItem("currency", "Currency Rates", "Live exchange", AeroTool.CURRENCY_CONVERTER, "converter?tab=currency"),
-            QuickToolItem("todo", "Tasks & Focus", "Pomodoro & timer", AeroTool.STOPWATCH, "productivity"),
-            QuickToolItem("net", "Network Status", "Speed & IP", AeroTool.NETWORK_TOOLS, "network"),
-            QuickToolItem("dev", "Developer Tools", "JSON, UUID, QR", AeroTool.DEVELOPER_TOOLS, "developer")
-        )
-    }
-
-    val categories = remember {
-        listOf(
-            CategoryItem(AeroCategory.CALCULATOR, "Everyday calculations", "8 tools"),
-            CategoryItem(AeroCategory.CONVERTER, "Convert units & currency", "10 tools"),
-            CategoryItem(AeroCategory.TEXT, "Edit and transform text", "8 tools"),
-            CategoryItem(AeroCategory.IMAGE, "Edit and optimize images", "7 tools"),
-            CategoryItem(AeroCategory.PDF, "Manage PDF documents", "7 tools"),
-            CategoryItem(AeroCategory.NETWORK, "Check your connection", "4 tools"),
-            CategoryItem(AeroCategory.PRODUCTIVITY, "Time and focus tools", "6 tools"),
-            CategoryItem(AeroCategory.DEVELOPER, "Utilities for developers", "8 tools")
-        )
+    val quickTools = remember { ToolRegistry.featuredTools }
+    val categories = remember { ToolRegistry.categories }
+    val searchSuggestions = remember(searchQuery) {
+        if (searchQuery.isBlank()) emptyList() else ToolRegistry.searchTools(searchQuery).take(5)
     }
 
     if (showWidgetGuideSheet) {
@@ -88,9 +58,10 @@ fun HomeScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
+            .statusBarsPadding()
             .padding(horizontal = 20.dp),
-        contentPadding = PaddingValues(top = 24.dp, bottom = 100.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        contentPadding = PaddingValues(top = 20.dp, bottom = 124.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         item {
             Row(
@@ -110,21 +81,93 @@ fun HomeScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                AeroToolIcon(
+                    tool = AeroTool.TOOLBOX,
+                    size = 46.dp,
+                    cornerRadius = 15.dp
+                )
             }
         }
 
-        // Hero Banner
+        // Floating Translucent Glass Search Bar + Instant Suggestions
         item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(Color(0xFF2F7FF5), Color(0xFF6650ED), Color(0xFF9A7DFF))
-                        )
-                    )
-                    .padding(24.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LiquidGlassSearchBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    placeholder = "Search ${ToolRegistry.tools.size} tools...",
+                    inputTestTag = "home_search_input"
+                )
+                AnimatedVisibility(visible = searchQuery.isNotBlank()) {
+                    LiquidGlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = 20.dp,
+                        elevated = true,
+                        contentPadding = PaddingValues(12.dp)
+                    ) {
+                        if (searchSuggestions.isEmpty()) {
+                            Text(
+                                text = "No tools match \"$searchQuery\"",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(8.dp)
+                            )
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                searchSuggestions.forEach { tool ->
+                                    LiquidGlassCard(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        cornerRadius = 14.dp,
+                                        onClick = {
+                                            searchQuery = ""
+                                            onNavigate(tool.route)
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            AeroToolIcon(tool = tool.icon, size = 34.dp, cornerRadius = 10.dp)
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = tool.name,
+                                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = tool.shortSubtitle,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            AeroActionIcon(
+                                                vector = AeroVectors.ChevronRight,
+                                                contentDescription = "Open ${tool.name}",
+                                                size = 16.dp
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Restrained Liquid Glass Hero Banner
+        item {
+            LiquidGlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 26.dp,
+                elevated = true,
+                tintColor = MaterialTheme.colorScheme.primary,
+                contentPadding = PaddingValues(22.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -133,55 +176,53 @@ fun HomeScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
+                            text = "AeroKit Studio",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
                             text = "Your ultimate toolbox",
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = Color.White
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Fast · Simple · Powerful · Offline-ready",
+                            text = "${ToolRegistry.tools.size} tools · ${categories.size} categories · Offline-ready",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFFE9EAFF)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    AeroIconContainer(
-                        size = 58.dp,
-                        cornerRadius = 18.dp,
-                        backgroundColor = Color.White.copy(alpha = 0.18f),
-                        strokeColor = Color.White.copy(alpha = 0.3f)
-                    ) {
-                        Icon(
-                            imageVector = AeroVectors.Toolbox,
-                            contentDescription = "AeroKit Toolbox",
-                            tint = Color.White,
-                            modifier = Modifier.size(30.dp)
-                        )
-                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    AeroToolIcon(
+                        tool = AeroTool.TOOLBOX,
+                        size = 56.dp,
+                        cornerRadius = 18.dp
+                    )
                 }
             }
         }
 
-        // Native Android Home Screen Widgets Card
+        // Native Android Home Screen Widgets Frosted Card
         item {
-            Surface(
+            LiquidGlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .clickable { showWidgetGuideSheet = true }
                     .testTag("home_widgets_card"),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                tonalElevation = 1.dp
+                cornerRadius = 22.dp,
+                onClick = { showWidgetGuideSheet = true },
+                contentPadding = PaddingValues(18.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(18.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     AeroToolIcon(
                         tool = AeroTool.WIDGETS,
-                        size = 48.dp,
-                        cornerRadius = 15.dp
+                        size = 46.dp,
+                        cornerRadius = 14.dp
                     )
-                    Spacer(modifier = Modifier.width(16.dp))
+                    Spacer(modifier = Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Native Android Widgets",
@@ -190,7 +231,7 @@ fun HomeScreen(
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "Add interactive widgets directly to your Home Screen",
+                            text = "Place interactive widgets directly on your Home Screen",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -198,10 +239,10 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.width(8.dp))
                     FilledTonalButton(
                         onClick = { showWidgetGuideSheet = true },
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                     ) {
-                        Text("Add", style = MaterialTheme.typography.labelMedium)
+                        Text("Guide", style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
@@ -211,48 +252,47 @@ fun HomeScreen(
         item {
             Text(
                 text = "Featured Tools",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onBackground
             )
         }
 
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (chunk in quickTools.chunked(2)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         for (tool in chunk) {
-                            Surface(
+                            LiquidGlassCard(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .clickable { onNavigate(tool.route) }
                                     .testTag("featured_${tool.id}"),
-                                color = MaterialTheme.colorScheme.surface,
-                                tonalElevation = 2.dp,
-                                shadowElevation = 1.dp
+                                cornerRadius = 20.dp,
+                                onClick = { onNavigate(tool.route) },
+                                contentPadding = PaddingValues(14.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(14.dp),
+                                    modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     AeroToolIcon(
-                                        tool = tool.tool,
+                                        tool = tool.icon,
                                         size = 40.dp,
                                         cornerRadius = 12.dp
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Column {
                                         Text(
-                                            text = tool.title,
+                                            text = tool.name,
                                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                             color = MaterialTheme.colorScheme.onSurface,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = tool.subtitle,
+                                            text = tool.shortSubtitle,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,
@@ -261,6 +301,9 @@ fun HomeScreen(
                                     }
                                 }
                             }
+                        }
+                        if (chunk.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
                         }
                     }
                 }
@@ -276,7 +319,8 @@ fun HomeScreen(
             ) {
                 Text(
                     text = "Categories",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onBackground
                 )
                 TextButton(onClick = { onNavigate("explore") }) {
                     Text("Explore →", color = MaterialTheme.colorScheme.primary)
@@ -284,7 +328,7 @@ fun HomeScreen(
             }
         }
 
-        // Categories Grid
+        // Frosted Glass Categories Grid backed by ToolRegistry
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (chunk in categories.chunked(2)) {
@@ -293,10 +337,13 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         for (cat in chunk) {
-                            CategoryCard(category = cat, modifier = Modifier.weight(1f)) {
-                                val route = if (cat.category == AeroCategory.TEXT) "developer" else cat.category.id
-                                onNavigate(route)
-                            }
+                            val count = remember(cat.id) { ToolRegistry.toolCountForCategory(cat.id) }
+                            CategoryCard(
+                                categoryInfo = cat,
+                                toolCount = count,
+                                modifier = Modifier.weight(1f),
+                                onClick = { onNavigate(cat.route) }
+                            )
                         }
                         if (chunk.size == 1) {
                             Spacer(modifier = Modifier.weight(1f))
@@ -310,36 +357,35 @@ fun HomeScreen(
 
 @Composable
 fun CategoryCard(
-    category: CategoryItem,
+    categoryInfo: AeroCategoryInfo,
+    toolCount: Int,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    Surface(
-        modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick)
-            .testTag("category_${category.category.id}"),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 2.dp,
-        shadowElevation = 2.dp
+    LiquidGlassCard(
+        modifier = modifier.testTag("category_${categoryInfo.id}"),
+        cornerRadius = 22.dp,
+        elevated = true,
+        onClick = onClick,
+        contentPadding = PaddingValues(16.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
-        ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             AeroCategoryIcon(
-                category = category.category,
-                size = 44.dp,
-                cornerRadius = 14.dp
+                category = categoryInfo.category,
+                size = 46.dp,
+                cornerRadius = 15.dp
             )
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = category.category.title,
+                text = categoryInfo.name,
                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = category.count,
+                text = "$toolCount ${if (toolCount == 1) "tool" else "tools"}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -357,7 +403,8 @@ fun HomeScreenWidgetGuideSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState
+        sheetState = sheetState,
+        containerColor = liquidGlassSheetContainerColor()
     ) {
         Column(
             modifier = Modifier
@@ -386,14 +433,14 @@ fun HomeScreenWidgetGuideSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
-            Surface(
+            LiquidGlassCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                cornerRadius = 18.dp,
+                contentPadding = PaddingValues(16.dp)
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = "How to add widgets:",
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
@@ -412,7 +459,7 @@ fun HomeScreenWidgetGuideSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(22.dp))
 
             Button(
                 onClick = onDismiss,

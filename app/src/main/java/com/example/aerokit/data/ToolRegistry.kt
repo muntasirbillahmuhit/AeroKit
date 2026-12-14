@@ -1,0 +1,479 @@
+package com.example.aerokit.data
+
+import com.example.aerokit.ui.icons.AeroCategory
+import com.example.aerokit.ui.icons.AeroTool
+import com.example.aerokit.ui.navigation.Screen
+
+/**
+ * Single source of truth for AeroKit categories and tools.
+ */
+data class AeroCategoryInfo(
+    val id: String,
+    val category: AeroCategory,
+    val name: String,
+    val description: String
+) {
+    val route: String get() = Screen.CategoryTools.createRoute(id)
+}
+
+data class AeroToolItem(
+    val id: String,
+    val name: String,
+    val description: String,
+    val categoryId: String,
+    val icon: AeroTool,
+    val route: String,
+    val shortSubtitle: String = description
+)
+
+object ToolRegistry {
+
+    const val CATEGORY_CALCULATOR = "calculator"
+    const val CATEGORY_CONVERTER = "converter"
+    const val CATEGORY_TEXT = "text"
+    const val CATEGORY_IMAGE = "image"
+    const val CATEGORY_PDF = "pdf"
+    const val CATEGORY_NETWORK = "network"
+    const val CATEGORY_PRODUCTIVITY = "productivity"
+    const val CATEGORY_DEVELOPER = "developer"
+
+    val categories: List<AeroCategoryInfo> = listOf(
+        AeroCategoryInfo(
+            id = CATEGORY_CALCULATOR,
+            category = AeroCategory.CALCULATOR,
+            name = "Calculators",
+            description = "Everyday arithmetic, scientific math, percentages, and age calculation."
+        ),
+        AeroCategoryInfo(
+            id = CATEGORY_CONVERTER,
+            category = AeroCategory.CONVERTER,
+            name = "Converters",
+            description = "Convert length, weight, temperature, and live exchange rates."
+        ),
+        AeroCategoryInfo(
+            id = CATEGORY_TEXT,
+            category = AeroCategory.TEXT,
+            name = "Text Tools",
+            description = "Count words, transform letter case, clean text, and save quick notes."
+        ),
+        AeroCategoryInfo(
+            id = CATEGORY_IMAGE,
+            category = AeroCategory.IMAGE,
+            name = "Image Tools",
+            description = "Compress, resize, crop images, and extract color values."
+        ),
+        AeroCategoryInfo(
+            id = CATEGORY_PDF,
+            category = AeroCategory.PDF,
+            name = "PDF Tools",
+            description = "Merge, split, rotate, and convert photos into PDF documents."
+        ),
+        AeroCategoryInfo(
+            id = CATEGORY_NETWORK,
+            category = AeroCategory.NETWORK,
+            name = "Network",
+            description = "Check connection speed, inspect IP info, and view live weather."
+        ),
+        AeroCategoryInfo(
+            id = CATEGORY_PRODUCTIVITY,
+            category = AeroCategory.PRODUCTIVITY,
+            name = "Productivity",
+            description = "World clock, stopwatch, timers, Pomodoro focus, calendar, and tasks."
+        ),
+        AeroCategoryInfo(
+            id = CATEGORY_DEVELOPER,
+            category = AeroCategory.DEVELOPER,
+            name = "Developer Tools",
+            description = "JSON, QR codes, passwords, UUIDs, timestamps, Base64, and device info."
+        )
+    )
+
+    val tools: List<AeroToolItem> = listOf(
+        // --- CALCULATORS ---
+        AeroToolItem(
+            id = "basic_calculator",
+            name = "Basic Calculator",
+            description = "Fast everyday arithmetic with clear expression display.",
+            categoryId = CATEGORY_CALCULATOR,
+            icon = AeroTool.CALCULATOR,
+            route = Screen.BasicCalculator.route,
+            shortSubtitle = "Everyday math"
+        ),
+        AeroToolItem(
+            id = "scientific_calculator",
+            name = "Scientific Calculator",
+            description = "Advanced fx-991CW style scientific and trigonometric calculator.",
+            categoryId = CATEGORY_CALCULATOR,
+            icon = AeroTool.SCIENTIFIC_CALCULATOR,
+            route = Screen.Calculator.route,
+            shortSubtitle = "fx-991CW"
+        ),
+        AeroToolItem(
+            id = "percentage_calculator",
+            name = "Percentage Calculator",
+            description = "Compute percentages, percentage change, and discounts.",
+            categoryId = CATEGORY_CALCULATOR,
+            icon = AeroTool.PERCENTAGE,
+            route = Screen.PercentageCalculator.route,
+            shortSubtitle = "Ratios & discounts"
+        ),
+        AeroToolItem(
+            id = "age_calculator",
+            name = "Age Calculator",
+            description = "Calculate exact age in years, months, days, and next birthday.",
+            categoryId = CATEGORY_CALCULATOR,
+            icon = AeroTool.AGE_CALCULATOR,
+            route = Screen.AgeCalculator.route,
+            shortSubtitle = "Date of birth"
+        ),
+
+        // --- CONVERTERS ---
+        AeroToolItem(
+            id = "length_converter",
+            name = "Length Converter",
+            description = "Convert meters, kilometers, miles, feet, inches, and more.",
+            categoryId = CATEGORY_CONVERTER,
+            icon = AeroTool.UNIT_CONVERTER,
+            route = "converter?tab=length",
+            shortSubtitle = "Metric & imperial"
+        ),
+        AeroToolItem(
+            id = "weight_converter",
+            name = "Weight Converter",
+            description = "Convert kilograms, grams, pounds, ounces, and stones.",
+            categoryId = CATEGORY_CONVERTER,
+            icon = AeroTool.UNIT_CONVERTER,
+            route = "converter?tab=weight",
+            shortSubtitle = "Mass & weight"
+        ),
+        AeroToolItem(
+            id = "temperature_converter",
+            name = "Temperature Converter",
+            description = "Convert Celsius, Fahrenheit, and Kelvin instantaneously.",
+            categoryId = CATEGORY_CONVERTER,
+            icon = AeroTool.TEMPERATURE_CONVERTER,
+            route = "converter?tab=temperature",
+            shortSubtitle = "°C, °F & K"
+        ),
+        AeroToolItem(
+            id = "currency_converter",
+            name = "Currency Converter",
+            description = "Convert 25 global currencies using live market exchange rates.",
+            categoryId = CATEGORY_CONVERTER,
+            icon = AeroTool.CURRENCY_CONVERTER,
+            route = "converter?tab=currency",
+            shortSubtitle = "Live exchange"
+        ),
+
+        // --- TEXT TOOLS ---
+        AeroToolItem(
+            id = "word_counter",
+            name = "Word Counter",
+            description = "Count words, characters, sentences, lines, and reading time.",
+            categoryId = CATEGORY_TEXT,
+            icon = AeroTool.TEXT_TOOLS,
+            route = Screen.WordCounter.route,
+            shortSubtitle = "Words & chars"
+        ),
+        AeroToolItem(
+            id = "case_converter",
+            name = "Case Converter",
+            description = "Switch between UPPER, lower, Title, camelCase, and snake_case.",
+            categoryId = CATEGORY_TEXT,
+            icon = AeroTool.TEXT_TOOLS,
+            route = Screen.CaseConverter.route,
+            shortSubtitle = "Letter case"
+        ),
+        AeroToolItem(
+            id = "text_cleaner",
+            name = "Text Cleaner",
+            description = "Trim extra spaces, strip blank lines, deduplicate, and sort lines.",
+            categoryId = CATEGORY_TEXT,
+            icon = AeroTool.TEXT_TOOLS,
+            route = Screen.TextCleaner.route,
+            shortSubtitle = "Clean & sort"
+        ),
+        AeroToolItem(
+            id = "quick_notes",
+            name = "Quick Notes",
+            description = "Write and save local notes synced with Home Screen widgets.",
+            categoryId = CATEGORY_TEXT,
+            icon = AeroTool.NOTES,
+            route = Screen.QuickNotes.route,
+            shortSubtitle = "Saved notes"
+        ),
+
+        // --- IMAGE TOOLS ---
+        AeroToolItem(
+            id = "image_compressor",
+            name = "Image Compressor",
+            description = "Reduce JPEG or WebP image file size with adjustable quality.",
+            categoryId = CATEGORY_IMAGE,
+            icon = AeroTool.IMAGE_TOOLS,
+            route = Screen.ImageCompressor.route,
+            shortSubtitle = "Shrink file size"
+        ),
+        AeroToolItem(
+            id = "image_resizer",
+            name = "Image Resizer",
+            description = "Resize images to exact pixel dimensions with aspect lock.",
+            categoryId = CATEGORY_IMAGE,
+            icon = AeroTool.IMAGE_TOOLS,
+            route = Screen.ImageResizer.route,
+            shortSubtitle = "Scale pixels"
+        ),
+        AeroToolItem(
+            id = "image_cropper",
+            name = "Image Cropper",
+            description = "Crop photos to 1:1, 4:3, 16:9, or custom proportions and save.",
+            categoryId = CATEGORY_IMAGE,
+            icon = AeroTool.IMAGE_TOOLS,
+            route = Screen.ImageCropper.route,
+            shortSubtitle = "Crop photos"
+        ),
+        AeroToolItem(
+            id = "color_picker",
+            name = "Color Picker",
+            description = "Tap any photo pixel or adjust sliders to inspect HEX and RGB.",
+            categoryId = CATEGORY_IMAGE,
+            icon = AeroTool.COLOR_PICKER,
+            route = Screen.ColorPicker.route,
+            shortSubtitle = "HEX & RGB"
+        ),
+
+        // --- PDF TOOLS ---
+        AeroToolItem(
+            id = "merge_pdf",
+            name = "Merge PDF",
+            description = "Combine two or more PDF documents into a single file.",
+            categoryId = CATEGORY_PDF,
+            icon = AeroTool.PDF_TOOLS,
+            route = Screen.MergePdf.route,
+            shortSubtitle = "Combine PDFs"
+        ),
+        AeroToolItem(
+            id = "split_pdf",
+            name = "Split PDF",
+            description = "Extract a specific page range from a PDF into a new document.",
+            categoryId = CATEGORY_PDF,
+            icon = AeroTool.PDF_TOOLS,
+            route = Screen.SplitPdf.route,
+            shortSubtitle = "Extract pages"
+        ),
+        AeroToolItem(
+            id = "images_to_pdf",
+            name = "Images to PDF",
+            description = "Turn selected gallery photos into a clean multi-page PDF.",
+            categoryId = CATEGORY_PDF,
+            icon = AeroTool.PDF_TOOLS,
+            route = Screen.ImagesToPdf.route,
+            shortSubtitle = "Photos to PDF"
+        ),
+        AeroToolItem(
+            id = "rotate_pdf",
+            name = "Rotate PDF",
+            description = "Rotate PDF pages by 90°, 180°, or 270° and export.",
+            categoryId = CATEGORY_PDF,
+            icon = AeroTool.PDF_TOOLS,
+            route = Screen.RotatePdf.route,
+            shortSubtitle = "Fix orientation"
+        ),
+
+        // --- NETWORK ---
+        AeroToolItem(
+            id = "speed_test",
+            name = "Internet Speed Test",
+            description = "Measure real download throughput and network latency.",
+            categoryId = CATEGORY_NETWORK,
+            icon = AeroTool.SPEED_TEST,
+            route = Screen.SpeedTest.route,
+            shortSubtitle = "Speed & ping"
+        ),
+        AeroToolItem(
+            id = "weather",
+            name = "Weather",
+            description = "Check live temperature, wind speed, and humidity forecasts.",
+            categoryId = CATEGORY_NETWORK,
+            icon = AeroTool.WEATHER,
+            route = Screen.Weather.route,
+            shortSubtitle = "Live forecast"
+        ),
+        AeroToolItem(
+            id = "ip_info",
+            name = "IP Information",
+            description = "Inspect active connection type, local IP, and public IP address.",
+            categoryId = CATEGORY_NETWORK,
+            icon = AeroTool.NETWORK_TOOLS,
+            route = Screen.IpInfo.route,
+            shortSubtitle = "IP & transport"
+        ),
+
+        // --- PRODUCTIVITY ---
+        AeroToolItem(
+            id = "clock",
+            name = "World Clock",
+            description = "View live local time alongside global city time zones.",
+            categoryId = CATEGORY_PRODUCTIVITY,
+            icon = AeroTool.CLOCK,
+            route = Screen.Clock.route,
+            shortSubtitle = "World time"
+        ),
+        AeroToolItem(
+            id = "stopwatch",
+            name = "Stopwatch",
+            description = "Precision elapsed timer with lap split recording.",
+            categoryId = CATEGORY_PRODUCTIVITY,
+            icon = AeroTool.STOPWATCH,
+            route = Screen.Stopwatch.route,
+            shortSubtitle = "Lap timer"
+        ),
+        AeroToolItem(
+            id = "countdown_timer",
+            name = "Countdown Timer",
+            description = "Set quick presets or custom countdowns in minutes and seconds.",
+            categoryId = CATEGORY_PRODUCTIVITY,
+            icon = AeroTool.TIMER,
+            route = Screen.CountdownTimer.route,
+            shortSubtitle = "Custom timer"
+        ),
+        AeroToolItem(
+            id = "pomodoro_timer",
+            name = "Pomodoro Timer",
+            description = "25-minute deep focus timer synced with Home Screen widgets.",
+            categoryId = CATEGORY_PRODUCTIVITY,
+            icon = AeroTool.POMODORO,
+            route = Screen.PomodoroTimer.route,
+            shortSubtitle = "Focus cycles"
+        ),
+        AeroToolItem(
+            id = "calendar",
+            name = "Calendar",
+            description = "Browse months and inspect dates, weekdays, and week numbers.",
+            categoryId = CATEGORY_PRODUCTIVITY,
+            icon = AeroTool.CALENDAR,
+            route = Screen.Calendar.route,
+            shortSubtitle = "Month view"
+        ),
+        AeroToolItem(
+            id = "daily_tasks",
+            name = "Daily Tasks",
+            description = "Manage checklists synced with your Home Screen to-do widget.",
+            categoryId = CATEGORY_PRODUCTIVITY,
+            icon = AeroTool.TASKS,
+            route = Screen.DailyTasks.route,
+            shortSubtitle = "Widget checklist"
+        ),
+
+        // --- DEVELOPER TOOLS ---
+        AeroToolItem(
+            id = "json_formatter",
+            name = "JSON Formatter",
+            description = "Validate, pretty-print, and minify JSON payloads.",
+            categoryId = CATEGORY_DEVELOPER,
+            icon = AeroTool.JSON_FORMATTER,
+            route = Screen.JsonFormatter.route,
+            shortSubtitle = "Format & validate"
+        ),
+        AeroToolItem(
+            id = "qr_generator",
+            name = "QR Generator",
+            description = "Generate scannable QR codes from text or URLs and export PNG.",
+            categoryId = CATEGORY_DEVELOPER,
+            icon = AeroTool.QR_GENERATOR,
+            route = Screen.QrGenerator.route,
+            shortSubtitle = "QR codes"
+        ),
+        AeroToolItem(
+            id = "password_generator",
+            name = "Password Generator",
+            description = "Generate cryptographically strong passwords with custom rules.",
+            categoryId = CATEGORY_DEVELOPER,
+            icon = AeroTool.PASSWORD_GENERATOR,
+            route = Screen.PasswordGenerator.route,
+            shortSubtitle = "Secure random"
+        ),
+        AeroToolItem(
+            id = "uuid_generator",
+            name = "UUID Generator",
+            description = "Generate batch RFC 4122 version-4 unique identifiers.",
+            categoryId = CATEGORY_DEVELOPER,
+            icon = AeroTool.UUID_GENERATOR,
+            route = Screen.UuidGenerator.route,
+            shortSubtitle = "UUID v4"
+        ),
+        AeroToolItem(
+            id = "timestamp_converter",
+            name = "Timestamp Converter",
+            description = "Convert Unix epoch seconds/milliseconds to ISO & local dates.",
+            categoryId = CATEGORY_DEVELOPER,
+            icon = AeroTool.TIMESTAMP_CONVERTER,
+            route = Screen.TimestampConverter.route,
+            shortSubtitle = "Unix & ISO"
+        ),
+        AeroToolItem(
+            id = "base64_encoder",
+            name = "Base64 Encoder",
+            description = "Encode and decode UTF-8 text and URL-safe Base64 strings.",
+            categoryId = CATEGORY_DEVELOPER,
+            icon = AeroTool.BASE64,
+            route = Screen.Base64Encoder.route,
+            shortSubtitle = "Encode & decode"
+        ),
+        AeroToolItem(
+            id = "battery_info",
+            name = "Battery Information",
+            description = "Inspect live charge level, health, temperature, and voltage.",
+            categoryId = CATEGORY_DEVELOPER,
+            icon = AeroTool.BATTERY_INFO,
+            route = Screen.BatteryInfo.route,
+            shortSubtitle = "Power telemetry"
+        ),
+        AeroToolItem(
+            id = "device_info",
+            name = "Device Information",
+            description = "View model, Android version, ABI, RAM, and internal storage.",
+            categoryId = CATEGORY_DEVELOPER,
+            icon = AeroTool.DEVICE_INFO,
+            route = Screen.DeviceInfo.route,
+            shortSubtitle = "Hardware & RAM"
+        )
+    )
+
+    private val featuredIds = listOf(
+        "scientific_calculator",
+        "length_converter",
+        "currency_converter",
+        "pomodoro_timer",
+        "speed_test",
+        "json_formatter"
+    )
+
+    val featuredTools: List<AeroToolItem> by lazy {
+        featuredIds.mapNotNull { id -> tools.firstOrNull { it.id == id } }
+    }
+
+    fun categoryById(categoryId: String): AeroCategoryInfo? =
+        categories.firstOrNull { it.id.equals(categoryId, ignoreCase = true) }
+
+    fun toolsForCategory(categoryId: String): List<AeroToolItem> =
+        tools.filter { it.categoryId.equals(categoryId, ignoreCase = true) }
+
+    fun toolCountForCategory(categoryId: String): Int =
+        tools.count { it.categoryId.equals(categoryId, ignoreCase = true) }
+
+    fun toolById(toolId: String): AeroToolItem? =
+        tools.firstOrNull { it.id.equals(toolId, ignoreCase = true) }
+
+    fun searchTools(query: String, categoryId: String? = null): List<AeroToolItem> {
+        val base = if (categoryId.isNullOrBlank()) tools else toolsForCategory(categoryId)
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return base
+        return base.filter { tool ->
+            val catName = categoryById(tool.categoryId)?.name.orEmpty()
+            tool.name.contains(trimmed, ignoreCase = true) ||
+                tool.description.contains(trimmed, ignoreCase = true) ||
+                tool.categoryId.contains(trimmed, ignoreCase = true) ||
+                catName.contains(trimmed, ignoreCase = true)
+        }
+    }
+}

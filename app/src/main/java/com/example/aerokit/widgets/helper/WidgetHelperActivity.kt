@@ -26,6 +26,8 @@ import com.example.aerokit.ui.icons.AeroTool
 import com.example.aerokit.ui.icons.AeroToolIcon
 import com.example.aerokit.ui.icons.AeroVectors
 import com.example.aerokit.ui.theme.AeroKitTheme
+import com.example.aerokit.ui.theme.LiquidGlassBackdrop
+import com.example.aerokit.ui.theme.LiquidGlassCard
 import com.example.aerokit.widgets.glance.*
 import com.example.aerokit.widgets.providers.*
 
@@ -39,7 +41,6 @@ data class WidgetInfoItem(
 
 class WidgetHelperActivity : ComponentActivity() {
 
-    @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -62,31 +63,51 @@ class WidgetHelperActivity : ComponentActivity() {
 
         setContent {
             AeroKitTheme {
-                Scaffold(
-                    topBar = {
-                        TopAppBar(
-                            title = { Text("AeroKit Widgets") },
-                            navigationIcon = {
+                LiquidGlassBackdrop {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .statusBarsPadding()
+                            .navigationBarsPadding()
+                    ) {
+                        LiquidGlassCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            cornerRadius = 22.dp,
+                            elevated = true,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 AeroActionIcon(
                                     vector = AeroVectors.ArrowBack,
                                     contentDescription = "Back",
                                     onClick = { finish() }
                                 )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "AeroKit Widgets",
+                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+
+                        WidgetHelperScreen(
+                            widgets = widgetList,
+                            modifier = Modifier.weight(1f),
+                            onPinWidget = { item ->
+                                pinWidget(item.providerClass)
+                            },
+                            onOpenMainApp = {
+                                startActivity(Intent(this@WidgetHelperActivity, MainActivity::class.java))
+                                finish()
                             }
                         )
                     }
-                ) { innerPadding ->
-                    WidgetHelperScreen(
-                        widgets = widgetList,
-                        modifier = Modifier.padding(innerPadding),
-                        onPinWidget = { item ->
-                            pinWidget(item.providerClass)
-                        },
-                        onOpenMainApp = {
-                            startActivity(Intent(this, MainActivity::class.java))
-                            finish()
-                        }
-                    )
                 }
             }
         }
@@ -117,17 +138,19 @@ fun WidgetHelperScreen(
         modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(top = 8.dp, bottom = 40.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(top = 6.dp, bottom = 40.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // Step-by-step Launcher Guide Banner
         item {
-            Surface(
+            LiquidGlassCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                cornerRadius = 24.dp,
+                elevated = true,
+                tintColor = MaterialTheme.colorScheme.primary,
+                contentPadding = PaddingValues(18.dp)
             ) {
-                Column(modifier = Modifier.padding(18.dp)) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         AeroActionIcon(
                             vector = AeroVectors.Info,
@@ -139,7 +162,7 @@ fun WidgetHelperScreen(
                         Text(
                             text = "How to add widgets to Home Screen",
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
 
@@ -175,18 +198,16 @@ fun WidgetHelperScreen(
         }
 
         items(widgets) { item ->
-            Surface(
+            LiquidGlassCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 2.dp,
-                shadowElevation = 1.dp
+                cornerRadius = 20.dp,
+                contentPadding = PaddingValues(16.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    AeroToolIcon(tool = item.toolIcon, size = 40.dp, cornerRadius = 12.dp)
+                    AeroToolIcon(tool = item.toolIcon, size = 42.dp, cornerRadius = 13.dp)
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -198,12 +219,12 @@ fun WidgetHelperScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = MaterialTheme.colorScheme.secondaryContainer
+                                color = MaterialTheme.colorScheme.primaryContainer
                             ) {
                                 Text(
                                     text = item.size,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
@@ -220,7 +241,7 @@ fun WidgetHelperScreen(
 
                     FilledTonalButton(
                         onClick = { onPinWidget(item) },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                     ) {
                         Text("Pin", style = MaterialTheme.typography.labelMedium)
