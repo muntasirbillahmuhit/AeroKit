@@ -1,32 +1,34 @@
 package com.example.aerokit.widgets.glance
 
 import android.content.Context
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.*
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.*
-import androidx.glance.background
 import androidx.glance.layout.*
 import androidx.glance.text.*
-import androidx.glance.unit.ColorProvider
 import com.example.aerokit.data.WidgetDataRepository
+import com.example.aerokit.ui.navigation.Screen
+import com.example.aerokit.widgets.routing.AeroWidgetRouter
 
 class NotesGlanceWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val notes = WidgetDataRepository.getNotes(context)
         val latest = notes.firstOrNull()
 
-        val openAction = openRouteAction(context, "developer")
+        val openAction = AeroWidgetRouter.createRouteAction(context, Screen.QuickNotes.route)
 
         provideContent {
             Column(
                 modifier = GlanceModifier
                     .fillMaxSize()
-                    .background(Color(0xFF1E202A))
+                    .background(AeroWidgetTheme.Background)
+                    .cornerRadius(18.dp)
                     .padding(12.dp)
-                    .clickable(openAction)
+                    .clickable(openAction),
+                verticalAlignment = Alignment.Top,
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 // Header
                 Row(
@@ -34,56 +36,62 @@ class NotesGlanceWidget : GlanceAppWidget() {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "AeroKit Notes",
+                        text = "AEROKIT // NOTES",
                         style = TextStyle(
-                            color = ColorProvider(Color(0xFFFFB74D)),
-                            fontSize = 13.sp,
+                            color = AeroWidgetTheme.TextSecondary,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         ),
                         modifier = GlanceModifier.defaultWeight()
                     )
                     Text(
-                        text = "+ New Note ↗",
+                        text = "+ NEW ↗",
                         style = TextStyle(
-                            color = ColorProvider(Color(0xFF90A4AE)),
-                            fontSize = 11.sp
+                            color = AeroWidgetTheme.AccentRed,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold
                         )
                     )
                 }
 
-                Spacer(modifier = GlanceModifier.height(8.dp))
+                Spacer(modifier = GlanceModifier.height(6.dp))
 
                 if (latest == null) {
                     Box(
-                        modifier = GlanceModifier.fillMaxSize(),
+                        modifier = GlanceModifier
+                            .fillMaxSize()
+                            .background(AeroWidgetTheme.Surface)
+                            .cornerRadius(10.dp)
+                            .padding(10.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Tap to create a note 📝",
-                            style = TextStyle(color = ColorProvider(Color(0xFFB0BEC5)), fontSize = 12.sp)
+                            text = "Tap to create a quick note",
+                            style = TextStyle(color = AeroWidgetTheme.TextSecondary, fontSize = 11.sp)
                         )
                     }
                 } else {
                     Column(
                         modifier = GlanceModifier
                             .fillMaxSize()
-                            .background(Color(0xFF282C3D))
+                            .background(AeroWidgetTheme.Surface)
+                            .cornerRadius(10.dp)
                             .padding(10.dp)
                     ) {
                         Text(
-                            text = latest.title.ifBlank { "Untitled Note" },
+                            text = latest.title.ifBlank { "UNTITLED NOTE" }.uppercase(),
                             style = TextStyle(
-                                color = ColorProvider(Color.White),
-                                fontSize = 13.sp,
+                                color = AeroWidgetTheme.TextPrimary,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             ),
                             maxLines = 1
                         )
                         Spacer(modifier = GlanceModifier.height(4.dp))
                         Text(
-                            text = latest.content.ifBlank { "No content" },
+                            text = latest.content.ifBlank { "No content recorded." },
                             style = TextStyle(
-                                color = ColorProvider(Color(0xFFCFD8DC)),
+                                color = AeroWidgetTheme.TextSecondary,
                                 fontSize = 11.sp
                             ),
                             maxLines = 3
@@ -95,6 +103,6 @@ class NotesGlanceWidget : GlanceAppWidget() {
     }
 }
 
-class NotesWidgetReceiver : GlanceAppWidgetReceiver() {
+class NotesWidgetReceiver : BaseAeroGlanceWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = NotesGlanceWidget()
 }

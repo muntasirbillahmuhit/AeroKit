@@ -82,7 +82,9 @@ fun CalculatorScreen(
                 onToggleFavorite = {
                     FavoritesRepository.toggleFavorite(context, "scientific_calculator")
                 },
-                showThemeSwitcher = true
+                actions = {
+                    PinWidgetTopBarAction(tool = AeroTool.SCIENTIFIC_CALCULATOR)
+                }
             )
         }
         Box(

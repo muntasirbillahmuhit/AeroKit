@@ -116,4 +116,22 @@ class ToolRegistryAndToolsTest {
         assertEquals(0, age.months)
         assertEquals(0, age.days)
     }
+
+    @Test
+    fun testExploreToolsAreAlphabeticallyOrdered() {
+        val allExplore = ToolRegistry.exploreTools()
+        assertEquals(ToolRegistry.tools.size, allExplore.size)
+        val names = allExplore.map { it.name }
+        assertEquals(names.sortedBy { it.lowercase() }, names)
+        assertEquals("Age Calculator", allExplore.first().name)
+        assertEquals("World Clock", allExplore.last().name)
+
+        val productivityExplore = ToolRegistry.exploreTools(categoryId = ToolRegistry.CATEGORY_PRODUCTIVITY)
+        val prodNames = productivityExplore.map { it.name }
+        assertEquals(prodNames.sortedBy { it.lowercase() }, prodNames)
+
+        val queryExplore = ToolRegistry.exploreTools(query = "converter")
+        val queryNames = queryExplore.map { it.name }
+        assertEquals(queryNames.sortedBy { it.lowercase() }, queryNames)
+    }
 }

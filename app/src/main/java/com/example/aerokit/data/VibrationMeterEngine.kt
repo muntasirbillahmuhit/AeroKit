@@ -36,6 +36,7 @@ data class ProcessedVibrationSample(
     val displayY: Float,
     val displayZ: Float,
     val currentAccelMs2: Float,
+    val minAccelMs2: Float,
     val peakAccelMs2: Float,
     val averageAccelMs2: Float,
     val sampleCount: Long,
@@ -46,7 +47,7 @@ data class ProcessedVibrationSample(
 
 /**
  * Pure signal processor converting raw 3-axis accelerometer samples into
- * gravity-compensated relative acceleration, smoothed gauge values, peak hold, and running average.
+ * gravity-compensated relative acceleration, smoothed gauge values, min/peak hold, and running average.
  */
 class AccelerometerSignalProcessor {
     private var gravityInitialized = false
@@ -55,6 +56,7 @@ class AccelerometerSignalProcessor {
     private var gravityZ = 0f
 
     private var smoothedMagnitude = 0f
+    private var minAccelMs2 = Float.MAX_VALUE
     private var peakAccelMs2 = 0f
     private var sumAccelMs2 = 0.0
     private var sampleCount = 0L
@@ -65,6 +67,7 @@ class AccelerometerSignalProcessor {
         gravityY = 0f
         gravityZ = 0f
         smoothedMagnitude = 0f
+        minAccelMs2 = Float.MAX_VALUE
         peakAccelMs2 = 0f
         sumAccelMs2 = 0.0
         sampleCount = 0L
@@ -117,6 +120,9 @@ class AccelerometerSignalProcessor {
 
         sampleCount += 1L
         sumAccelMs2 += smoothedMagnitude.toDouble()
+        if (smoothedMagnitude < minAccelMs2) {
+            minAccelMs2 = smoothedMagnitude
+        }
         if (smoothedMagnitude > peakAccelMs2) {
             peakAccelMs2 = smoothedMagnitude
         }
@@ -133,6 +139,7 @@ class AccelerometerSignalProcessor {
             displayY = displayY,
             displayZ = displayZ,
             currentAccelMs2 = smoothedMagnitude,
+            minAccelMs2 = minAccelMs2,
             peakAccelMs2 = peakAccelMs2,
             averageAccelMs2 = average,
             sampleCount = sampleCount,

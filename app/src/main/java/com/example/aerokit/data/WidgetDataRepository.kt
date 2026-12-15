@@ -8,6 +8,8 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Environment
 import android.os.StatFs
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.glance.appwidget.updateAll
 import com.example.aerokit.widgets.glance.*
 import kotlinx.coroutines.CoroutineScope
@@ -15,6 +17,24 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+
+data class StorageData(
+    val totalGb: Long,
+    val usedGb: Long,
+    val freeGb: Long,
+    val usedPercentage: Int,
+    val formattedTotal: String,
+    val formattedUsed: String,
+    val formattedFree: String
+)
+
+data class NetworkData(
+    val isConnected: Boolean,
+    val connectionType: String,
+    val connectionStatus: String,
+    val isMetered: Boolean,
+    val ipAddress: String
+)
 
 data class TodoItem(
     val id: String,
@@ -29,11 +49,24 @@ data class NoteItem(
     val updatedAt: Long = System.currentTimeMillis()
 )
 
+data class CachedWeatherData(
+    val city: String,
+    val tempC: Double,
+    val condition: String,
+    val humidity: Int,
+    val windKmh: Double,
+    val updatedAtMillis: Long
+)
+
 data class WidgetConfig(
     val theme: String = "system", // system, light, dark
-    val accentColor: String = "blue", // blue, purple, green, orange
+    val accentColor: String = "red", // red, white, gray
     val selectedTool: String = "calculator",
-    val title: String = ""
+    val title: String = "",
+    val layoutMode: String = "auto", // auto, compact, expanded
+    val showDate: Boolean = true,
+    val showSeconds: Boolean = true,
+    val use24Hour: Boolean = false
 )
 
 object WidgetDataRepository {
@@ -292,6 +325,16 @@ object WidgetDataRepository {
         notifyWidgetsChanged(context)
     }
 
+    fun setCountdownDuration(context: Context, seconds: Int) {
+        val s = seconds.coerceIn(10, 3600 * 24)
+        getPrefs(context).edit()
+            .putBoolean(KEY_POMO_RUNNING, false)
+            .putInt(KEY_POMO_REMAINING_SECS, s)
+            .putLong(KEY_POMO_TARGET_TIME, 0L)
+            .apply()
+        notifyWidgetsChanged(context)
+    }
+
     // --- DEVICE STATS SNAPSHOT ---
     fun getBatteryLevel(context: Context): Int {
         return try {
@@ -343,6 +386,131 @@ object WidgetDataRepository {
         }
     }
 
+    fun getDetailedStorageInfo(): StorageData {
+        return try {
+            val stat = StatFs(Environment.getDataDirectory().path)
+            val bytesTotal = stat.blockCountLong * stat.blockSizeLong
+            val bytesAvailable = stat.availableBlocksLong * stat.blockSizeLong
+            val bytesUsed = (bytesTotal - bytesAvailable).coerceAtLeast(0L)
+            val gb = 1024L * 1024L * 1024L
+            val totalGb = (bytesTotal / gb).coerceAtLeast(1L)
+            val usedGb = bytesUsed / gb
+            val freeGb = bytesAvailable / gb
+            val percent = ((bytesUsed.toDouble() / bytesTotal.toDouble()) * 100).toInt().coerceIn(0, 100)
+            StorageData(
+                totalGb = totalGb,
+                usedGb = usedGb,
+                freeGb = freeGb,
+                usedPercentage = percent,
+                formattedTotal = "$totalGb GB",
+                formattedUsed = "$usedGb GB",
+                formattedFree = "$freeGb GB"
+            )
+        } catch (_: Exception) {
+            StorageData(64L, 28L, 36L, 44, "64 GB", "28 GB", "36 GB")
+        }
+    }
+
+    fun getNetworkInfo(context: Context): NetworkData {
+        return try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return NetworkData(false, "Offline", "No Service", false, "—")
+            val network = cm.activeNetwork ?: return NetworkData(false, "Offline", "Disconnected", false, "—")
+            val caps = cm.getNetworkCapabilities(network) ?: return NetworkData(false, "Offline", "Disconnected", false, "—")
+
+            val hasInternet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            val isValidated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+
+            val isWifi = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+            val isCellular = caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+            val isEthernet = caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+            val isVpn = caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+
+            val type = when {
+                isWifi -> "Wi-Fi"
+                isCellular -> "Cellular"
+                isEthernet -> "Ethernet"
+                isVpn -> "VPN"
+                else -> "Connected"
+            }
+
+            val isMetered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+
+            val status = when {
+                isValidated -> if (isMetered) "Online · Metered" else "Online · Unmetered"
+                hasInternet -> "Connected · Validating"
+                else -> "Limited Access"
+            }
+
+            val ip = getLocalIpAddress()
+
+            NetworkData(
+                isConnected = hasInternet,
+                connectionType = type,
+                connectionStatus = status,
+                isMetered = isMetered,
+                ipAddress = ip
+            )
+        } catch (_: Exception) {
+            NetworkData(false, "Offline", "Unavailable", false, "—")
+        }
+    }
+
+    private fun getLocalIpAddress(): String {
+        return try {
+            val interfaces = java.net.NetworkInterface.getNetworkInterfaces()
+            while (interfaces.hasMoreElements()) {
+                val iface = interfaces.nextElement()
+                val addrs = iface.inetAddresses
+                while (addrs.hasMoreElements()) {
+                    val addr = addrs.nextElement()
+                    if (!addr.isLoopbackAddress && addr is java.net.Inet4Address) {
+                        return addr.hostAddress ?: "—"
+                    }
+                }
+            }
+            "—"
+        } catch (_: Exception) {
+            "—"
+        }
+    }
+
+    // --- CACHED WEATHER (FROM LIVE OPEN-METEO FETCH) ---
+    fun saveCachedWeather(
+        context: Context,
+        city: String,
+        tempC: Double,
+        condition: String,
+        humidity: Int,
+        windKmh: Double
+    ) {
+        getPrefs(context).edit()
+            .putString("weather_city", city)
+            .putFloat("weather_temp_c", tempC.toFloat())
+            .putString("weather_condition", condition)
+            .putInt("weather_humidity", humidity)
+            .putFloat("weather_wind_kmh", windKmh.toFloat())
+            .putLong("weather_updated_at", System.currentTimeMillis())
+            .apply()
+        notifyWidgetsChanged(context)
+    }
+
+    fun getCachedWeather(context: Context): CachedWeatherData? {
+        val prefs = getPrefs(context)
+        val city = prefs.getString("weather_city", null) ?: return null
+        val condition = prefs.getString("weather_condition", null) ?: return null
+        val updatedAt = prefs.getLong("weather_updated_at", 0L)
+        if (updatedAt <= 0L) return null
+        return CachedWeatherData(
+            city = city,
+            tempC = prefs.getFloat("weather_temp_c", 0f).toDouble(),
+            condition = condition,
+            humidity = prefs.getInt("weather_humidity", 0),
+            windKmh = prefs.getFloat("weather_wind_kmh", 0f).toDouble(),
+            updatedAtMillis = updatedAt
+        )
+    }
+
     // --- WIDGET CONFIGURATION PER WIDGET ID ---
     fun saveWidgetConfig(context: Context, appWidgetId: Int, config: WidgetConfig) {
         getPrefs(context).edit()
@@ -350,6 +518,10 @@ object WidgetDataRepository {
             .putString("cfg_${appWidgetId}_accent", config.accentColor)
             .putString("cfg_${appWidgetId}_tool", config.selectedTool)
             .putString("cfg_${appWidgetId}_title", config.title)
+            .putString("cfg_${appWidgetId}_layout", config.layoutMode)
+            .putBoolean("cfg_${appWidgetId}_show_date", config.showDate)
+            .putBoolean("cfg_${appWidgetId}_show_seconds", config.showSeconds)
+            .putBoolean("cfg_${appWidgetId}_use_24h", config.use24Hour)
             .apply()
         notifyWidgetsChanged(context)
     }
@@ -358,9 +530,13 @@ object WidgetDataRepository {
         val prefs = getPrefs(context)
         return WidgetConfig(
             theme = prefs.getString("cfg_${appWidgetId}_theme", "system") ?: "system",
-            accentColor = prefs.getString("cfg_${appWidgetId}_accent", "blue") ?: "blue",
+            accentColor = prefs.getString("cfg_${appWidgetId}_accent", "red") ?: "red",
             selectedTool = prefs.getString("cfg_${appWidgetId}_tool", "calculator") ?: "calculator",
-            title = prefs.getString("cfg_${appWidgetId}_title", "") ?: ""
+            title = prefs.getString("cfg_${appWidgetId}_title", "") ?: "",
+            layoutMode = prefs.getString("cfg_${appWidgetId}_layout", "auto") ?: "auto",
+            showDate = prefs.getBoolean("cfg_${appWidgetId}_show_date", true),
+            showSeconds = prefs.getBoolean("cfg_${appWidgetId}_show_seconds", true),
+            use24Hour = prefs.getBoolean("cfg_${appWidgetId}_use_24h", false)
         )
     }
 
@@ -370,31 +546,55 @@ object WidgetDataRepository {
             .remove("cfg_${appWidgetId}_accent")
             .remove("cfg_${appWidgetId}_tool")
             .remove("cfg_${appWidgetId}_title")
+            .remove("cfg_${appWidgetId}_layout")
+            .remove("cfg_${appWidgetId}_show_date")
+            .remove("cfg_${appWidgetId}_show_seconds")
+            .remove("cfg_${appWidgetId}_use_24h")
             .apply()
     }
 
     // --- BROADCAST / SYNC UPDATE ---
+    suspend fun refreshAllWidgetsSuspend(context: Context) {
+        try {
+            CalculatorGlanceWidget().updateAll(context)
+            TodoListGlanceWidget().updateAll(context)
+            NotesGlanceWidget().updateAll(context)
+            PomodoroGlanceWidget().updateAll(context)
+            CountdownTimerGlanceWidget().updateAll(context)
+            BatteryGlanceWidget().updateAll(context)
+            StorageGlanceWidget().updateAll(context)
+            NetworkGlanceWidget().updateAll(context)
+            DevToolsGlanceWidget().updateAll(context)
+            ConverterGlanceWidget().updateAll(context)
+            WeatherGlanceWidget().updateAll(context)
+            QuickShortcutsGlanceWidget().updateAll(context)
+            UniversalConfigurableGlanceWidget().updateAll(context)
+        } catch (_: Exception) {}
+
+        try {
+            val mgr = AppWidgetManager.getInstance(context)
+            val providers = listOf(
+                com.example.aerokit.widgets.providers.DigitalClockAppWidgetProvider::class.java,
+                com.example.aerokit.widgets.providers.AnalogClockAppWidgetProvider::class.java,
+                com.example.aerokit.widgets.providers.StopwatchAppWidgetProvider::class.java
+            )
+            for (providerClass in providers) {
+                val cn = android.content.ComponentName(context, providerClass)
+                val ids = mgr.getAppWidgetIds(cn)
+                if (ids.isNotEmpty()) {
+                    val intent = Intent(context, providerClass).apply {
+                        action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+                        putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+                    }
+                    context.sendBroadcast(intent)
+                }
+            }
+        } catch (_: Exception) {}
+    }
+
     fun notifyWidgetsChanged(context: Context) {
         CoroutineScope(Dispatchers.IO).launch {
-            try {
-                // Update Glance widgets
-                CalculatorGlanceWidget().updateAll(context)
-                TodoListGlanceWidget().updateAll(context)
-                NotesGlanceWidget().updateAll(context)
-                PomodoroGlanceWidget().updateAll(context)
-                BatteryGlanceWidget().updateAll(context)
-                DevToolsGlanceWidget().updateAll(context)
-                ConverterGlanceWidget().updateAll(context)
-                WeatherGlanceWidget().updateAll(context)
-                QuickShortcutsGlanceWidget().updateAll(context)
-                UniversalConfigurableGlanceWidget().updateAll(context)
-            } catch (_: Exception) {}
-
-            try {
-                // Update AppWidgetProvider remoteviews widgets
-                val updateIntent = Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
-                context.sendBroadcast(updateIntent)
-            } catch (_: Exception) {}
+            refreshAllWidgetsSuspend(context)
         }
     }
 }

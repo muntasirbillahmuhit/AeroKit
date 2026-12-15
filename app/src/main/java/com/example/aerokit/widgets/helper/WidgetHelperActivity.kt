@@ -1,14 +1,11 @@
 package com.example.aerokit.widgets.helper
 
-import android.appwidget.AppWidgetManager
-import android.content.ComponentName
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -19,14 +16,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.aerokit.MainActivity
-import com.example.aerokit.ui.icons.AeroActionIcon
+import com.example.aerokit.ui.components.AeroCard
+import com.example.aerokit.ui.components.AeroTopBar
 import com.example.aerokit.ui.icons.AeroTool
 import com.example.aerokit.ui.icons.AeroToolIcon
-import com.example.aerokit.ui.icons.AeroVectors
 import com.example.aerokit.ui.theme.AeroKitTheme
-import com.example.aerokit.ui.theme.LiquidGlassBackdrop
-import com.example.aerokit.ui.theme.LiquidGlassCard
+import com.example.aerokit.ui.theme.AeroMonoFontFamily
+import com.example.aerokit.ui.theme.AeroThemeTokens
 import com.example.aerokit.widgets.glance.*
 import com.example.aerokit.widgets.providers.*
 
@@ -45,84 +43,59 @@ class WidgetHelperActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val widgetList = listOf(
-            WidgetInfoItem("Calculator", "Interactive quick keypad + scientific mode", "3x3", AeroTool.CALCULATOR, CalculatorWidgetReceiver::class.java),
-            WidgetInfoItem("Digital Clock", "Continuous live ticking clock with full date", "2x1", AeroTool.CLOCK, DigitalClockAppWidgetProvider::class.java),
-            WidgetInfoItem("Analog Clock", "Classic analog dial with live moving hands", "2x2", AeroTool.CLOCK, AnalogClockAppWidgetProvider::class.java),
-            WidgetInfoItem("Stopwatch", "Live chronometer with start, stop, and reset", "3x2", AeroTool.STOPWATCH, StopwatchAppWidgetProvider::class.java),
-            WidgetInfoItem("Pomodoro Focus", "Focus countdown timer with break modes", "2x2", AeroTool.POMODORO, PomodoroWidgetReceiver::class.java),
-            WidgetInfoItem("Daily Tasks", "Interactive checklist with instant task toggling", "2x2", AeroTool.TASKS, TodoListWidgetReceiver::class.java),
-            WidgetInfoItem("Quick Notes", "Recent note preview and fast thought capture", "2x2", AeroTool.NOTES, NotesWidgetReceiver::class.java),
-            WidgetInfoItem("Battery & Device", "Battery %, charging status, storage, and RAM", "2x2", AeroTool.BATTERY_INFO, BatteryWidgetReceiver::class.java),
-            WidgetInfoItem("Developer Tools", "Instant UUID generator, Unix time, and dev tools", "2x2", AeroTool.DEVELOPER_TOOLS, DevToolsWidgetReceiver::class.java),
-            WidgetInfoItem("Unit Converter", "Quick unit, mass, and currency shortcuts", "2x2", AeroTool.UNIT_CONVERTER, ConverterWidgetReceiver::class.java),
-            WidgetInfoItem("Weather & Network", "Current weather conditions and network speed", "2x2", AeroTool.WEATHER, WeatherWidgetReceiver::class.java),
-            WidgetInfoItem("Quick Launch Grid", "Fast 1-tap launcher for top AeroKit tools", "2x1", AeroTool.WIDGETS, QuickShortcutsWidgetReceiver::class.java),
-            WidgetInfoItem("Configurable Utility", "Customizable theme, accent color, and tool", "2x2", AeroTool.SETTINGS, UniversalWidgetReceiver::class.java)
+            WidgetInfoItem("Calculator", "Interactive arithmetic keypad with instant result", "3x3 / 4x2", AeroTool.CALCULATOR, CalculatorWidgetReceiver::class.java),
+            WidgetInfoItem("Stopwatch", "Live chronometer with zero background battery drain", "3x2", AeroTool.STOPWATCH, StopwatchAppWidgetProvider::class.java),
+            WidgetInfoItem("Countdown Timer", "Countdown timer with 1m, 5m, 15m, 25m presets", "2x2", AeroTool.TIMER, CountdownTimerWidgetReceiver::class.java),
+            WidgetInfoItem("Pomodoro Focus", "25-minute deep focus timer with break mode", "2x2", AeroTool.POMODORO, PomodoroWidgetReceiver::class.java),
+            WidgetInfoItem("Battery Monitor", "Battery %, charging state, and system telemetry", "2x2", AeroTool.BATTERY_INFO, BatteryWidgetReceiver::class.java),
+            WidgetInfoItem("Storage Analyzer", "Real device storage: used, available, and capacity", "2x2", AeroTool.STORAGE_ANALYZER, StorageWidgetReceiver::class.java),
+            WidgetInfoItem("Digital Clock", "System-synced 12h/24h time and full date display", "2x1", AeroTool.CLOCK, DigitalClockAppWidgetProvider::class.java),
+            WidgetInfoItem("Analog Clock", "Minimalist analog clock dial with real-time hands", "2x2", AeroTool.CLOCK, AnalogClockAppWidgetProvider::class.java),
+            WidgetInfoItem("Network Monitor", "Active connection type, status, and local IP info", "2x2", AeroTool.NETWORK_TOOLS, NetworkWidgetReceiver::class.java),
+            WidgetInfoItem("Weather & Net", "Cached Open-Meteo telemetry and live network status", "2x2", AeroTool.WEATHER, WeatherWidgetReceiver::class.java),
+            WidgetInfoItem("Daily Tasks", "Interactive task checklist with instant checkoff", "2x2", AeroTool.TASKS, TodoListWidgetReceiver::class.java),
+            WidgetInfoItem("Quick Notes", "Recent captured note preview and quick creation", "2x2", AeroTool.NOTES, NotesWidgetReceiver::class.java),
+            WidgetInfoItem("Unit Converter", "Quick launch tiles for Length, Weight, Temp, and FX", "2x2", AeroTool.UNIT_CONVERTER, ConverterWidgetReceiver::class.java),
+            WidgetInfoItem("DevTools", "Live UUID v4 & Epoch generator with quick studio links", "2x2", AeroTool.DEVELOPER_TOOLS, DevToolsWidgetReceiver::class.java),
+            WidgetInfoItem("Quick Launch", "Fast 1-tap monochrome launcher grid for top tools", "2x1", AeroTool.WIDGETS, QuickShortcutsWidgetReceiver::class.java),
+            WidgetInfoItem("Configurable Utility", "Customizable tool, theme, and title per instance", "2x2", AeroTool.SETTINGS, UniversalWidgetReceiver::class.java)
         )
 
         setContent {
             AeroKitTheme {
-                LiquidGlassBackdrop {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .statusBarsPadding()
-                            .navigationBarsPadding()
-                    ) {
-                        LiquidGlassCard(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                            cornerRadius = 22.dp,
-                            elevated = true,
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                AeroActionIcon(
-                                    vector = AeroVectors.ArrowBack,
-                                    contentDescription = "Back",
-                                    onClick = { finish() }
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "AeroKit Widgets",
-                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
+                val palette = AeroThemeTokens.palette
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(palette.background)
+                ) {
+                    AeroTopBar(
+                        title = "Widget System",
+                        subtitle = "HOME SCREEN INTEGRATIONS",
+                        onBackClick = { finish() }
+                    )
 
-                        WidgetHelperScreen(
-                            widgets = widgetList,
-                            modifier = Modifier.weight(1f),
-                            onPinWidget = { item ->
-                                pinWidget(item.providerClass)
-                            },
-                            onOpenMainApp = {
-                                startActivity(Intent(this@WidgetHelperActivity, MainActivity::class.java))
-                                finish()
+                    WidgetHelperScreen(
+                        widgets = widgetList,
+                        modifier = Modifier.weight(1f),
+                        onPinWidget = { item ->
+                            val pinned = AeroWidgetManager.requestPinWidget(this@WidgetHelperActivity, item.providerClass)
+                            if (!pinned) {
+                                android.widget.Toast.makeText(
+                                    this@WidgetHelperActivity,
+                                    "Pinning not supported by launcher. Long-press Home Screen -> Widgets -> AeroKit.",
+                                    android.widget.Toast.LENGTH_LONG
+                                ).show()
                             }
-                        )
-                    }
+                        },
+                        onOpenMainApp = {
+                            startActivity(Intent(this@WidgetHelperActivity, MainActivity::class.java))
+                            finish()
+                        }
+                    )
                 }
             }
         }
-    }
-
-    private fun pinWidget(providerClass: Class<*>) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val appWidgetManager = getSystemService(AppWidgetManager::class.java)
-            val myProvider = ComponentName(this, providerClass)
-            if (appWidgetManager != null && appWidgetManager.isRequestPinAppWidgetSupported) {
-                appWidgetManager.requestPinAppWidget(myProvider, null, null)
-                Toast.makeText(this, "Requesting launcher to place widget...", Toast.LENGTH_SHORT).show()
-                return
-            }
-        }
-        Toast.makeText(this, "Long-press your home screen, tap Widgets, and drag AeroKit widget.", Toast.LENGTH_LONG).show()
     }
 }
 
@@ -133,117 +106,134 @@ fun WidgetHelperScreen(
     onPinWidget: (WidgetInfoItem) -> Unit,
     onOpenMainApp: () -> Unit
 ) {
+    val palette = AeroThemeTokens.palette
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(top = 6.dp, bottom = 40.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(top = 10.dp, bottom = 40.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Step-by-step Launcher Guide Banner
+        // Guide Card
         item {
-            LiquidGlassCard(
+            AeroCard(
                 modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 24.dp,
-                elevated = true,
-                tintColor = MaterialTheme.colorScheme.primary,
-                contentPadding = PaddingValues(18.dp)
+                contentPadding = PaddingValues(14.dp)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        AeroActionIcon(
-                            vector = AeroVectors.Info,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            size = 24.dp
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "How to add widgets to Home Screen",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Text("1. Return to your Android Home Screen.", style = MaterialTheme.typography.bodyMedium)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text("2. Long-press any empty space (or long-press the AeroKit app icon).", style = MaterialTheme.typography.bodyMedium)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text("3. Tap 'Widgets' from the popup menu.", style = MaterialTheme.typography.bodyMedium)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text("4. Select 'AeroKit' and drag your preferred widget to your screen.", style = MaterialTheme.typography.bodyMedium)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text("5. Resize freely (1x1, 2x1, 2x2, 3x2, 4x2) to fit your layout.", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        text = "HOW TO PLACE WIDGETS",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = AeroMonoFontFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = palette.accent
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "1. Tap 'PIN' next to any widget below to place on your Home Screen.\n" +
+                                "2. Or long-press any empty space on your Android Home Screen.\n" +
+                                "3. Tap 'Widgets' -> 'AeroKit' -> drag to your screen.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textSecondary
+                    )
                 }
             }
         }
 
         item {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Available AeroKit Widgets (${widgets.size})",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    text = "AVAILABLE WIDGETS (${widgets.size})",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = AeroMonoFontFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = palette.textSecondary
                 )
                 TextButton(onClick = onOpenMainApp) {
-                    Text("Open App →")
+                    Text(
+                        text = "OPEN APP ↗",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = AeroMonoFontFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = palette.accent
+                    )
                 }
             }
         }
 
         items(widgets) { item ->
-            LiquidGlassCard(
+            AeroCard(
                 modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 20.dp,
-                contentPadding = PaddingValues(16.dp)
+                contentPadding = PaddingValues(12.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    AeroToolIcon(tool = item.toolIcon, size = 42.dp, cornerRadius = 13.dp)
+                    AeroToolIcon(tool = item.toolIcon, size = 36.dp, cornerRadius = 8.dp)
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = item.title,
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = AeroMonoFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = palette.textPrimary
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer
+                                shape = RoundedCornerShape(4.dp),
+                                color = palette.surfaceSecondary
                             ) {
                                 Text(
                                     text = item.size,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = AeroMonoFontFamily,
+                                        fontSize = 9.sp
+                                    ),
+                                    color = palette.textSecondary,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = item.description,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = palette.textSecondary
                         )
                     }
 
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
 
-                    FilledTonalButton(
+                    Button(
                         onClick = { onPinWidget(item) },
-                        shape = RoundedCornerShape(14.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = palette.surfaceSecondary,
+                            contentColor = palette.textPrimary
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                     ) {
-                        Text("Pin", style = MaterialTheme.typography.labelMedium)
+                        Text(
+                            text = "PIN",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = AeroMonoFontFamily,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
                     }
                 }
             }

@@ -1,113 +1,124 @@
 package com.example.aerokit.widgets.glance
 
 import android.content.Context
-import androidx.compose.ui.graphics.Color
+import android.content.Intent
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.*
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.*
 import androidx.glance.appwidget.action.actionRunCallback
-import androidx.glance.background
 import androidx.glance.layout.*
 import androidx.glance.text.*
-import androidx.glance.unit.ColorProvider
 import com.example.aerokit.data.WidgetDataRepository
+import com.example.aerokit.ui.navigation.Screen
 import com.example.aerokit.widgets.actions.RefreshDeviceActionCallback
+import com.example.aerokit.widgets.routing.AeroWidgetRouter
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class BatteryGlanceWidget : GlanceAppWidget() {
+
+    override val sizeMode = AeroWidgetSizes.RESPONSIVE_MODE
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val config = loadWidgetConfigForGlance(context, id)
+        val colors = resolveWidgetColors(config)
+
         val level = WidgetDataRepository.getBatteryLevel(context)
         val charging = WidgetDataRepository.isCharging(context)
-        val (_, storagePercent) = WidgetDataRepository.getStorageInfo()
+        val storage = WidgetDataRepository.getDetailedStorageInfo()
         val ramUsage = WidgetDataRepository.getMemoryInfo(context)
 
-        val openAction = openRouteAction(context, "explore")
+        val titleText = if (config.title.isNotBlank()) config.title.uppercase() else "AEROKIT // BATTERY"
+        val openAction = AeroWidgetRouter.createRouteAction(context, Screen.BatteryMonitor.route)
 
         provideContent {
+            val size = LocalSize.current
+            val isCompact = config.layoutMode == "compact" || (config.layoutMode == "auto" && size.width < 180.dp && size.height < 160.dp)
+            val isLarge = config.layoutMode == "expanded" || (config.layoutMode == "auto" && size.height >= 180.dp)
+
             Column(
                 modifier = GlanceModifier
                     .fillMaxSize()
-                    .background(Color(0xFF1E202A))
+                    .background(colors.background)
+                    .cornerRadius(18.dp)
                     .padding(12.dp)
-                    .clickable(openAction)
+                    .clickable(openAction),
+                verticalAlignment = Alignment.Top,
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Header
-                Row(
-                    modifier = GlanceModifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Device & Battery",
-                        style = TextStyle(
-                            color = ColorProvider(Color(0xFF4DD0E1)),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        modifier = GlanceModifier.defaultWeight()
-                    )
-                    Text(
-                        text = "↻",
-                        style = TextStyle(
-                            color = ColorProvider(Color(0xFF90A4AE)),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        modifier = GlanceModifier.clickable(actionRunCallback<RefreshDeviceActionCallback>())
-                    )
-                }
+                AeroWidgetHeader(
+                    title = titleText,
+                    actionLabel = "↻ REFRESH",
+                    colors = colors,
+                    action = actionRunCallback<RefreshDeviceActionCallback>()
+                )
 
                 Spacer(modifier = GlanceModifier.height(6.dp))
 
-                // Battery Row
-                Row(
-                    modifier = GlanceModifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                // Main Battery Reading Card
+                Box(
+                    modifier = GlanceModifier
+                        .fillMaxWidth()
+                        .defaultWeight()
+                        .background(colors.surface)
+                        .cornerRadius(12.dp)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.CenterStart
                 ) {
-                    Text(
-                        text = "$level%",
-                        style = TextStyle(
-                            color = ColorProvider(if (level > 20) Color(0xFF81C784) else Color(0xFFE57373)),
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    )
-                    Spacer(modifier = GlanceModifier.width(6.dp))
-                    Text(
-                        text = if (charging) "⚡ Charging" else "🔋 On Battery",
-                        style = TextStyle(
-                            color = ColorProvider(Color(0xFFB0BEC5)),
-                            fontSize = 11.sp
-                        )
-                    )
-                }
-
-                Spacer(modifier = GlanceModifier.height(6.dp))
-
-                // Storage & RAM
-                Row(
-                    modifier = GlanceModifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = GlanceModifier.defaultWeight()) {
+                    Row(
+                        modifier = GlanceModifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
-                            text = "Storage",
-                            style = TextStyle(color = ColorProvider(Color(0xFF90A4AE)), fontSize = 10.sp)
+                            text = "$level%",
+                            style = TextStyle(
+                                color = if (level <= 15 && !charging) colors.accent else colors.textPrimary,
+                                fontSize = if (isCompact) 24.sp else 30.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         )
-                        Text(
-                            text = storagePercent,
-                            style = TextStyle(color = ColorProvider(Color.White), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        )
+
+                        Spacer(modifier = GlanceModifier.width(10.dp))
+
+                        Column(modifier = GlanceModifier.defaultWeight()) {
+                            Text(
+                                text = if (charging) "⚡ CHARGING" else "DISCHARGING",
+                                style = TextStyle(
+                                    color = if (charging) colors.accent else colors.textPrimary,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                maxLines = 1
+                            )
+                            Text(
+                                text = if (level <= 15 && !charging) "Low reserve" else if (charging) "Power connected" else "On battery",
+                                style = TextStyle(
+                                    color = colors.textSecondary,
+                                    fontSize = 10.sp
+                                ),
+                                maxLines = 1
+                            )
+                        }
                     }
-                    Column(modifier = GlanceModifier.defaultWeight()) {
-                        Text(
-                            text = "RAM",
-                            style = TextStyle(color = ColorProvider(Color(0xFF90A4AE)), fontSize = 10.sp)
-                        )
-                        Text(
-                            text = ramUsage.split(" ")[0] + " GB",
-                            style = TextStyle(color = ColorProvider(Color.White), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        )
+                }
+
+                if (!isCompact || isLarge) {
+                    Spacer(modifier = GlanceModifier.height(6.dp))
+
+                    Row(
+                        modifier = GlanceModifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        AeroMetricTile("STORAGE", "${storage.usedPercentage}% USED", colors, GlanceModifier.defaultWeight())
+                        Spacer(modifier = GlanceModifier.width(6.dp))
+                        AeroMetricTile("RAM", ramUsage.split(" ")[0] + " GB", colors, GlanceModifier.defaultWeight())
+                        if (size.width >= 180.dp) {
+                            Spacer(modifier = GlanceModifier.width(6.dp))
+                            AeroMetricTile("STATUS", if (charging) "AC/USB" else "IDLE", colors, GlanceModifier.defaultWeight())
+                        }
                     }
                 }
             }
@@ -115,6 +126,26 @@ class BatteryGlanceWidget : GlanceAppWidget() {
     }
 }
 
-class BatteryWidgetReceiver : GlanceAppWidgetReceiver() {
+class BatteryWidgetReceiver : BaseAeroGlanceWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = BatteryGlanceWidget()
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        val action = intent.action ?: return
+        if (action == Intent.ACTION_POWER_CONNECTED ||
+            action == Intent.ACTION_POWER_DISCONNECTED ||
+            action == Intent.ACTION_BATTERY_LOW ||
+            action == Intent.ACTION_BATTERY_OKAY
+        ) {
+            val pendingResult = goAsync()
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    BatteryGlanceWidget().updateAll(context)
+                } catch (_: Exception) {
+                } finally {
+                    pendingResult.finish()
+                }
+            }
+        }
+    }
 }

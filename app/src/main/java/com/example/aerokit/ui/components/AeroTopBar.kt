@@ -33,7 +33,6 @@ import com.example.aerokit.ui.icons.AeroToolIcon
 import com.example.aerokit.ui.icons.AeroVectors
 import com.example.aerokit.ui.theme.AeroMonoFontFamily
 import com.example.aerokit.ui.theme.AeroThemeTokens
-import com.example.aerokit.ui.theme.QuickThemeSwitcherButton
 
 @Composable
 fun AeroTopBar(
@@ -44,7 +43,6 @@ fun AeroTopBar(
     onBackClick: (() -> Unit)? = null,
     isFavorite: Boolean? = null,
     onToggleFavorite: (() -> Unit)? = null,
-    showThemeSwitcher: Boolean = true,
     showBottomDivider: Boolean = true,
     actions: (@Composable RowScope.() -> Unit)? = null
 ) {
@@ -145,9 +143,6 @@ fun AeroTopBar(
                             modifier = Modifier.size(20.dp)
                         )
                     }
-                }
-                if (showThemeSwitcher) {
-                    QuickThemeSwitcherButton(tint = palette.textPrimary)
                 }
             }
         }

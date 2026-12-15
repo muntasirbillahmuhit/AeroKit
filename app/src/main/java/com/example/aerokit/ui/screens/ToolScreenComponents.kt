@@ -7,16 +7,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,6 +42,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.aerokit.data.FavoritesRepository
 import com.example.aerokit.data.ToolRegistry
 import com.example.aerokit.ui.components.AeroCard
+import com.example.aerokit.ui.components.AeroDialog
+import com.example.aerokit.ui.components.AeroPrimaryButton
 import com.example.aerokit.ui.components.AeroTopBar
 import com.example.aerokit.ui.icons.AeroActionIcon
 import com.example.aerokit.ui.icons.AeroTool
@@ -44,7 +51,68 @@ import com.example.aerokit.ui.icons.AeroVectors
 import com.example.aerokit.ui.theme.AeroMonoFontFamily
 import com.example.aerokit.ui.theme.AeroSansFontFamily
 import com.example.aerokit.ui.theme.AeroThemeTokens
+import com.example.aerokit.widgets.helper.AeroWidgetManager
 import kotlinx.coroutines.delay
+
+@Composable
+fun PinWidgetTopBarAction(
+    tool: AeroTool?,
+    modifier: Modifier = Modifier
+) {
+    val providerClass = remember(tool) { AeroWidgetManager.getWidgetProviderForTool(tool) }
+    if (providerClass == null) return
+
+    val context = LocalContext.current
+    val palette = AeroThemeTokens.palette
+    var showGuidanceDialog by remember { mutableStateOf(false) }
+
+    IconButton(
+        onClick = {
+            val requested = AeroWidgetManager.requestPinWidget(context, providerClass)
+            if (!requested) {
+                showGuidanceDialog = true
+            }
+        },
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .testTag("add_widget_to_home_button")
+    ) {
+        Icon(
+            imageVector = AeroVectors.Widgets,
+            contentDescription = "Add to Home Screen",
+            tint = palette.textSecondary,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+
+    if (showGuidanceDialog) {
+        AeroDialog(onDismissRequest = { showGuidanceDialog = false }) {
+            Text(
+                text = "ADD TO HOME SCREEN",
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = AeroMonoFontFamily,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = palette.textPrimary
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "Your launcher does not support automatic widget pinning. Add it manually in 3 steps:\n\n1. Long-press an empty space on your Home Screen.\n2. Tap Widgets.\n3. Find AeroKit and drag the widget to your screen.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.textSecondary
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            AeroPrimaryButton(
+                onClick = { showGuidanceDialog = false },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("widget_guidance_close_button")
+            ) {
+                Text("GOT IT")
+            }
+        }
+    }
+}
 
 @Composable
 fun ToolScreenScaffold(
@@ -54,6 +122,7 @@ fun ToolScreenScaffold(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
     toolId: String? = null,
+    topBarActions: (@Composable RowScope.() -> Unit)? = null,
     content: LazyListScope.() -> Unit
 ) {
     val context = LocalContext.current
@@ -82,6 +151,10 @@ fun ToolScreenScaffold(
                 { FavoritesRepository.toggleFavorite(context, resolvedToolId) }
             } else {
                 null
+            },
+            actions = {
+                topBarActions?.invoke(this)
+                PinWidgetTopBarAction(tool = tool)
             }
         )
 

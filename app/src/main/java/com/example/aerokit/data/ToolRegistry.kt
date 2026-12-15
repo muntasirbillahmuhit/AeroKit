@@ -557,4 +557,7 @@ object ToolRegistry {
                 catName.contains(trimmed, ignoreCase = true)
         }
     }
+
+    fun exploreTools(query: String = "", categoryId: String? = null): List<AeroToolItem> =
+        searchTools(query, categoryId).sortedBy { it.name.lowercase(java.util.Locale.ROOT) }
 }

@@ -188,7 +188,10 @@ fun ConverterScreen(
             tool = activeToolIcon,
             onBackClick = onBackClick,
             isFavorite = favoriteIds.contains(toolId),
-            onToggleFavorite = { FavoritesRepository.toggleFavorite(context, toolId) }
+            onToggleFavorite = { FavoritesRepository.toggleFavorite(context, toolId) },
+            actions = {
+                PinWidgetTopBarAction(tool = activeToolIcon)
+            }
         )
 
         LazyColumn(

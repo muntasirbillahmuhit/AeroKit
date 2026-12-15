@@ -7,63 +7,76 @@ import androidx.compose.ui.unit.sp
 import androidx.glance.*
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.*
-import androidx.glance.background
 import androidx.glance.layout.*
 import androidx.glance.text.*
 import androidx.glance.unit.ColorProvider
 import com.example.aerokit.data.WidgetDataRepository
+import com.example.aerokit.ui.navigation.Screen
+import com.example.aerokit.widgets.routing.AeroWidgetRouter
 
 class UniversalConfigurableGlanceWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         val config = WidgetDataRepository.getWidgetConfig(context, appWidgetId)
 
-        val accent = when (config.accentColor) {
-            "purple" -> Color(0xFFAB47BC)
-            "green" -> Color(0xFF66BB6A)
-            "orange" -> Color(0xFFFFA726)
-            else -> Color(0xFF2F7FF5)
+        val accentColor = when (config.accentColor) {
+            "red" -> Color(0xFFFF453A)
+            "white" -> Color.White
+            "gray" -> Color(0xFFA0A0A5)
+            else -> Color(0xFFFF453A)
         }
 
         val bgColor = when (config.theme) {
-            "light" -> Color(0xFFF5F7FB)
-            "dark" -> Color(0xFF14161F)
-            else -> Color(0xFF1E202A) // system / default
+            "light" -> Color(0xFFF4F4F2)
+            "dark" -> Color(0xFF101012)
+            else -> Color(0xFF141416)
         }
 
-        val textColor = if (config.theme == "light") Color(0xFF1A1C24) else Color.White
-        val subColor = if (config.theme == "light") Color(0xFF616161) else Color(0xFF90A4AE)
+        val cardBg = when (config.theme) {
+            "light" -> Color(0xFFEBEBE8)
+            "dark" -> Color(0xFF19191C)
+            else -> Color(0xFF1C1C20)
+        }
 
-        val toolTitle = if (config.title.isNotBlank()) config.title else when (config.selectedTool) {
-            "calculator" -> "AeroKit Calculator"
-            "notes" -> "AeroKit Notes"
-            "todo" -> "AeroKit Tasks"
-            "battery" -> "Battery & Device"
-            "weather" -> "Weather Forecast"
-            "devtools" -> "Developer Studio"
-            else -> "AeroKit Utility"
+        val textColor = if (config.theme == "light") Color(0xFF111111) else Color.White
+        val subColor = if (config.theme == "light") Color(0xFF707074) else Color(0xFF8E8E95)
+
+        val toolTitle = if (config.title.isNotBlank()) config.title.uppercase() else when (config.selectedTool) {
+            "calculator" -> "AEROKIT // CALC"
+            "stopwatch" -> "AEROKIT // STOPWATCH"
+            "timer" -> "AEROKIT // TIMER"
+            "battery" -> "AEROKIT // BATTERY"
+            "storage" -> "AEROKIT // STORAGE"
+            "network" -> "AEROKIT // NETWORK"
+            "notes" -> "AEROKIT // NOTES"
+            "todo" -> "AEROKIT // TASKS"
+            else -> "AEROKIT // UTILITY"
         }
 
         val targetRoute = when (config.selectedTool) {
-            "calculator" -> "calculator"
-            "notes" -> "developer"
-            "todo" -> "productivity"
-            "battery" -> "explore"
-            "weather" -> "tool/weather"
-            "devtools" -> "developer"
-            else -> "explore"
+            "calculator" -> Screen.Calculator.route
+            "stopwatch" -> Screen.Stopwatch.route
+            "timer" -> Screen.CountdownTimer.route
+            "battery" -> Screen.BatteryMonitor.route
+            "storage" -> Screen.StorageAnalyzer.route
+            "network" -> Screen.IpInfo.route
+            "notes" -> Screen.QuickNotes.route
+            "todo" -> Screen.DailyTasks.route
+            else -> Screen.Explore.route
         }
 
-        val openAction = openRouteAction(context, targetRoute)
+        val openAction = AeroWidgetRouter.createRouteAction(context, targetRoute)
 
         provideContent {
             Column(
                 modifier = GlanceModifier
                     .fillMaxSize()
                     .background(bgColor)
-                    .padding(14.dp)
+                    .cornerRadius(18.dp)
+                    .padding(12.dp)
                     .clickable(openAction),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top,
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 // Header
                 Row(
@@ -73,73 +86,123 @@ class UniversalConfigurableGlanceWidget : GlanceAppWidget() {
                     Text(
                         text = toolTitle,
                         style = TextStyle(
-                            color = ColorProvider(accent),
-                            fontSize = 13.sp,
+                            color = ColorProvider(accentColor),
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         ),
                         modifier = GlanceModifier.defaultWeight()
                     )
                     Text(
-                        text = "Open ↗",
-                        style = TextStyle(color = ColorProvider(subColor), fontSize = 11.sp)
+                        text = "OPEN ↗",
+                        style = TextStyle(color = ColorProvider(subColor), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     )
                 }
 
-                Spacer(modifier = GlanceModifier.height(8.dp))
+                Spacer(modifier = GlanceModifier.height(6.dp))
 
-                when (config.selectedTool) {
-                    "calculator" -> {
-                        val expr = WidgetDataRepository.getCalcExpression(context)
-                        val res = WidgetDataRepository.getCalcResult(context)
-                        Text(text = expr, style = TextStyle(color = ColorProvider(subColor), fontSize = 12.sp))
-                        Text(text = "= $res", style = TextStyle(color = ColorProvider(textColor), fontSize = 20.sp, fontWeight = FontWeight.Bold))
-                    }
-                    "notes" -> {
-                        val notes = WidgetDataRepository.getNotes(context)
-                        val note = notes.firstOrNull()
-                        Text(
-                            text = note?.title ?: "No notes yet",
-                            style = TextStyle(color = ColorProvider(textColor), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        )
-                        Text(
-                            text = note?.content ?: "Tap to write a note",
-                            style = TextStyle(color = ColorProvider(subColor), fontSize = 11.sp),
-                            maxLines = 2
-                        )
-                    }
-                    "todo" -> {
-                        val todos = WidgetDataRepository.getTodos(context)
-                        Text(
-                            text = "${todos.count { !it.isDone }} active tasks",
-                            style = TextStyle(color = ColorProvider(textColor), fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        )
-                        Text(
-                            text = todos.firstOrNull { !it.isDone }?.text ?: "All caught up!",
-                            style = TextStyle(color = ColorProvider(subColor), fontSize = 11.sp),
-                            maxLines = 1
-                        )
-                    }
-                    "battery" -> {
-                        val level = WidgetDataRepository.getBatteryLevel(context)
-                        val chg = WidgetDataRepository.isCharging(context)
-                        Text(
-                            text = "$level% ${if (chg) "⚡ Charging" else "🔋"}",
-                            style = TextStyle(color = ColorProvider(textColor), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        )
-                        Text(
-                            text = "Storage: ${WidgetDataRepository.getStorageInfo().second} used",
-                            style = TextStyle(color = ColorProvider(subColor), fontSize = 11.sp)
-                        )
-                    }
-                    else -> {
-                        Text(
-                            text = "AeroKit Tool",
-                            style = TextStyle(color = ColorProvider(textColor), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        )
-                        Text(
-                            text = "Tap to open and customize",
-                            style = TextStyle(color = ColorProvider(subColor), fontSize = 11.sp)
-                        )
+                Box(
+                    modifier = GlanceModifier
+                        .fillMaxWidth()
+                        .defaultWeight()
+                        .background(cardBg)
+                        .cornerRadius(10.dp)
+                        .padding(10.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    when (config.selectedTool) {
+                        "calculator" -> {
+                            val expr = WidgetDataRepository.getCalcExpression(context)
+                            val res = WidgetDataRepository.getCalcResult(context)
+                            Column {
+                                Text(text = expr, style = TextStyle(color = ColorProvider(subColor), fontSize = 11.sp))
+                                Text(text = "= $res", style = TextStyle(color = ColorProvider(textColor), fontSize = 22.sp, fontWeight = FontWeight.Bold))
+                            }
+                        }
+                        "notes" -> {
+                            val notes = WidgetDataRepository.getNotes(context)
+                            val note = notes.firstOrNull()
+                            Column {
+                                Text(
+                                    text = note?.title ?: "No notes captured",
+                                    style = TextStyle(color = ColorProvider(textColor), fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                                    maxLines = 1
+                                )
+                                Spacer(modifier = GlanceModifier.height(2.dp))
+                                Text(
+                                    text = note?.content ?: "Tap to capture quick note",
+                                    style = TextStyle(color = ColorProvider(subColor), fontSize = 11.sp),
+                                    maxLines = 2
+                                )
+                            }
+                        }
+                        "todo" -> {
+                            val todos = WidgetDataRepository.getTodos(context)
+                            val remaining = todos.count { !it.isDone }
+                            Column {
+                                Text(
+                                    text = "$remaining ACTIVE TASKS",
+                                    style = TextStyle(color = ColorProvider(textColor), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                )
+                                Spacer(modifier = GlanceModifier.height(2.dp))
+                                Text(
+                                    text = todos.firstOrNull { !it.isDone }?.text ?: "All tasks completed",
+                                    style = TextStyle(color = ColorProvider(subColor), fontSize = 11.sp),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                        "battery" -> {
+                            val level = WidgetDataRepository.getBatteryLevel(context)
+                            val chg = WidgetDataRepository.isCharging(context)
+                            Column {
+                                Text(
+                                    text = "$level%",
+                                    style = TextStyle(color = ColorProvider(textColor), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                                )
+                                Text(
+                                    text = if (chg) "⚡ CHARGING" else "ON BATTERY",
+                                    style = TextStyle(color = ColorProvider(subColor), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                )
+                            }
+                        }
+                        "storage" -> {
+                            val storage = WidgetDataRepository.getDetailedStorageInfo()
+                            Column {
+                                Text(
+                                    text = "${storage.usedPercentage}% USED",
+                                    style = TextStyle(color = ColorProvider(textColor), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                )
+                                Text(
+                                    text = "${storage.formattedUsed} used · ${storage.formattedFree} free",
+                                    style = TextStyle(color = ColorProvider(subColor), fontSize = 10.sp)
+                                )
+                            }
+                        }
+                        "network" -> {
+                            val net = WidgetDataRepository.getNetworkInfo(context)
+                            Column {
+                                Text(
+                                    text = net.connectionType.uppercase(),
+                                    style = TextStyle(color = ColorProvider(textColor), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                )
+                                Text(
+                                    text = net.connectionStatus,
+                                    style = TextStyle(color = ColorProvider(subColor), fontSize = 10.sp)
+                                )
+                            }
+                        }
+                        else -> {
+                            Column {
+                                Text(
+                                    text = "AEROKIT TOOL",
+                                    style = TextStyle(color = ColorProvider(textColor), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                )
+                                Text(
+                                    text = "Tap to open and customize",
+                                    style = TextStyle(color = ColorProvider(subColor), fontSize = 11.sp)
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -147,6 +210,6 @@ class UniversalConfigurableGlanceWidget : GlanceAppWidget() {
     }
 }
 
-class UniversalWidgetReceiver : GlanceAppWidgetReceiver() {
+class UniversalWidgetReceiver : BaseAeroGlanceWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = UniversalConfigurableGlanceWidget()
 }

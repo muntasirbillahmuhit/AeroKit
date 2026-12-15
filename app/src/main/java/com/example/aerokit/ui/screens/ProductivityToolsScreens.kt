@@ -639,6 +639,7 @@ fun WeatherScreen(onBackClick: () -> Unit) {
     var loading by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
+    val context = LocalContext.current
     LaunchedEffect(selectedCityIndex) {
         val city = cities[selectedCityIndex]
         loading = true
@@ -673,8 +674,17 @@ fun WeatherScreen(onBackClick: () -> Unit) {
             }
         }
         loading = false
-        loaded.onSuccess { report = it }
-            .onFailure { errorMsg = "Unable to fetch live weather: ${it.message ?: "Offline"}" }
+        loaded.onSuccess { fetched ->
+            report = fetched
+            com.example.aerokit.data.WidgetDataRepository.saveCachedWeather(
+                context = context,
+                city = fetched.city,
+                tempC = fetched.tempC,
+                condition = fetched.condition,
+                humidity = fetched.humidity,
+                windKmh = fetched.windKmh
+            )
+        }.onFailure { errorMsg = "Unable to fetch live weather: ${it.message ?: "Offline"}" }
     }
 
     ToolScreenScaffold(

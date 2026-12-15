@@ -1,43 +1,33 @@
 package com.example.aerokit.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -51,24 +41,33 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.aerokit.data.AccelerometerSignalProcessor
-import com.example.aerokit.data.FavoritesRepository
 import com.example.aerokit.data.VibrationMeterMode
+import com.example.aerokit.data.VibrationZone
 import com.example.aerokit.ui.components.AeroCard
 import com.example.aerokit.ui.components.AeroChip
 import com.example.aerokit.ui.components.AeroDivider
 import com.example.aerokit.ui.components.AeroPrimaryButton
 import com.example.aerokit.ui.components.AeroSecondaryButton
 import com.example.aerokit.ui.components.AeroSlider
-import com.example.aerokit.ui.components.AeroTopBar
 import com.example.aerokit.ui.icons.AeroTool
-import com.example.aerokit.ui.icons.AeroVectors
 import com.example.aerokit.ui.theme.AeroMonoFontFamily
 import com.example.aerokit.ui.theme.AeroThemeTokens
-import com.example.aerokit.ui.theme.LocalAeroDarkTheme
-import com.example.aerokit.viewmodel.VibrationMeterUiState
 import com.example.aerokit.viewmodel.VibrationMeterViewModel
 import java.util.Locale
 import kotlin.math.abs
+
+data class VibrationClassification(
+    val label: String,
+    val example: String
+)
+
+fun classifyVibrationLevel(accelMs2: Float, zone: VibrationZone): VibrationClassification = when {
+    accelMs2 < 0.4f -> VibrationClassification("Still", "Surface at rest · Minimal micro-tremors")
+    accelMs2 < 2.0f -> VibrationClassification("Light", "Gentle touch · Subtle desk vibration")
+    zone == VibrationZone.MEDIUM -> VibrationClassification("Moderate", "Noticeable vibration · Motor / oscillation")
+    accelMs2 < 8.0f -> VibrationClassification("Strong", "Heavy vibration · Machinery / shake")
+    else -> VibrationClassification("Severe", "High impact · Peak acceleration shock")
+}
 
 @Composable
 fun HapticTesterScreen(
@@ -82,11 +81,7 @@ fun HapticTesterScreen(
 
     LaunchedEffect(Unit) {
         viewModel.initialize(context)
-        FavoritesRepository.ensureLoaded(context)
     }
-
-    val favoriteIds by FavoritesRepository.favoriteIdsFlow.collectAsStateWithLifecycle()
-    val isFavorite = favoriteIds.contains("haptic_tester")
 
     DisposableEffect(context, lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -106,347 +101,399 @@ fun HapticTesterScreen(
         }
     }
 
-    val sensorStatusText = when {
-        uiState.mode == VibrationMeterMode.MOTOR_TESTER -> "Motor"
-        !uiState.hardwareInfo.isAvailable -> "No Sensor"
-        uiState.isMeasuring -> "Live"
-        else -> "Paused"
-    }
-    val sensorStatusColor by animateColorAsState(
-        targetValue = when {
-            uiState.mode == VibrationMeterMode.MOTOR_TESTER -> palette.textPrimary
-            !uiState.hardwareInfo.isAvailable -> palette.accent
-            uiState.isMeasuring -> GaugeLowColor
-            else -> GaugeMediumColor
-        },
-        label = "vibration_header_status"
+    val classification = classifyVibrationLevel(uiState.currentAccelMs2, uiState.zone)
+    val isHighVibration = uiState.zone == VibrationZone.HIGH
+    val isPeakHigh = uiState.peakNormalizedLevel >= 0.67f
+    val meterAccent = if (isHighVibration) palette.accent else palette.textPrimary
+    val animatedGaugeFraction by animateFloatAsState(
+        targetValue = if (uiState.hardwareInfo.isAvailable && uiState.sampleCount > 0) uiState.normalizedLevel else 0f,
+        animationSpec = tween(durationMillis = 120),
+        label = "vibration_gauge_sweep"
     )
 
-    Column(
-        modifier = Modifier.fillMaxSize()
+    ToolScreenScaffold(
+        title = "Vibration Meter",
+        subtitle = if (uiState.mode == VibrationMeterMode.SENSOR_METER) {
+            "Real-time accelerometer vibration monitor"
+        } else {
+            "Built-in vibration motor diagnostics"
+        },
+        tool = AeroTool.HAPTIC_TESTER,
+        onBackClick = onBackClick,
+        toolId = "haptic_tester"
     ) {
-        AeroTopBar(
-            title = "Vibration Meter",
-            subtitle = if (uiState.mode == VibrationMeterMode.SENSOR_METER) {
-                "Accelerometer instrument"
-            } else {
-                "Built-in vibration motor"
-            },
-            tool = AeroTool.HAPTIC_TESTER,
-            onBackClick = onBackClick,
-            isFavorite = isFavorite,
-            onToggleFavorite = { FavoritesRepository.toggleFavorite(context, "haptic_tester") },
-            actions = {
-                Box(
+        item(key = "vibration_mode_selector") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                VibrationMeterMode.entries.forEach { mode ->
+                    AeroChip(
+                        label = mode.label,
+                        selected = uiState.mode == mode,
+                        onClick = { viewModel.selectMode(context, mode) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("vibration_mode_${mode.name.lowercase()}")
+                    )
+                }
+            }
+        }
+
+        if (uiState.mode == VibrationMeterMode.MOTOR_TESTER) {
+            item(key = "motor_tester_body") {
+                MotorTesterContent()
+            }
+        } else if (!uiState.hardwareInfo.isAvailable) {
+            item(key = "vibration_sensor_unavailable") {
+                AeroCard(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(sensorStatusColor.copy(alpha = 0.14f))
-                        .border(1.dp, sensorStatusColor.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
-                        .testTag("vibration_sensor_status_badge")
+                        .fillMaxWidth()
+                        .testTag("vibration_sensor_unavailable"),
+                    cornerRadius = 18.dp,
+                    borderColor = palette.accent,
+                    contentPadding = PaddingValues(20.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(sensorStatusColor)
+                        Text(
+                            text = "Accelerometer Unavailable",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = palette.accent
                         )
                         Text(
-                            text = sensorStatusText.uppercase(),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = AeroMonoFontFamily,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = sensorStatusColor,
-                            maxLines = 1
+                            text = uiState.errorMessage
+                                ?: "This device does not expose a hardware accelerometer. Switch to Motor Tester to test the built-in vibration motor.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.textSecondary
                         )
+                        AeroPrimaryButton(
+                            onClick = { viewModel.selectMode(context, VibrationMeterMode.MOTOR_TESTER) },
+                            useAccent = true,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Open Motor Tester")
+                        }
                     }
                 }
             }
-        )
-
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(top = 12.dp, bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item(key = "vibration_mode_selector") {
-                VibrationModeSelector(
-                    selectedMode = uiState.mode,
-                    onSelectMode = { mode -> viewModel.selectMode(context, mode) }
-                )
-            }
-
-            if (uiState.mode == VibrationMeterMode.SENSOR_METER) {
-                item(key = "sensor_meter_body") {
-                    SensorMeterContent(
-                        uiState = uiState,
-                        onStart = { viewModel.startMeasurement(context) },
-                        onStop = { viewModel.stopMeasurement() },
-                        onReset = { viewModel.resetMeasurement() },
-                        onGravityCompChanged = { viewModel.setGravityCompensation(it) },
-                        onSmoothingChanged = { viewModel.setSmoothingAlpha(it) },
-                        onScaleSelected = { viewModel.setScaleMax(it) }
-                    )
-                }
-            } else {
-                item(key = "motor_tester_body") {
-                    MotorTesterContent()
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun VibrationModeSelector(
-    selectedMode: VibrationMeterMode,
-    onSelectMode: (VibrationMeterMode) -> Unit
-) {
-    val palette = AeroThemeTokens.palette
-    val darkTheme = LocalAeroDarkTheme.current
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(palette.surface)
-            .border(1.dp, palette.divider, RoundedCornerShape(14.dp))
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        VibrationMeterMode.entries.forEach { mode ->
-            val selected = mode == selectedMode
-            val pillColor = if (selected) palette.textPrimary else Color.Transparent
-            val textColor = if (selected) {
-                if (darkTheme) Color(0xFF101010) else Color.White
-            } else {
-                palette.textSecondary
-            }
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(pillColor)
-                    .clickable { onSelectMode(mode) }
-                    .padding(horizontal = 10.dp, vertical = 10.dp)
-                    .testTag("vibration_mode_${mode.name.lowercase()}"),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = mode.label,
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                    ),
-                    color = textColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SensorMeterContent(
-    uiState: VibrationMeterUiState,
-    onStart: () -> Unit,
-    onStop: () -> Unit,
-    onReset: () -> Unit,
-    onGravityCompChanged: (Boolean) -> Unit,
-    onSmoothingChanged: (Float) -> Unit,
-    onScaleSelected: (Float) -> Unit
-) {
-    val palette = AeroThemeTokens.palette
-    var advancedExpanded by rememberSaveable { mutableStateOf(false) }
-
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (!uiState.hardwareInfo.isAvailable) {
-            AeroCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("vibration_sensor_unavailable"),
-                cornerRadius = 16.dp,
-                borderColor = palette.accent,
-                contentPadding = PaddingValues(18.dp)
-            ) {
-                Column(
+        } else {
+            // 1. Hero Arc Gauge Card (matches SoundMeterScreen)
+            item(key = "vibration_hero_gauge") {
+                AeroCard(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    cornerRadius = 18.dp,
+                    borderColor = if (isHighVibration) palette.accent else palette.divider,
+                    contentPadding = PaddingValues(20.dp)
                 ) {
-                    Text(
-                        text = "Accelerometer Unavailable",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = palette.accent
-                    )
-                    Text(
-                        text = uiState.errorMessage
-                            ?: "This device does not expose a hardware accelerometer. Switch to Motor Tester to test the vibration motor.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.textSecondary
-                    )
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "VIBRATION LEVEL",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = AeroMonoFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.sp
+                                ),
+                                color = palette.textSecondary
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(palette.surfaceSecondary)
+                                    .border(
+                                        1.dp,
+                                        if (isHighVibration || uiState.errorMessage != null) palette.accent else palette.divider,
+                                        RoundedCornerShape(8.dp)
+                                    )
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    .testTag("vibration_sensor_status_badge")
+                            ) {
+                                Text(
+                                    text = when {
+                                        uiState.errorMessage != null -> "UNAVAILABLE"
+                                        uiState.isMeasuring -> classification.label.uppercase()
+                                        else -> "PAUSED"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = AeroMonoFontFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = if (isHighVibration || uiState.errorMessage != null) palette.accent else palette.textPrimary,
+                                    modifier = Modifier.testTag("gauge_zone_badge")
+                                )
+                            }
+                        }
+
+                        if (uiState.errorMessage != null) {
+                            Text(
+                                text = uiState.errorMessage.orEmpty(),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = palette.accent,
+                                modifier = Modifier.padding(vertical = 10.dp)
+                            )
+                            AeroSecondaryButton(
+                                onClick = { viewModel.startMeasurement(context) }
+                            ) {
+                                Text("Retry Sensor")
+                            }
+                        } else {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(210.dp)
+                                    .testTag("vibration_analog_gauge")
+                            ) {
+                                VibrationArcGauge(
+                                    fraction = animatedGaugeFraction,
+                                    isHighVibration = isHighVibration,
+                                    modifier = Modifier.size(210.dp)
+                                )
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        text = if (uiState.sampleCount > 0) {
+                                            String.format(Locale.US, "%.2f", uiState.currentAccelMs2)
+                                        } else {
+                                            "--.--"
+                                        },
+                                        style = MaterialTheme.typography.displayMedium.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = AeroMonoFontFamily,
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        color = meterAccent,
+                                        modifier = Modifier.testTag("gauge_numeric_readout")
+                                    )
+                                    Text(
+                                        text = if (uiState.gravityCompensationEnabled) "m/s² (rel. accel)" else "m/s² (raw total)",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = AeroMonoFontFamily),
+                                        color = palette.textSecondary
+                                    )
+                                }
+                            }
+
+                            Text(
+                                text = classification.example,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.textSecondary
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            AeroPrimaryButton(
+                                onClick = {
+                                    if (uiState.isMeasuring) viewModel.stopMeasurement()
+                                    else viewModel.startMeasurement(context)
+                                },
+                                useAccent = uiState.isMeasuring,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("vibration_start_stop_button")
+                            ) {
+                                Text(if (uiState.isMeasuring) "Pause" else "Resume")
+                            }
+                            AeroSecondaryButton(
+                                onClick = { viewModel.resetMeasurement() },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("vibration_reset_button")
+                            ) {
+                                Text("Reset Stats")
+                            }
+                        }
+                    }
                 }
             }
-        }
 
-        // 1. Centerpiece Analog Instrument Gauge
-        AeroCard(
-            modifier = Modifier.fillMaxWidth(),
-            cornerRadius = 18.dp,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                VibrationInstrumentGauge(
-                    currentAccelMs2 = uiState.currentAccelMs2,
-                    normalizedLevel = uiState.normalizedLevel,
-                    peakNormalizedLevel = uiState.peakNormalizedLevel,
-                    scaleMaxMs2 = uiState.scaleMaxMs2,
-                    zone = uiState.zone,
-                    gravityCompensated = uiState.gravityCompensationEnabled,
-                    isMeasuring = uiState.isMeasuring && uiState.hardwareInfo.isAvailable
-                )
-
+            // 2. Min / Avg / Peak Stat Boxes (matches SoundMeterScreen)
+            item(key = "vibration_stats_row") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    AeroPrimaryButton(
-                        onClick = { if (uiState.isMeasuring) onStop() else onStart() },
-                        enabled = uiState.hardwareInfo.isAvailable,
-                        useAccent = uiState.isMeasuring,
-                        modifier = Modifier
-                            .weight(1.35f)
-                            .testTag("vibration_start_stop_button")
-                    ) {
-                        Text(if (uiState.isMeasuring) "Stop" else "Start")
-                    }
-
-                    AeroSecondaryButton(
-                        onClick = onReset,
+                    AeroStatBox(
+                        label = "Min",
+                        value = uiState.minAccelMs2?.let { String.format(Locale.US, "%.2f m/s²", it) } ?: "—",
                         modifier = Modifier
                             .weight(1f)
-                            .testTag("vibration_reset_button")
-                    ) {
-                        Text("Reset")
+                            .testTag("vibration_min_card")
+                    )
+                    AeroStatBox(
+                        label = "Avg",
+                        value = if (uiState.sampleCount > 0) {
+                            String.format(Locale.US, "%.2f m/s²", uiState.averageAccelMs2)
+                        } else {
+                            "—"
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("vibration_average_card")
+                    )
+                    AeroStatBox(
+                        label = "Peak",
+                        value = if (uiState.sampleCount > 0) {
+                            String.format(Locale.US, "%.2f m/s²", uiState.peakAccelMs2)
+                        } else {
+                            "—"
+                        },
+                        highlightAccent = isPeakHigh,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("vibration_peak_card")
+                    )
+                }
+            }
+
+            // 3. Live Timeline Chart (matches SoundMeterScreen)
+            item(key = "vibration_live_timeline") {
+                val dangerThresholdMs2 = uiState.scaleMaxMs2 * 0.67f
+                AeroCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 16.dp,
+                    contentPadding = PaddingValues(16.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "LIVE TIMELINE",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = AeroMonoFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.sp
+                                ),
+                                color = palette.textSecondary
+                            )
+                            Text(
+                                text = "${String.format(Locale.US, "%.1f", dangerThresholdMs2)} m/s² HIGH THRESHOLD",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AeroMonoFontFamily),
+                                color = palette.accent
+                            )
+                        }
+                        VibrationTimelineChart(
+                            samples = uiState.historySamples,
+                            scaleMaxMs2 = uiState.scaleMaxMs2,
+                            lineColor = if (isHighVibration) palette.accent else palette.textPrimary,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(110.dp)
+                        )
                     }
                 }
             }
-        }
 
-        // 2. Peak, Average & Duration Readout Cards
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            AeroStatBox(
-                label = "PEAK",
-                value = "${String.format(Locale.US, "%.2f", uiState.peakAccelMs2)} m/s²",
-                highlightAccent = true,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("vibration_peak_card")
-            )
-            AeroStatBox(
-                label = "AVERAGE",
-                value = "${String.format(Locale.US, "%.2f", uiState.averageAccelMs2)} m/s²",
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("vibration_average_card")
-            )
-            AeroStatBox(
-                label = "DURATION",
-                value = AccelerometerSignalProcessor.formatDurationMs(uiState.elapsedDurationMs),
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("vibration_duration_card")
-            )
-        }
-
-        // 3. 3-Axis Live Acceleration Breakdown (X / Y / Z)
-        AeroCard(
-            modifier = Modifier.fillMaxWidth(),
-            cornerRadius = 16.dp,
-            contentPadding = PaddingValues(16.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
+            // 4. 3-Axis Live Acceleration Breakdown
+            item(key = "vibration_axis_components") {
+                AeroCard(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    cornerRadius = 16.dp,
+                    contentPadding = PaddingValues(16.dp)
                 ) {
-                    Text(
-                        text = "AXIS COMPONENTS",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = AeroMonoFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.sp
-                        ),
-                        color = palette.textSecondary
-                    )
-                    Text(
-                        text = if (uiState.gravityCompensationEnabled) "Gravity Compensated" else "Raw (Incl. Gravity)",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = palette.textSecondary
-                    )
-                }
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "AXIS COMPONENTS",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = AeroMonoFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.sp
+                                ),
+                                color = palette.textSecondary
+                            )
+                            Text(
+                                text = if (uiState.gravityCompensationEnabled) "Gravity Compensated" else "Raw (Incl. Gravity)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.textSecondary
+                            )
+                        }
 
-                AxisReadingBarRow("X", uiState.axisX, uiState.scaleMaxMs2, palette.textPrimary)
-                AxisReadingBarRow("Y", uiState.axisY, uiState.scaleMaxMs2, palette.textPrimary)
-                AxisReadingBarRow("Z", uiState.axisZ, uiState.scaleMaxMs2, palette.accent)
+                        AxisReadingBarRow("X", uiState.axisX, uiState.scaleMaxMs2, palette.textPrimary)
+                        AxisReadingBarRow("Y", uiState.axisY, uiState.scaleMaxMs2, palette.textPrimary)
+                        AxisReadingBarRow("Z", uiState.axisZ, uiState.scaleMaxMs2, palette.accent)
+                    }
+                }
             }
-        }
 
-        // 4. Collapsible Advanced Settings & Hardware Metadata
-        AeroCard(
-            modifier = Modifier.fillMaxWidth(),
-            cornerRadius = 16.dp,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            Column {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { advancedExpanded = !advancedExpanded }
-                        .minimumInteractiveComponentSize()
-                        .padding(vertical = 4.dp)
-                        .testTag("vibration_advanced_toggle"),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            // 5. Calibration, Scale & Damping Card (matches SoundMeterScreen Calibration Offset card)
+            item(key = "vibration_calibration_card") {
+                val isModified = uiState.scaleMaxMs2 != AccelerometerSignalProcessor.DEFAULT_SCALE_MAX_MS2 ||
+                    uiState.smoothingAlpha != AccelerometerSignalProcessor.DEFAULT_SMOOTHING_ALPHA ||
+                    !uiState.gravityCompensationEnabled
+                AeroCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 16.dp,
+                    contentPadding = PaddingValues(16.dp)
                 ) {
-                    Text(
-                        text = "Advanced Settings & Sensor Info",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = palette.textPrimary
-                    )
-                    Icon(
-                        imageVector = AeroVectors.ChevronRight,
-                        contentDescription = if (advancedExpanded) "Collapse settings" else "Expand settings",
-                        tint = palette.textSecondary,
-                        modifier = Modifier
-                            .size(18.dp)
-                            .rotate(if (advancedExpanded) 90f else 0f)
-                    )
-                }
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "CALIBRATION & SCALE",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = AeroMonoFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.sp
+                                ),
+                                color = palette.textSecondary
+                            )
+                            Text(
+                                text = "${uiState.scaleMaxMs2.toInt()} m/s² · α ${String.format(Locale.US, "%.2f", uiState.smoothingAlpha)}",
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontFamily = AeroMonoFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = palette.textPrimary
+                            )
+                        }
 
-                AnimatedVisibility(visible = advancedExpanded) {
-                    Column(
-                        modifier = Modifier.padding(top = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            AccelerometerSignalProcessor.SCALE_OPTIONS_MS2.forEach { option ->
+                                AeroChip(
+                                    label = "${option.toInt()} m/s²",
+                                    selected = uiState.scaleMaxMs2 == option,
+                                    onClick = { viewModel.setScaleMax(option) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("vibration_scale_${option.toInt()}")
+                                )
+                            }
+                        }
+
+                        AeroSlider(
+                            value = uiState.smoothingAlpha,
+                            onValueChange = { viewModel.setSmoothingAlpha(it) },
+                            valueRange = 0f..0.85f,
+                            useAccent = uiState.smoothingAlpha != AccelerometerSignalProcessor.DEFAULT_SMOOTHING_ALPHA
+                        )
+
                         AeroDivider()
 
                         Row(
@@ -454,21 +501,25 @@ private fun SensorMeterContent(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 12.dp)
+                            ) {
                                 Text(
                                     text = "Gravity Compensation",
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = palette.textPrimary
                                 )
                                 Text(
-                                    text = "High-pass filter removes ~9.81 m/s² static gravity",
+                                    text = "Removes ~9.81 m/s² static gravity bias",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = palette.textSecondary
                                 )
                             }
                             Switch(
                                 checked = uiState.gravityCompensationEnabled,
-                                onCheckedChange = onGravityCompChanged,
+                                onCheckedChange = { viewModel.setGravityCompensation(it) },
                                 colors = SwitchDefaults.colors(
                                     checkedThumbColor = Color.White,
                                     checkedTrackColor = palette.accent,
@@ -480,77 +531,119 @@ private fun SensorMeterContent(
                             )
                         }
 
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = "Gauge Scale Max",
-                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                                color = palette.textPrimary
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        if (isModified) {
+                            TextButton(
+                                onClick = {
+                                    viewModel.setScaleMax(AccelerometerSignalProcessor.DEFAULT_SCALE_MAX_MS2)
+                                    viewModel.setSmoothingAlpha(AccelerometerSignalProcessor.DEFAULT_SMOOTHING_ALPHA)
+                                    viewModel.setGravityCompensation(true)
+                                },
+                                modifier = Modifier.align(Alignment.End)
                             ) {
-                                AccelerometerSignalProcessor.SCALE_OPTIONS_MS2.forEach { option ->
-                                    AeroChip(
-                                        label = "${option.toInt()} m/s²",
-                                        selected = uiState.scaleMaxMs2 == option,
-                                        onClick = { onScaleSelected(option) },
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .testTag("vibration_scale_${option.toInt()}")
-                                    )
-                                }
+                                Text("Reset Calibration", color = palette.accent)
                             }
-                        }
-
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = "Needle Damping / Smoothing",
-                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                                    color = palette.textPrimary
-                                )
-                                Text(
-                                    text = String.format(Locale.US, "%.2f", uiState.smoothingAlpha),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = AeroMonoFontFamily,
-                                        fontFeatureSettings = "tnum"
-                                    ),
-                                    color = palette.textPrimary
-                                )
-                            }
-                            AeroSlider(
-                                value = uiState.smoothingAlpha,
-                                onValueChange = onSmoothingChanged,
-                                valueRange = 0f..0.85f
-                            )
-                        }
-
-                        AeroDivider()
-
-                        val info = uiState.hardwareInfo
-                        SensorInfoLine("Sensor Status", if (info.isAvailable) "Available" else "Not available")
-                        SensorInfoLine("Hardware", info.name)
-                        SensorInfoLine("Vendor", info.vendor)
-                        if (info.isAvailable) {
-                            SensorInfoLine("Max Range", String.format(Locale.US, "%.2f m/s²", info.maximumRangeMs2))
-                            SensorInfoLine("Resolution", String.format(Locale.US, "%.5f m/s²", info.resolutionMs2))
-                            SensorInfoLine(
-                                "Min Delay",
-                                if (info.minDelayUs > 0) "${info.minDelayUs} µs" else "On-change / unspecified"
-                            )
                         }
                     }
                 }
             }
-        }
 
-        // 5. Honest Measurement Notice
-        AeroInfoNoticeCard(
-            text = "Note: Measures relative device acceleration (m/s²) from the hardware accelerometer. Readings depend on sensor hardware, orientation, surface coupling, and sampling rate, and are not calibrated industrial vibration measurements."
+            // 6. Vibration Reference Guide (matches SoundMeterScreen Reference Guide)
+            item(key = "vibration_reference_guide") {
+                AeroCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 16.dp,
+                    contentPadding = PaddingValues(16.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "VIBRATION REFERENCE GUIDE",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = AeroMonoFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp
+                            ),
+                            color = palette.textSecondary
+                        )
+                        VibrationScaleRow("< 0.4 m/s²", "At rest, minimal micro-tremors", isDanger = false)
+                        AeroDivider()
+                        VibrationScaleRow("0.4 – 2.0 m/s²", "Light desk tap, subtle buzz", isDanger = false)
+                        AeroDivider()
+                        VibrationScaleRow("2.0 – 5.0 m/s²", "Noticeable shake, motor hum", isDanger = false)
+                        AeroDivider()
+                        VibrationScaleRow("5.0 – 8.0 m/s²", "Strong vibration, machinery", isDanger = false)
+                        AeroDivider()
+                        VibrationScaleRow("8.0+ m/s²", "Heavy impact, high motion", isDanger = true)
+                    }
+                }
+            }
+
+            // 7. Hardware Sensor Specifications
+            item(key = "vibration_sensor_specs") {
+                val info = uiState.hardwareInfo
+                AeroCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 16.dp,
+                    contentPadding = PaddingValues(16.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "SENSOR SPECIFICATIONS",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = AeroMonoFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp
+                            ),
+                            color = palette.textSecondary
+                        )
+                        SensorInfoLine("Session Duration", AccelerometerSignalProcessor.formatDurationMs(uiState.elapsedDurationMs))
+                        AeroDivider()
+                        SensorInfoLine("Hardware", info.name)
+                        AeroDivider()
+                        SensorInfoLine("Vendor", info.vendor)
+                        AeroDivider()
+                        SensorInfoLine("Max Range", String.format(Locale.US, "%.2f m/s²", info.maximumRangeMs2))
+                        AeroDivider()
+                        SensorInfoLine("Resolution", String.format(Locale.US, "%.5f m/s²", info.resolutionMs2))
+                        AeroDivider()
+                        SensorInfoLine(
+                            "Min Delay",
+                            if (info.minDelayUs > 0) "${info.minDelayUs} µs" else "On-change / unspecified"
+                        )
+                    }
+                }
+            }
+
+            item(key = "vibration_notice") {
+                AeroInfoNoticeCard(
+                    text = "Measures relative device acceleration (m/s²) from the hardware accelerometer. Readings depend on sensor hardware, orientation, surface coupling, and sampling rate."
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun VibrationScaleRow(level: String, description: String, isDanger: Boolean) {
+    val palette = AeroThemeTokens.palette
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = level,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = FontWeight.Bold,
+                fontFamily = AeroMonoFontFamily
+            ),
+            color = if (isDanger) palette.accent else palette.textPrimary
+        )
+        Text(
+            text = description,
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.textSecondary
         )
     }
 }

@@ -6,15 +6,16 @@
     android:orientation="vertical"
     android:gravity="center"
     android:padding="12dp"
-    android:background="@drawable/widget_background_dark">
+    android:background="@drawable/widget_card_nothing">
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="AeroKit"
-        android:textColor="#6C9EFF"
-        android:textSize="11sp"
+        android:text="AEROKIT // CLOCK"
+        android:textColor="#8E8E95"
+        android:textSize="10sp"
         android:textStyle="bold"
+        android:letterSpacing="0.08"
         android:layout_marginBottom="4dp" />
 
     <AnalogClock

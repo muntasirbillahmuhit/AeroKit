@@ -292,7 +292,6 @@ fun HistoryScreen(
             },
             tool = AeroTool.HISTORY,
             onBackClick = onBackClick,
-            showThemeSwitcher = false,
             actions = {
                 if (hasAnyActivity) {
                     TextButton(

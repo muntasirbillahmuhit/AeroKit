@@ -101,9 +101,11 @@ class HapticTesterTest {
             scaleMaxMs2 = 12f
         )
         assertEquals(0f, first.currentAccelMs2, 0.001f)
+        assertEquals(0f, first.minAccelMs2, 0.001f)
         assertEquals(0f, first.peakAccelMs2, 0.001f)
         assertEquals(1L, first.sampleCount)
         assertEquals(VibrationZone.LOW, first.zone)
+        assertEquals("Still", com.example.aerokit.ui.screens.classifyVibrationLevel(first.currentAccelMs2, first.zone).label)
 
         // Sudden 10 m/s² lateral impulse -> gravity estimate moves by 0.2 * 10 = 2.0, compensated = 8.0
         val second = processor.processSample(
@@ -115,9 +117,11 @@ class HapticTesterTest {
             scaleMaxMs2 = 12f
         )
         assertEquals(8.0f, second.currentAccelMs2, 0.01f)
+        assertEquals(0f, second.minAccelMs2, 0.001f)
         assertEquals(8.0f, second.peakAccelMs2, 0.01f)
         assertEquals(4.0f, second.averageAccelMs2, 0.01f)
         assertEquals(VibrationZone.MEDIUM, second.zone)
+        assertEquals("Moderate", com.example.aerokit.ui.screens.classifyVibrationLevel(second.currentAccelMs2, second.zone).label)
 
         // Subsequent return toward resting -> peak hold stays at 8.0 while average updates
         val third = processor.processSample(
@@ -137,6 +141,7 @@ class HapticTesterTest {
         processor.reset()
         val afterReset = processor.processSample(0f, 0f, 9.81f, gravityCompensation = true, smoothingAlpha = 0f)
         assertEquals(1L, afterReset.sampleCount)
+        assertEquals(0f, afterReset.minAccelMs2, 0.001f)
         assertEquals(0f, afterReset.peakAccelMs2, 0.001f)
         assertEquals(0f, afterReset.averageAccelMs2, 0.001f)
 
@@ -145,6 +150,7 @@ class HapticTesterTest {
         val raw = processor.processSample(0f, 0f, 9.81f, gravityCompensation = false, smoothingAlpha = 0f, scaleMaxMs2 = 12f)
         assertEquals(9.81f, raw.currentAccelMs2, 0.01f)
         assertEquals(VibrationZone.HIGH, raw.zone)
+        assertEquals("Severe", com.example.aerokit.ui.screens.classifyVibrationLevel(raw.currentAccelMs2, raw.zone).label)
     }
 
     @Test

@@ -2,64 +2,74 @@ package com.example.aerokit.widgets.glance
 
 import android.content.Context
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.*
+import androidx.glance.action.Action
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.*
-import androidx.glance.background
 import androidx.glance.layout.*
 import androidx.glance.text.*
-import androidx.glance.unit.ColorProvider
+import com.example.aerokit.ui.navigation.Screen
+import com.example.aerokit.widgets.routing.AeroWidgetRouter
 
 class ConverterGlanceWidget : GlanceAppWidget() {
+
+    override val sizeMode = AeroWidgetSizes.RESPONSIVE_MODE
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val openAction = openRouteAction(context, "converter")
+        val openLength = AeroWidgetRouter.createRouteAction(context, "converter?tab=length")
+        val openWeight = AeroWidgetRouter.createRouteAction(context, "converter?tab=weight")
+        val openTemp = AeroWidgetRouter.createRouteAction(context, "converter?tab=temperature")
+        val openCurrency = AeroWidgetRouter.createRouteAction(context, "converter?tab=currency")
+        val openAll = AeroWidgetRouter.createRouteAction(context, Screen.Converter.route)
 
         provideContent {
             Column(
                 modifier = GlanceModifier
                     .fillMaxSize()
-                    .background(Color(0xFF1E202A))
+                    .background(AeroWidgetTheme.Background)
+                    .cornerRadius(18.dp)
                     .padding(12.dp)
-                    .clickable(openAction)
+                    .clickable(openAll)
             ) {
-                // Header
                 Row(
                     modifier = GlanceModifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "AeroKit Converters",
+                        text = "AEROKIT // CONVERTER",
                         style = TextStyle(
-                            color = ColorProvider(Color(0xFF81D4FA)),
-                            fontSize = 12.sp,
+                            color = AeroWidgetTheme.TextSecondary,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         ),
                         modifier = GlanceModifier.defaultWeight()
                     )
                     Text(
-                        text = "10 Tools ↗",
-                        style = TextStyle(color = ColorProvider(Color(0xFF90A4AE)), fontSize = 11.sp)
+                        text = "OPEN ↗",
+                        style = TextStyle(
+                            color = AeroWidgetTheme.AccentRed,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     )
-                }
-
-                Spacer(modifier = GlanceModifier.height(8.dp))
-
-                // Shortcuts grid
-                Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
-                    ConverterPill("Length & Distance", "km ⇄ mi · m ⇄ ft", GlanceModifier.defaultWeight())
-                    Spacer(modifier = GlanceModifier.width(6.dp))
-                    ConverterPill("Mass & Weight", "kg ⇄ lb · g ⇄ oz", GlanceModifier.defaultWeight())
                 }
 
                 Spacer(modifier = GlanceModifier.height(6.dp))
 
                 Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
-                    ConverterPill("Temperature", "°C ⇄ °F ⇄ K", GlanceModifier.defaultWeight())
+                    ConverterPill("LENGTH", "m · km · mi · ft", openLength, GlanceModifier.defaultWeight())
                     Spacer(modifier = GlanceModifier.width(6.dp))
-                    ConverterPill("Currency & %", "Live rates & EMI", GlanceModifier.defaultWeight())
+                    ConverterPill("WEIGHT", "kg · g · lb · oz", openWeight, GlanceModifier.defaultWeight())
+                }
+
+                Spacer(modifier = GlanceModifier.height(6.dp))
+
+                Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
+                    ConverterPill("TEMP", "°C · °F · K", openTemp, GlanceModifier.defaultWeight())
+                    Spacer(modifier = GlanceModifier.width(6.dp))
+                    ConverterPill("FX RATES", "Currency", openCurrency, GlanceModifier.defaultWeight())
                 }
             }
         }
@@ -67,26 +77,41 @@ class ConverterGlanceWidget : GlanceAppWidget() {
 }
 
 @Composable
-private fun ConverterPill(title: String, subtitle: String, modifier: GlanceModifier = GlanceModifier) {
+private fun ConverterPill(
+    title: String,
+    subtitle: String,
+    action: Action,
+    modifier: GlanceModifier = GlanceModifier
+) {
     Column(
         modifier = modifier
             .fillMaxHeight()
-            .background(Color(0xFF282C3D))
-            .padding(6.dp)
+            .background(AeroWidgetTheme.Surface)
+            .cornerRadius(10.dp)
+            .padding(8.dp)
+            .clickable(action),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = title,
-            style = TextStyle(color = ColorProvider(Color.White), fontSize = 11.sp, fontWeight = FontWeight.Bold),
+            style = TextStyle(
+                color = AeroWidgetTheme.TextPrimary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            ),
             maxLines = 1
         )
         Text(
             text = subtitle,
-            style = TextStyle(color = ColorProvider(Color(0xFF90A4AE)), fontSize = 9.sp),
+            style = TextStyle(
+                color = AeroWidgetTheme.TextSecondary,
+                fontSize = 9.sp
+            ),
             maxLines = 1
         )
     }
 }
 
-class ConverterWidgetReceiver : GlanceAppWidgetReceiver() {
+class ConverterWidgetReceiver : BaseAeroGlanceWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = ConverterGlanceWidget()
 }

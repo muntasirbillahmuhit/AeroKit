@@ -49,12 +49,27 @@ import com.example.aerokit.ui.theme.AeroThemeTokens
 import com.example.aerokit.ui.theme.LocalAeroReducedMotion
 
 class MainActivity : ComponentActivity() {
+    private val pendingRouteFlow = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+    override fun onNewIntent(intent: android.content.Intent?) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent?.getStringExtra("route")?.let { route ->
+            pendingRouteFlow.value = route
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         ThemePreferencesRepository.ensureLoaded(this)
         FavoritesRepository.ensureLoaded(this)
         RecentToolsRepository.ensureLoaded(this)
+        com.example.aerokit.widgets.shortcuts.AeroShortcutManager.updateDynamicShortcuts(this)
+        com.example.aerokit.widgets.work.WidgetUpdateWorker.schedulePeriodic(this)
+        intent?.getStringExtra("route")?.let { route ->
+            pendingRouteFlow.value = route
+        }
 
         setContent {
             val themePrefs by ThemePreferencesRepository.preferencesFlow.collectAsStateWithLifecycle()
@@ -92,12 +107,16 @@ class MainActivity : ComponentActivity() {
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route ?: Screen.Home.route
 
-                val routeExtra = intent?.getStringExtra("route")
-                LaunchedEffect(routeExtra) {
-                    if (!routeExtra.isNullOrBlank() && routeExtra != Screen.Home.route) {
+                val pendingRoute by pendingRouteFlow.collectAsStateWithLifecycle()
+                LaunchedEffect(pendingRoute) {
+                    val target = pendingRoute
+                    if (!target.isNullOrBlank() && target != Screen.Home.route) {
                         try {
-                            navController.navigate(routeExtra)
+                            navController.navigate(target) {
+                                launchSingleTop = true
+                            }
                         } catch (_: Exception) {}
+                        pendingRouteFlow.value = null
                     }
                 }
 

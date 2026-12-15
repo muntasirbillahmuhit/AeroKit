@@ -66,7 +66,6 @@ import com.example.aerokit.ui.navigation.Screen
 import com.example.aerokit.ui.theme.AeroDotMatrixFontFamily
 import com.example.aerokit.ui.theme.AeroMonoFontFamily
 import com.example.aerokit.ui.theme.AeroThemeTokens
-import com.example.aerokit.ui.theme.QuickThemeSwitcherButton
 
 @Composable
 fun HomeScreen(
@@ -444,32 +443,26 @@ private fun CompactHomeTopBar(
             }
         }
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        IconButton(
+            onClick = onSettingsClick,
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .testTag("home_settings_shortcut")
         ) {
-            QuickThemeSwitcherButton(tint = palette.textPrimary)
-            IconButton(
-                onClick = onSettingsClick,
+            Box(
                 modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("home_settings_shortcut")
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(palette.surface)
+                    .border(1.dp, palette.divider, RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(palette.surface)
-                        .border(1.dp, palette.divider, RoundedCornerShape(10.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = AeroVectors.SettingsOutlined,
-                        contentDescription = "Settings",
-                        tint = palette.textPrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+                Icon(
+                    imageVector = AeroVectors.SettingsOutlined,
+                    contentDescription = "Settings",
+                    tint = palette.textPrimary,
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }

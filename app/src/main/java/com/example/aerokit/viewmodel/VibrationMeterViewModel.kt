@@ -29,12 +29,14 @@ data class VibrationMeterUiState(
     val axisY: Float = 0f,
     val axisZ: Float = 0f,
     val currentAccelMs2: Float = 0f,
+    val minAccelMs2: Float? = null,
     val peakAccelMs2: Float = 0f,
     val averageAccelMs2: Float = 0f,
     val sampleCount: Long = 0L,
     val elapsedDurationMs: Long = 0L,
     val normalizedLevel: Float = 0f,
     val peakNormalizedLevel: Float = 0f,
+    val historySamples: List<Float> = emptyList(),
     val zone: VibrationZone = VibrationZone.LOW,
     val errorMessage: String? = null
 )
@@ -104,12 +106,14 @@ class VibrationMeterViewModel : ViewModel() {
                 axisY = 0f,
                 axisZ = 0f,
                 currentAccelMs2 = 0f,
+                minAccelMs2 = null,
                 peakAccelMs2 = 0f,
                 averageAccelMs2 = 0f,
                 sampleCount = 0L,
                 elapsedDurationMs = 0L,
                 normalizedLevel = 0f,
                 peakNormalizedLevel = 0f,
+                historySamples = emptyList(),
                 zone = VibrationZone.LOW
             )
         }
@@ -129,12 +133,14 @@ class VibrationMeterViewModel : ViewModel() {
                 axisY = 0f,
                 axisZ = 0f,
                 currentAccelMs2 = 0f,
+                minAccelMs2 = null,
                 peakAccelMs2 = 0f,
                 averageAccelMs2 = 0f,
                 sampleCount = 0L,
                 elapsedDurationMs = 0L,
                 normalizedLevel = 0f,
                 peakNormalizedLevel = 0f,
+                historySamples = emptyList(),
                 zone = VibrationZone.LOW
             )
         }
@@ -205,12 +211,14 @@ class VibrationMeterViewModel : ViewModel() {
                         axisY = processed.displayY,
                         axisZ = processed.displayZ,
                         currentAccelMs2 = processed.currentAccelMs2,
+                        minAccelMs2 = processed.minAccelMs2,
                         peakAccelMs2 = processed.peakAccelMs2,
                         averageAccelMs2 = processed.averageAccelMs2,
                         sampleCount = processed.sampleCount,
                         elapsedDurationMs = elapsed,
                         normalizedLevel = processed.normalizedLevel,
                         peakNormalizedLevel = processed.peakNormalizedLevel,
+                        historySamples = (it.historySamples + processed.currentAccelMs2).takeLast(64),
                         zone = processed.zone,
                         errorMessage = null
                     )

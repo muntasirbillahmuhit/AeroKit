@@ -44,7 +44,6 @@ import com.example.aerokit.ui.icons.AeroVectors
 import com.example.aerokit.ui.theme.AeroDotMatrixFontFamily
 import com.example.aerokit.ui.theme.AeroMonoFontFamily
 import com.example.aerokit.ui.theme.AeroThemeTokens
-import com.example.aerokit.ui.theme.QuickThemeSwitcherButton
 
 @Composable
 fun ExploreScreen(
@@ -63,7 +62,7 @@ fun ExploreScreen(
     val categories = remember { ToolRegistry.categories }
     val totalToolCount = remember { ToolRegistry.tools.size }
     val filteredTools = remember(searchQuery, selectedCategoryId) {
-        ToolRegistry.searchTools(searchQuery, selectedCategoryId)
+        ToolRegistry.exploreTools(searchQuery, selectedCategoryId)
     }
 
     LazyColumn(
@@ -100,7 +99,6 @@ fun ExploreScreen(
                             color = palette.textSecondary
                         )
                     }
-                    QuickThemeSwitcherButton(tint = palette.textPrimary)
                 }
 
                 AeroSearchBar(

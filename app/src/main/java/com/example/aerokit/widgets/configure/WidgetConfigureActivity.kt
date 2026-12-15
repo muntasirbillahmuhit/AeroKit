@@ -12,28 +12,28 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import com.example.aerokit.ui.icons.AeroActionIcon
-import com.example.aerokit.ui.icons.AeroVectors
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.lifecycleScope
 import com.example.aerokit.data.WidgetConfig
 import com.example.aerokit.data.WidgetDataRepository
+import com.example.aerokit.ui.components.AeroCard
+import com.example.aerokit.ui.components.AeroDivider
+import com.example.aerokit.ui.components.AeroPrimaryButton
+import com.example.aerokit.ui.components.AeroTopBar
 import com.example.aerokit.ui.theme.AeroKitTheme
-import com.example.aerokit.ui.theme.LiquidGlassBackdrop
-import com.example.aerokit.ui.theme.LiquidGlassCard
-import com.example.aerokit.ui.theme.LiquidGlassChip
-import com.example.aerokit.widgets.glance.UniversalConfigurableGlanceWidget
+import com.example.aerokit.ui.theme.AeroMonoFontFamily
+import com.example.aerokit.ui.theme.AeroThemeTokens
+import com.example.aerokit.widgets.glance.*
+import com.example.aerokit.widgets.providers.DigitalClockAppWidgetProvider
 import kotlinx.coroutines.launch
 
 class WidgetConfigureActivity : ComponentActivity() {
@@ -44,7 +44,6 @@ class WidgetConfigureActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        // Set result CANCELED by default so if user backs out, launcher cancels placement
         setResult(Activity.RESULT_CANCELED)
 
         appWidgetId = intent?.extras?.getInt(
@@ -57,36 +56,70 @@ class WidgetConfigureActivity : ComponentActivity() {
             return
         }
 
+        val appWidgetManager = AppWidgetManager.getInstance(this)
+        val providerClassName = appWidgetManager.getAppWidgetInfo(appWidgetId)?.provider?.className.orEmpty()
+        val isUniversal = providerClassName.endsWith("UniversalWidgetReceiver") || providerClassName.isEmpty()
+        val isClock = providerClassName.endsWith("DigitalClockAppWidgetProvider")
+
         val existingConfig = WidgetDataRepository.getWidgetConfig(this, appWidgetId)
 
         setContent {
             AeroKitTheme {
-                LiquidGlassBackdrop {
+                val palette = AeroThemeTokens.palette
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(palette.background)
+                ) {
                     ConfigureScreen(
                         initialConfig = existingConfig,
-                        modifier = Modifier.systemBarsPadding(),
+                        showToolSelector = isUniversal,
+                        showClockOptions = isClock,
                         onSave = { config ->
                             WidgetDataRepository.saveWidgetConfig(this@WidgetConfigureActivity, appWidgetId, config)
-
-                            lifecycleScope.launch {
-                                try {
-                                    val glanceId = GlanceAppWidgetManager(this@WidgetConfigureActivity).getGlanceIdBy(appWidgetId)
-                                    UniversalConfigurableGlanceWidget().update(this@WidgetConfigureActivity, glanceId)
-                                } catch (_: Exception) {}
-
-                                val resultValue = Intent().apply {
-                                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                                }
-                                setResult(Activity.RESULT_OK, resultValue)
-                                finish()
-                            }
+                            applyAndFinish(providerClassName)
                         },
-                        onCancel = {
-                            finish()
-                        }
+                        onReset = {
+                            WidgetDataRepository.removeWidgetConfig(this@WidgetConfigureActivity, appWidgetId)
+                            WidgetDataRepository.saveWidgetConfig(this@WidgetConfigureActivity, appWidgetId, WidgetConfig())
+                            applyAndFinish(providerClassName)
+                        },
+                        onCancel = { finish() }
                     )
                 }
             }
+        }
+    }
+
+    private fun applyAndFinish(providerClassName: String) {
+        lifecycleScope.launch {
+            try {
+                val mgr = AppWidgetManager.getInstance(this@WidgetConfigureActivity)
+                if (providerClassName.endsWith("DigitalClockAppWidgetProvider")) {
+                    DigitalClockAppWidgetProvider.updateWidget(this@WidgetConfigureActivity, mgr, appWidgetId)
+                } else {
+                    val glanceMgr = GlanceAppWidgetManager(this@WidgetConfigureActivity)
+                    val glanceId = glanceMgr.getGlanceIdBy(appWidgetId)
+                    when {
+                        providerClassName.endsWith("BatteryWidgetReceiver") ->
+                            BatteryGlanceWidget().update(this@WidgetConfigureActivity, glanceId)
+                        providerClassName.endsWith("StorageWidgetReceiver") ->
+                            StorageGlanceWidget().update(this@WidgetConfigureActivity, glanceId)
+                        providerClassName.endsWith("NetworkWidgetReceiver") ->
+                            NetworkGlanceWidget().update(this@WidgetConfigureActivity, glanceId)
+                        providerClassName.endsWith("CountdownTimerWidgetReceiver") ->
+                            CountdownTimerGlanceWidget().update(this@WidgetConfigureActivity, glanceId)
+                        else ->
+                            UniversalConfigurableGlanceWidget().update(this@WidgetConfigureActivity, glanceId)
+                    }
+                }
+            } catch (_: Exception) {}
+
+            val resultValue = Intent().apply {
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+            }
+            setResult(Activity.RESULT_OK, resultValue)
+            finish()
         }
     }
 }
@@ -95,196 +128,327 @@ class WidgetConfigureActivity : ComponentActivity() {
 fun ConfigureScreen(
     initialConfig: WidgetConfig,
     modifier: Modifier = Modifier,
+    showToolSelector: Boolean = true,
+    showClockOptions: Boolean = false,
     onSave: (WidgetConfig) -> Unit,
+    onReset: () -> Unit,
     onCancel: () -> Unit
 ) {
+    val palette = AeroThemeTokens.palette
     var selectedTool by remember { mutableStateOf(initialConfig.selectedTool) }
     var selectedTheme by remember { mutableStateOf(initialConfig.theme) }
     var selectedAccent by remember { mutableStateOf(initialConfig.accentColor) }
+    var selectedLayout by remember { mutableStateOf(initialConfig.layoutMode) }
+    var showDate by remember { mutableStateOf(initialConfig.showDate) }
+    var showSeconds by remember { mutableStateOf(initialConfig.showSeconds) }
+    var use24Hour by remember { mutableStateOf(initialConfig.use24Hour) }
     var customTitle by remember { mutableStateOf(initialConfig.title) }
 
     val tools = listOf(
-        "calculator" to "Calculator",
-        "todo" to "Tasks & To-Do",
-        "notes" to "Quick Notes",
-        "battery" to "Battery & Device",
-        "weather" to "Weather",
-        "devtools" to "Developer Tools"
+        "calculator" to "CALCULATOR",
+        "stopwatch" to "STOPWATCH",
+        "timer" to "TIMER",
+        "battery" to "BATTERY",
+        "storage" to "STORAGE",
+        "network" to "NETWORK",
+        "notes" to "NOTES",
+        "todo" to "TASKS"
     )
 
     val themes = listOf(
-        "system" to "System",
-        "dark" to "Dark",
-        "light" to "Light"
+        "system" to "SYSTEM",
+        "dark" to "DARK",
+        "light" to "LIGHT"
     )
 
-    val colors = listOf(
-        "blue" to Color(0xFF2F7FF5),
-        "purple" to Color(0xFFAB47BC),
-        "green" to Color(0xFF66BB6A),
-        "orange" to Color(0xFFFFA726)
+    val layouts = listOf(
+        "auto" to "AUTO",
+        "compact" to "COMPACT",
+        "expanded" to "EXPANDED"
     )
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp)
-    ) {
-        Text(
-            text = "Configure AeroKit Widget",
-            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
-        )
-        Text(
-            text = "Customize your home screen widget appearance and default tool.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+    val accents = listOf(
+        "red" to "NOTHING RED",
+        "white" to "MONOCHROME",
+        "gray" to "MINIMAL GRAY"
+    )
+
+    Column(modifier = modifier.fillMaxSize()) {
+        AeroTopBar(
+            title = "Widget Setup",
+            subtitle = "INSTANCE CONFIGURATION",
+            onBackClick = onCancel
         )
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            if (showToolSelector) {
+                SectionLabel("PRIMARY TOOL")
+                Spacer(modifier = Modifier.height(8.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    tools.chunked(2).forEach { row ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            row.forEach { (key, label) ->
+                                SelectableChip(
+                                    label = label,
+                                    selected = selectedTool == key,
+                                    onClick = { selectedTool = key },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(18.dp))
+                AeroDivider()
+                Spacer(modifier = Modifier.height(18.dp))
+            }
 
-        // Tool Selection
-        Text(
-            text = "Select Primary Tool",
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            tools.chunked(2).forEach { row ->
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { (key, label) ->
-                        LiquidGlassChip(
+            SectionLabel("APPEARANCE MODE")
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                themes.forEach { (key, label) ->
+                    SelectableChip(
+                        label = label,
+                        selected = selectedTheme == key,
+                        onClick = { selectedTheme = key },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+            AeroDivider()
+            Spacer(modifier = Modifier.height(18.dp))
+
+            SectionLabel("LAYOUT DENSITY")
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                layouts.forEach { (key, label) ->
+                    SelectableChip(
+                        label = label,
+                        selected = selectedLayout == key,
+                        onClick = { selectedLayout = key },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            if (showClockOptions) {
+                Spacer(modifier = Modifier.height(18.dp))
+                AeroDivider()
+                Spacer(modifier = Modifier.height(18.dp))
+
+                SectionLabel("DISPLAY PREFERENCES")
+                Spacer(modifier = Modifier.height(8.dp))
+                AeroCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ToggleOptionRow("Show Date", showDate) { showDate = it }
+                        AeroDivider()
+                        ToggleOptionRow("Show Seconds", showSeconds) { showSeconds = it }
+                        AeroDivider()
+                        ToggleOptionRow("Force 24-Hour Time", use24Hour) { use24Hour = it }
+                    }
+                }
+            }
+
+            if (!showClockOptions) {
+                Spacer(modifier = Modifier.height(18.dp))
+                AeroDivider()
+                Spacer(modifier = Modifier.height(18.dp))
+
+                SectionLabel("ACCENT HIGHLIGHT")
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    accents.forEach { (key, label) ->
+                        SelectableChip(
                             label = label,
-                            selected = selectedTool == key,
-                            onClick = { selectedTool = key },
+                            selected = selectedAccent == key,
+                            onClick = { selectedAccent = key },
                             modifier = Modifier.weight(1f)
                         )
                     }
                 }
             }
-        }
 
-        Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(18.dp))
+            AeroDivider()
+            Spacer(modifier = Modifier.height(18.dp))
 
-        // Theme Selection
-        Text(
-            text = "Appearance Theme",
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            themes.forEach { (key, label) ->
-                LiquidGlassChip(
-                    label = label,
-                    selected = selectedTheme == key,
-                    onClick = { selectedTheme = key },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
+            SectionLabel("HEADER LABEL (OPTIONAL)")
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedTextField(
+                value = customTitle,
+                onValueChange = { customTitle = it },
+                placeholder = { Text("e.g. FOCUS // LAB", color = palette.textSecondary) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = RoundedCornerShape(8.dp)
+            )
 
-        Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
-        // Accent Color Selection
-        Text(
-            text = "Accent Color",
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            colors.forEach { (key, color) ->
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(color)
-                        .clickable { selectedAccent = key }
-                        .border(
-                            width = if (selectedAccent == key) 3.dp else 0.dp,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            shape = CircleShape
+            AeroCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(14.dp)
+            ) {
+                Column {
+                    Text(
+                        text = "LIVE PREVIEW",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = AeroMonoFontFamily,
+                            fontWeight = FontWeight.Bold
                         ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (selectedAccent == key) {
-                        AeroActionIcon(vector = AeroVectors.Check, contentDescription = "Selected", tint = Color.White)
-                    }
+                        color = palette.accent
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    val displayTitle = if (customTitle.isNotBlank()) customTitle.uppercase()
+                    else if (showClockOptions) "AEROKIT // CLOCK"
+                    else "AEROKIT // ${selectedTool.uppercase()}"
+                    Text(
+                        text = displayTitle,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = AeroMonoFontFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = palette.textPrimary
+                    )
+                    Text(
+                        text = "Mode: ${selectedTheme.uppercase()} · Layout: ${selectedLayout.uppercase()}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textSecondary
+                    )
                 }
             }
-        }
 
-        Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
-        // Custom Title
-        OutlinedTextField(
-            value = customTitle,
-            onValueChange = { customTitle = it },
-            label = { Text("Custom Widget Title (Optional)") },
-            placeholder = { Text("e.g. My AeroKit Focus") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp)
-        )
+            AeroPrimaryButton(
+                onClick = {
+                    onSave(
+                        WidgetConfig(
+                            theme = selectedTheme,
+                            accentColor = selectedAccent,
+                            selectedTool = selectedTool,
+                            title = customTitle,
+                            layoutMode = selectedLayout,
+                            showDate = showDate,
+                            showSeconds = showSeconds,
+                            use24Hour = use24Hour
+                        )
+                    )
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("APPLY CONFIGURATION")
+            }
 
-        Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-        // Live Preview Box
-        LiquidGlassCard(
-            modifier = Modifier.fillMaxWidth(),
-            cornerRadius = 20.dp,
-            elevated = true,
-            contentPadding = PaddingValues(16.dp)
-        ) {
-            Column {
+            OutlinedButton(
+                onClick = onReset,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(8.dp)
+            ) {
                 Text(
-                    text = "Live Preview",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                val accentCol = colors.firstOrNull { it.first == selectedAccent }?.second ?: Color(0xFF2F7FF5)
-                val displayTitle = if (customTitle.isNotBlank()) customTitle else tools.firstOrNull { it.first == selectedTool }?.second ?: "AeroKit Tool"
-                Text(
-                    text = displayTitle,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = accentCol
-                )
-                Text(
-                    text = "Interactive launcher widget configured for your home screen.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = "RESET TO DEFAULTS",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = AeroMonoFontFamily,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = palette.textSecondary
                 )
             }
+
+            Spacer(modifier = Modifier.height(24.dp))
         }
+    }
+}
 
-        Spacer(modifier = Modifier.height(30.dp))
+@Composable
+private fun SectionLabel(text: String) {
+    val palette = AeroThemeTokens.palette
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontFamily = AeroMonoFontFamily,
+            fontWeight = FontWeight.Bold
+        ),
+        color = palette.textSecondary
+    )
+}
 
-        // Buttons
-        Button(
-            onClick = {
-                onSave(
-                    WidgetConfig(
-                        theme = selectedTheme,
-                        accentColor = selectedAccent,
-                        selectedTool = selectedTool,
-                        title = customTitle
-                    )
-                )
-            },
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp)
-        ) {
-            Text("Apply & Place Widget")
-        }
+@Composable
+private fun SelectableChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = AeroThemeTokens.palette
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (selected) palette.surfaceSecondary else palette.surface)
+            .border(
+                width = 1.dp,
+                color = if (selected) palette.accent else palette.divider,
+                shape = RoundedCornerShape(8.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp, horizontal = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = AeroMonoFontFamily,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+            ),
+            color = if (selected) palette.accent else palette.textPrimary
+        )
+    }
+}
 
-        Spacer(modifier = Modifier.height(10.dp))
-
-        OutlinedButton(
-            onClick = onCancel,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp)
-        ) {
-            Text("Cancel")
-        }
+@Composable
+private fun ToggleOptionRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val palette = AeroThemeTokens.palette
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.textPrimary
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange
+        )
     }
 }

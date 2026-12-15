@@ -1,7 +1,6 @@
 package com.example.aerokit.widgets.glance
 
 import android.content.Context
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.*
@@ -9,12 +8,12 @@ import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.*
 import androidx.glance.appwidget.action.actionRunCallback
-import androidx.glance.background
 import androidx.glance.layout.*
 import androidx.glance.text.*
-import androidx.glance.unit.ColorProvider
 import com.example.aerokit.data.WidgetDataRepository
+import com.example.aerokit.ui.navigation.Screen
 import com.example.aerokit.widgets.actions.PomodoroActionCallback
+import com.example.aerokit.widgets.routing.AeroWidgetRouter
 
 class PomodoroGlanceWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -26,64 +25,78 @@ class PomodoroGlanceWidget : GlanceAppWidget() {
         val seconds = remaining % 60
         val timeDisplay = String.format(java.util.Locale.US, "%02d:%02d", minutes, seconds)
 
-        val openAction = openRouteAction(context, "productivity")
+        val openAction = AeroWidgetRouter.createRouteAction(context, Screen.PomodoroTimer.route)
 
         provideContent {
             Column(
                 modifier = GlanceModifier
                     .fillMaxSize()
-                    .background(Color(0xFF1E202A))
+                    .background(AeroWidgetTheme.Background)
+                    .cornerRadius(18.dp)
                     .padding(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Header
+                // Header Bar
                 Row(
                     modifier = GlanceModifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (isBreak) "Break Time ☕" else "Focus Timer 🎯",
+                        text = if (isBreak) "AEROKIT // BREAK" else "AEROKIT // POMODORO",
                         style = TextStyle(
-                            color = ColorProvider(if (isBreak) Color(0xFF81C784) else Color(0xFFFF7043)),
-                            fontSize = 12.sp,
+                            color = AeroWidgetTheme.TextSecondary,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         ),
                         modifier = GlanceModifier.defaultWeight()
                     )
                     Text(
-                        text = "Full App ↗",
+                        text = "FOCUS ↗",
                         style = TextStyle(
-                            color = ColorProvider(Color(0xFF90A4AE)),
-                            fontSize = 10.sp
+                            color = AeroWidgetTheme.AccentRed,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
                         ),
                         modifier = GlanceModifier.clickable(openAction)
                     )
                 }
 
-                Spacer(modifier = GlanceModifier.height(8.dp))
+                Spacer(modifier = GlanceModifier.height(4.dp))
 
-                // Time Display
-                Text(
-                    text = timeDisplay,
-                    style = TextStyle(
-                        color = ColorProvider(Color.White),
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Bold
+                // Time Display Card
+                Box(
+                    modifier = GlanceModifier
+                        .fillMaxWidth()
+                        .background(AeroWidgetTheme.Surface)
+                        .cornerRadius(10.dp)
+                        .padding(vertical = 8.dp)
+                        .clickable(openAction),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = timeDisplay,
+                        style = TextStyle(
+                            color = AeroWidgetTheme.TextPrimary,
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     )
-                )
+                }
 
                 Spacer(modifier = GlanceModifier.height(8.dp))
 
-                // Actions
+                // Action Buttons
                 Row(
                     modifier = GlanceModifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Box(
                         modifier = GlanceModifier
-                            .background(if (isRunning) Color(0xFFEF5350) else Color(0xFF2F7FF5))
-                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                            .defaultWeight()
+                            .background(if (isRunning) AeroWidgetTheme.AccentRed else AeroWidgetTheme.SurfaceElevated)
+                            .cornerRadius(8.dp)
+                            .padding(vertical = 8.dp)
                             .clickable(
                                 actionRunCallback<PomodoroActionCallback>(
                                     actionParametersOf(PomodoroActionCallback.ActionParam to "toggle")
@@ -92,21 +105,23 @@ class PomodoroGlanceWidget : GlanceAppWidget() {
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = if (isRunning) "Pause" else "Start",
+                            text = if (isRunning) "PAUSE" else "START",
                             style = TextStyle(
-                                color = ColorProvider(Color.White),
-                                fontSize = 12.sp,
+                                color = AeroWidgetTheme.TextPrimary,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         )
                     }
 
-                    Spacer(modifier = GlanceModifier.width(10.dp))
+                    Spacer(modifier = GlanceModifier.width(8.dp))
 
                     Box(
                         modifier = GlanceModifier
-                            .background(Color(0xFF374151))
-                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                            .defaultWeight()
+                            .background(AeroWidgetTheme.Surface)
+                            .cornerRadius(8.dp)
+                            .padding(vertical = 8.dp)
                             .clickable(
                                 actionRunCallback<PomodoroActionCallback>(
                                     actionParametersOf(PomodoroActionCallback.ActionParam to "reset")
@@ -115,10 +130,11 @@ class PomodoroGlanceWidget : GlanceAppWidget() {
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Reset",
+                            text = "RESET",
                             style = TextStyle(
-                                color = ColorProvider(Color(0xFFECEFF1)),
-                                fontSize = 12.sp
+                                color = AeroWidgetTheme.TextSecondary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium
                             )
                         )
                     }
@@ -128,6 +144,6 @@ class PomodoroGlanceWidget : GlanceAppWidget() {
     }
 }
 
-class PomodoroWidgetReceiver : GlanceAppWidgetReceiver() {
+class PomodoroWidgetReceiver : BaseAeroGlanceWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = PomodoroGlanceWidget()
 }

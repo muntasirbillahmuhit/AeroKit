@@ -269,6 +269,7 @@ fun SpeedTestScreen(onBackClick: () -> Unit) {
                 isFavorite = favoriteIds.contains("speed_test"),
                 onToggleFavorite = { FavoritesRepository.toggleFavorite(context, "speed_test") },
                 actions = {
+                    PinWidgetTopBarAction(tool = AeroTool.SPEED_TEST)
                     val historyBg = if (showHistory) palette.textPrimary else palette.surfaceSecondary
                     val historyFg = if (showHistory) {
                         if (darkTheme) Color(0xFF101010) else Color.White

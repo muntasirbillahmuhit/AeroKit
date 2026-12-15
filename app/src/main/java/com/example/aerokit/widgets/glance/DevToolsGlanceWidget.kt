@@ -1,94 +1,134 @@
 package com.example.aerokit.widgets.glance
 
 import android.content.Context
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.*
+import androidx.glance.action.ActionParameters
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.*
-import androidx.glance.background
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.layout.*
 import androidx.glance.text.*
-import androidx.glance.unit.ColorProvider
+import com.example.aerokit.ui.navigation.Screen
+import com.example.aerokit.widgets.routing.AeroWidgetRouter
 import java.util.UUID
 
 class DevToolsGlanceWidget : GlanceAppWidget() {
+
+    override val sizeMode = AeroWidgetSizes.RESPONSIVE_MODE
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val sampleUuid = UUID.randomUUID().toString().take(18) + "..."
         val sampleTimestamp = System.currentTimeMillis() / 1000
 
-        val openAction = openRouteAction(context, "developer")
+        val openUuidAction = AeroWidgetRouter.createRouteAction(context, Screen.UuidGenerator.route)
+        val openJsonAction = AeroWidgetRouter.createRouteAction(context, Screen.JsonFormatter.route)
+        val openTimestampAction = AeroWidgetRouter.createRouteAction(context, Screen.TimestampConverter.route)
 
         provideContent {
             Column(
                 modifier = GlanceModifier
                     .fillMaxSize()
-                    .background(Color(0xFF1E202A))
+                    .background(AeroWidgetTheme.Background)
+                    .cornerRadius(18.dp)
                     .padding(12.dp)
-                    .clickable(openAction)
+                    .clickable(openUuidAction)
             ) {
-                // Header
-                Row(
-                    modifier = GlanceModifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "AeroKit DevTools",
-                        style = TextStyle(
-                            color = ColorProvider(Color(0xFFCE93D8)),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        modifier = GlanceModifier.defaultWeight()
-                    )
-                    Text(
-                        text = "Open ↗",
-                        style = TextStyle(color = ColorProvider(Color(0xFF90A4AE)), fontSize = 11.sp)
-                    )
-                }
+                AeroWidgetHeader(
+                    title = "AEROKIT // DEV",
+                    actionLabel = "↻ NEW UUID",
+                    colors = resolveWidgetColors(com.example.aerokit.data.WidgetConfig()),
+                    action = actionRunCallback<RefreshDevToolsActionCallback>()
+                )
 
                 Spacer(modifier = GlanceModifier.height(6.dp))
 
-                // UUID Box
                 Column(
                     modifier = GlanceModifier
                         .fillMaxWidth()
-                        .background(Color(0xFF282C3D))
-                        .padding(6.dp)
+                        .defaultWeight()
+                        .background(AeroWidgetTheme.Surface)
+                        .cornerRadius(10.dp)
+                        .padding(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "UUID v4",
-                        style = TextStyle(color = ColorProvider(Color(0xFF90A4AE)), fontSize = 10.sp)
+                        text = "UUID V4",
+                        style = TextStyle(
+                            color = AeroWidgetTheme.TextTertiary,
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     )
                     Text(
                         text = sampleUuid,
-                        style = TextStyle(color = ColorProvider(Color.White), fontSize = 11.sp)
+                        style = TextStyle(
+                            color = AeroWidgetTheme.TextPrimary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        maxLines = 1
+                    )
+                    Spacer(modifier = GlanceModifier.height(4.dp))
+                    Text(
+                        text = "EPOCH: $sampleTimestamp",
+                        style = TextStyle(
+                            color = AeroWidgetTheme.TextSecondary,
+                            fontSize = 10.sp
+                        ),
+                        maxLines = 1
                     )
                 }
 
                 Spacer(modifier = GlanceModifier.height(6.dp))
 
-                // Unix Timestamp
                 Row(
                     modifier = GlanceModifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(
-                        text = "Unix: $sampleTimestamp",
-                        style = TextStyle(color = ColorProvider(Color(0xFF80CBC4)), fontSize = 11.sp),
-                        modifier = GlanceModifier.defaultWeight()
-                    )
-                    Text(
-                        text = "JSON · QR · Color",
-                        style = TextStyle(color = ColorProvider(Color(0xFF90A4AE)), fontSize = 10.sp)
-                    )
+                    Box(
+                        modifier = GlanceModifier
+                            .defaultWeight()
+                            .background(AeroWidgetTheme.Surface)
+                            .cornerRadius(8.dp)
+                            .padding(vertical = 5.dp)
+                            .clickable(openJsonAction),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "JSON ↗",
+                            style = TextStyle(color = AeroWidgetTheme.TextPrimary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        )
+                    }
+                    Spacer(modifier = GlanceModifier.width(6.dp))
+                    Box(
+                        modifier = GlanceModifier
+                            .defaultWeight()
+                            .background(AeroWidgetTheme.Surface)
+                            .cornerRadius(8.dp)
+                            .padding(vertical = 5.dp)
+                            .clickable(openTimestampAction),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "UNIX ↗",
+                            style = TextStyle(color = AeroWidgetTheme.TextPrimary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-class DevToolsWidgetReceiver : GlanceAppWidgetReceiver() {
+class RefreshDevToolsActionCallback : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        DevToolsGlanceWidget().update(context, glanceId)
+    }
+}
+
+class DevToolsWidgetReceiver : BaseAeroGlanceWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = DevToolsGlanceWidget()
 }

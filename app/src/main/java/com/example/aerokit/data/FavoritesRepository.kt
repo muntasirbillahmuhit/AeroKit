@@ -86,6 +86,7 @@ object FavoritesRepository {
             .apply()
         _favoriteIdsFlow.value = validIds
         loaded = true
+        com.example.aerokit.widgets.shortcuts.AeroShortcutManager.updateDynamicShortcuts(context.applicationContext)
     }
 
     private fun parseIds(raw: String?): List<String> {

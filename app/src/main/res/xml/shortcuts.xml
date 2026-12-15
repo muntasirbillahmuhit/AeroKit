@@ -2,19 +2,6 @@
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
 
     <shortcut
-        android:shortcutId="shortcut_widgets"
-        android:enabled="true"
-        android:icon="@mipmap/ic_launcher"
-        android:shortcutShortLabel="@string/shortcut_widgets_short"
-        android:shortcutLongLabel="@string/shortcut_widgets_long">
-        <intent
-            android:action="android.intent.action.VIEW"
-            android:targetPackage="com.example.aerokit"
-            android:targetClass="com.example.aerokit.widgets.helper.WidgetHelperActivity" />
-        <categories android:name="android.shortcut.conversation" />
-    </shortcut>
-
-    <shortcut
         android:shortcutId="shortcut_calc"
         android:enabled="true"
         android:icon="@mipmap/ic_launcher"
@@ -29,31 +16,43 @@
     </shortcut>
 
     <shortcut
-        android:shortcutId="shortcut_todo"
+        android:shortcutId="shortcut_stopwatch"
         android:enabled="true"
         android:icon="@mipmap/ic_launcher"
-        android:shortcutShortLabel="@string/shortcut_todo_short"
-        android:shortcutLongLabel="@string/shortcut_todo_long">
+        android:shortcutShortLabel="@string/shortcut_stopwatch_short"
+        android:shortcutLongLabel="@string/shortcut_stopwatch_long">
         <intent
             android:action="android.intent.action.VIEW"
             android:targetPackage="com.example.aerokit"
             android:targetClass="com.example.aerokit.MainActivity">
-            <extra android:name="route" android:value="productivity" />
+            <extra android:name="route" android:value="tool/stopwatch" />
         </intent>
     </shortcut>
 
     <shortcut
-        android:shortcutId="shortcut_dev"
+        android:shortcutId="shortcut_timer"
         android:enabled="true"
         android:icon="@mipmap/ic_launcher"
-        android:shortcutShortLabel="@string/shortcut_dev_short"
-        android:shortcutLongLabel="@string/shortcut_dev_long">
+        android:shortcutShortLabel="@string/shortcut_timer_short"
+        android:shortcutLongLabel="@string/shortcut_timer_long">
         <intent
             android:action="android.intent.action.VIEW"
             android:targetPackage="com.example.aerokit"
             android:targetClass="com.example.aerokit.MainActivity">
-            <extra android:name="route" android:value="developer" />
+            <extra android:name="route" android:value="tool/countdown_timer" />
         </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_widgets"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_widgets_short"
+        android:shortcutLongLabel="@string/shortcut_widgets_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.example.aerokit"
+            android:targetClass="com.example.aerokit.widgets.helper.WidgetHelperActivity" />
     </shortcut>
 
 </shortcuts>

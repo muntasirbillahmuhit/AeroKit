@@ -10,6 +10,7 @@
     android:widgetCategory="home_screen"
     android:updatePeriodMillis="1800000"
     android:configure="com.example.aerokit.widgets.configure.WidgetConfigureActivity"
+    android:widgetFeatures="reconfigurable"
     android:description="@string/widget_universal_desc"
     android:previewImage="@mipmap/ic_launcher"
     android:initialLayout="@layout/widget_glance_placeholder" />

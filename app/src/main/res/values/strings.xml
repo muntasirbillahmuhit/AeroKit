@@ -6,6 +6,10 @@
     <string name="shortcut_widgets_long">AeroKit Widgets</string>
     <string name="shortcut_calc_short">Calculator</string>
     <string name="shortcut_calc_long">Scientific Calculator</string>
+    <string name="shortcut_stopwatch_short">Stopwatch</string>
+    <string name="shortcut_stopwatch_long">Precision Stopwatch</string>
+    <string name="shortcut_timer_short">Timer</string>
+    <string name="shortcut_timer_long">Countdown Timer</string>
     <string name="shortcut_todo_short">To-Do</string>
     <string name="shortcut_todo_long">Daily Tasks</string>
     <string name="shortcut_dev_short">DevTools</string>
@@ -27,16 +31,22 @@
     <string name="widget_converter_label">AeroKit: Converter</string>
     <string name="widget_converter_desc">Quick unit and currency conversions</string>
     <string name="widget_weather_label">AeroKit: Weather</string>
-    <string name="widget_weather_desc">Local weather condition and network telemetry</string>
+    <string name="widget_weather_desc">Cached weather forecast and live connection status</string>
     <string name="widget_shortcuts_label">AeroKit: Quick Launch</string>
     <string name="widget_shortcuts_desc">Fast home screen launch grid for top tools</string>
     <string name="widget_universal_label">AeroKit: Custom Tool</string>
     <string name="widget_universal_desc">Configurable utility widget with custom theme and tool</string>
     <string name="widget_digital_clock_label">AeroKit: Digital Clock</string>
-    <string name="widget_digital_clock_desc">Continuous live digital clock with date</string>
+    <string name="widget_digital_clock_desc">Continuous live digital clock with customizable date and format</string>
     <string name="widget_analog_clock_label">AeroKit: Analog Clock</string>
     <string name="widget_analog_clock_desc">Classic analog clock dial</string>
     <string name="widget_stopwatch_label">AeroKit: Stopwatch</string>
     <string name="widget_stopwatch_desc">Live stopwatch with start, stop, and reset buttons</string>
+    <string name="widget_countdown_label">AeroKit: Countdown Timer</string>
+    <string name="widget_countdown_desc">Interactive countdown timer with quick duration presets</string>
+    <string name="widget_storage_label">AeroKit: Storage</string>
+    <string name="widget_storage_desc">Device storage used, available, and total capacity</string>
+    <string name="widget_network_label">AeroKit: Network</string>
+    <string name="widget_network_desc">Active network transport, status, and local IP info</string>
 </resources>
 
