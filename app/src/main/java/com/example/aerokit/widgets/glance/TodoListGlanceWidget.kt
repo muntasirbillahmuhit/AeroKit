@@ -82,20 +82,20 @@ class TodoListGlanceWidget : GlanceAppWidget() {
                             Row(
                                 modifier = GlanceModifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 3.dp),
+                                    .padding(vertical = 4.dp)
+                                    .clickable(
+                                        actionRunCallback<TodoToggleActionCallback>(
+                                            actionParametersOf(TodoToggleActionCallback.TodoIdParam to item.id)
+                                        )
+                                    ),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 // Checkbox box
                                 Box(
                                     modifier = GlanceModifier
-                                        .size(16.dp)
+                                        .size(18.dp)
                                         .background(if (item.isDone) AeroWidgetTheme.AccentRed else AeroWidgetTheme.SurfaceElevated)
-                                        .cornerRadius(4.dp)
-                                        .clickable(
-                                            actionRunCallback<TodoToggleActionCallback>(
-                                                actionParametersOf(TodoToggleActionCallback.TodoIdParam to item.id)
-                                            )
-                                        ),
+                                        .cornerRadius(4.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(

@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -49,6 +50,7 @@ fun QuickThemeSwitcherButton(
     tint: Color = AeroThemeTokens.palette.textPrimary,
     testTag: String = "quick_theme_switcher_button"
 ) {
+    val context = LocalContext.current
     val controller = LocalAeroThemeController.current
     var showDialog by remember { mutableStateOf(false) }
 
@@ -59,7 +61,10 @@ fun QuickThemeSwitcherButton(
     }
 
     IconButton(
-        onClick = { showDialog = true },
+        onClick = {
+            AeroHaptics.click(context)
+            showDialog = true
+        },
         modifier = modifier
             .minimumInteractiveComponentSize()
             .testTag(testTag)
@@ -174,6 +179,7 @@ fun QuickThemeSwitcherDialog(
 fun AeroThemeSwitcherCard(
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val palette = AeroThemeTokens.palette
     val controller = LocalAeroThemeController.current
     val prefs = controller.preferences
@@ -266,6 +272,19 @@ fun AeroThemeSwitcherCard(
                 testTag = "settings_dynamic_color_switch",
                 onCheckedChange = controller.onSetDynamicColor
             )
+
+            ThemeToggleRow(
+                title = "Tactile Haptic Clicks",
+                subtitle = "Subtle synchronized physical clicks on buttons, switches, and sliders",
+                checked = prefs.hapticFeedback,
+                testTag = "settings_haptic_feedback_switch",
+                onCheckedChange = { next ->
+                    controller.onSetHapticFeedbackEnabled(next)
+                    if (next) {
+                        AeroHaptics.click(context)
+                    }
+                }
+            )
         }
     }
 }
@@ -279,6 +298,7 @@ private fun ThemeToggleRow(
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val context = LocalContext.current
     val palette = AeroThemeTokens.palette
     Row(
         modifier = Modifier
@@ -301,7 +321,10 @@ private fun ThemeToggleRow(
         }
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = { next ->
+                AeroHaptics.tick(context)
+                onCheckedChange(next)
+            },
             enabled = enabled,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,

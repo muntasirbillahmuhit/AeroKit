@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.aerokit.data.DeviceNetworkSnapshot
+import com.example.aerokit.data.DualStackPublicIpResult
 import com.example.aerokit.data.IpInfoRepository
 import com.example.aerokit.data.IpLookupDetails
 import com.example.aerokit.ui.components.AeroCard
@@ -75,12 +76,15 @@ fun IpInfoScreen(onBackClick: () -> Unit) {
 
     var ipQuery by rememberSaveable { mutableStateOf("") }
     var activeTargetIp by rememberSaveable { mutableStateOf<String?>(null) }
+    var dualStackIp by remember { mutableStateOf<DualStackPublicIpResult?>(null) }
+    var isDualStackLoading by remember { mutableStateOf(false) }
     var ipDetails by remember { mutableStateOf<IpLookupDetails?>(null) }
     var deviceSnapshot by remember { mutableStateOf<DeviceNetworkSnapshot?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var copiedIp by remember { mutableStateOf(false) }
     var activeJob by remember { mutableStateOf<Job?>(null) }
+    var dualStackJob by remember { mutableStateOf<Job?>(null) }
 
     val quickTargets = remember { listOf("My IP" to "", "8.8.8.8" to "8.8.8.8", "1.1.1.1" to "1.1.1.1") }
 
@@ -96,6 +100,7 @@ fun IpInfoScreen(onBackClick: () -> Unit) {
         val normalized = targetOverride?.trim()?.takeIf { it.isNotEmpty() }
         activeTargetIp = normalized
         activeJob?.cancel()
+        dualStackJob?.cancel()
         isLoading = true
         errorMsg = null
         activeJob = scope.launch {
@@ -110,6 +115,15 @@ fun IpInfoScreen(onBackClick: () -> Unit) {
                     errorMsg = err.message ?: "Unable to resolve IP details"
                 }
         }
+        if (normalized == null) {
+            isDualStackLoading = true
+            dualStackJob = scope.launch {
+                dualStackIp = IpInfoRepository.fetchDualStackPublicIps()
+                isDualStackLoading = false
+            }
+        } else {
+            isDualStackLoading = false
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -117,7 +131,10 @@ fun IpInfoScreen(onBackClick: () -> Unit) {
     }
 
     DisposableEffect(Unit) {
-        onDispose { activeJob?.cancel() }
+        onDispose {
+            activeJob?.cancel()
+            dualStackJob?.cancel()
+        }
     }
 
     fun shareIpReport(details: IpLookupDetails) {
@@ -370,6 +387,40 @@ fun IpInfoScreen(onBackClick: () -> Unit) {
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        if (activeTargetIp == null && (dualStackIp != null || isDualStackLoading)) {
+            item {
+                AeroCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("ip_dual_stack_card"),
+                    cornerRadius = 16.dp,
+                    contentPadding = PaddingValues(16.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "PUBLIC DUAL-STACK CHECK",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = AeroMonoFontFamily,
+                                letterSpacing = 1.sp
+                            ),
+                            color = palette.accent
+                        )
+                        IpDetailRow(
+                            label = "Public IPv4",
+                            value = dualStackIp?.ipv4 ?: if (isDualStackLoading) "Checking..." else (dualStackIp?.ipv4Status ?: "Unavailable"),
+                            monospace = true
+                        )
+                        AeroDivider()
+                        IpDetailRow(
+                            label = "Public IPv6",
+                            value = dualStackIp?.ipv6 ?: if (isDualStackLoading) "Checking..." else (dualStackIp?.ipv6Status ?: "Unavailable"),
+                            monospace = true
+                        )
                     }
                 }
             }

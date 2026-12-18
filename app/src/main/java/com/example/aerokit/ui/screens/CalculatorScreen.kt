@@ -2,6 +2,7 @@ package com.example.aerokit.ui.screens
 
 import android.annotation.SuppressLint
 import android.view.ViewGroup
+import android.webkit.JavascriptInterface
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -26,8 +27,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.aerokit.data.FavoritesRepository
 import com.example.aerokit.ui.components.AeroTopBar
 import com.example.aerokit.ui.icons.AeroTool
+import com.example.aerokit.ui.theme.AeroHaptics
 import com.example.aerokit.ui.theme.AeroThemeTokens
 import com.example.aerokit.ui.theme.LocalAeroDarkTheme
+
+private class CalcHapticsBridge(private val context: android.content.Context) {
+    @JavascriptInterface
+    fun triggerKeyFeedback(isPrimary: Boolean) {
+        if (isPrimary) {
+            AeroHaptics.click(context)
+        } else {
+            AeroHaptics.tick(context)
+        }
+    }
+}
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -108,6 +121,11 @@ fun CalculatorScreen(
                         settings.apply {
                             javaScriptEnabled = true
                             domStorageEnabled = true
+                            allowContentAccess = false
+                            @Suppress("DEPRECATION")
+                            allowFileAccessFromFileURLs = false
+                            @Suppress("DEPRECATION")
+                            allowUniversalAccessFromFileURLs = false
                             loadWithOverviewMode = true
                             useWideViewPort = true
                             setSupportZoom(false)
@@ -116,7 +134,20 @@ fun CalculatorScreen(
                             cacheMode = WebSettings.LOAD_DEFAULT
                         }
 
+                        addJavascriptInterface(
+                            CalcHapticsBridge(ctx.applicationContext),
+                            "AeroCalcHaptics"
+                        )
+
                         webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(
+                                view: WebView?,
+                                request: android.webkit.WebResourceRequest?
+                            ): Boolean {
+                                val url = request?.url?.toString().orEmpty()
+                                return !url.startsWith("file:///android_asset/")
+                            }
+
                             override fun onPageFinished(view: WebView?, url: String?) {
                                 super.onPageFinished(view, url)
                                 view?.setBackgroundColor(bgInt)

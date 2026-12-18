@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.updateAll
 import com.example.aerokit.data.WidgetDataRepository
 import com.example.aerokit.widgets.glance.*
 
@@ -52,6 +53,7 @@ class PomodoroActionCallback : ActionCallback {
             WidgetDataRepository.togglePomodoro(context)
         }
         PomodoroGlanceWidget().update(context, glanceId)
+        CountdownTimerGlanceWidget().updateAll(context)
     }
 
     companion object {

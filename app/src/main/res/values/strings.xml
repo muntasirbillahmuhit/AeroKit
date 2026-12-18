@@ -48,5 +48,11 @@
     <string name="widget_storage_desc">Device storage used, available, and total capacity</string>
     <string name="widget_network_label">AeroKit: Network</string>
     <string name="widget_network_desc">Active network transport, status, and local IP info</string>
+
+    <!-- Network & Connectivity Center -->
+    <string name="network_wifi_permission_rationale">Android requires location or nearby Wi-Fi permission to read connected SSID/BSSID and scan nearby networks. AeroKit never tracks or uploads your location.</string>
+    <string name="network_speed_test_disclaimer">Powered by public LibreSpeed measurement nodes. Running repeated tests consumes mobile or Wi-Fi data bandwidth.</string>
+    <string name="network_ping_icmp_note">Uses ICMP echo when permitted by the OS, falling back to TCP connect RTT on ports 443/80 on restricted Android builds.</string>
+    <string name="network_monitor_foreground_note">Monitors live connectivity changes only while active on screen to comply with Android background execution limits.</string>
 </resources>
 

@@ -431,11 +431,11 @@ private fun CompactHomeTopBar(
                     )
                 }
                 Text(
-                    text = "$toolCount PRECISION UTILITIES",
+                    text = "$toolCount UTILITIES // READY",
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = AeroMonoFontFamily,
-                        fontSize = 10.sp,
-                        letterSpacing = 0.8.sp
+                        fontSize = 9.5.sp,
+                        letterSpacing = 1.sp
                     ),
                     color = palette.textSecondary,
                     maxLines = 1
@@ -506,17 +506,29 @@ private fun CompactQuickToolCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.height(1.dp))
-            Text(
-                text = tool.shortSubtitle,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = AeroMonoFontFamily,
-                    fontSize = 10.5.sp
-                ),
-                color = palette.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(3.5.dp)
+                        .clip(CircleShape)
+                        .background(palette.accent)
+                )
+                Text(
+                    text = tool.shortSubtitle.uppercase(),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = AeroMonoFontFamily,
+                        fontSize = 9.5.sp,
+                        letterSpacing = 0.5.sp
+                    ),
+                    color = palette.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -37,6 +38,7 @@ import com.example.aerokit.ui.components.AeroCard
 import com.example.aerokit.ui.components.AeroChip
 import com.example.aerokit.ui.components.AeroDivider
 import com.example.aerokit.ui.icons.AeroTool
+import com.example.aerokit.ui.theme.AeroHaptics
 import com.example.aerokit.ui.theme.AeroMonoFontFamily
 import com.example.aerokit.ui.theme.AeroThemeTokens
 import java.util.Calendar
@@ -46,6 +48,7 @@ private val BASIC_CALC_OPERATORS = setOf("÷", "×", "-", "+", "%")
 
 @Composable
 fun BasicCalculatorScreen(onBackClick: () -> Unit) {
+    val context = LocalContext.current
     val palette = AeroThemeTokens.palette
     var expression by rememberSaveable { mutableStateOf("") }
     var result by rememberSaveable { mutableStateOf("0") }
@@ -185,7 +188,14 @@ fun BasicCalculatorScreen(onBackClick: () -> Unit) {
                             }
 
                             Button(
-                                onClick = { onKey(key) },
+                                onClick = {
+                                    if (isOperator || isClear) {
+                                        AeroHaptics.tick(context)
+                                    } else {
+                                        AeroHaptics.click(context)
+                                    }
+                                    onKey(key)
+                                },
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(60.dp),

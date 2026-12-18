@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -58,6 +59,7 @@ import com.example.aerokit.ui.components.AeroSlider
 import com.example.aerokit.ui.icons.AeroActionIcon
 import com.example.aerokit.ui.icons.AeroTool
 import com.example.aerokit.ui.icons.AeroVectors
+import com.example.aerokit.ui.theme.AeroHaptics
 import com.example.aerokit.ui.theme.AeroMonoFontFamily
 import com.example.aerokit.ui.theme.AeroThemeTokens
 import kotlinx.coroutines.delay
@@ -597,6 +599,7 @@ private fun PasswordOptionSwitch(
     testTag: String,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val context = LocalContext.current
     val palette = AeroThemeTokens.palette
     Row(
         modifier = Modifier
@@ -619,7 +622,10 @@ private fun PasswordOptionSwitch(
         }
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = {
+                AeroHaptics.tick(context)
+                onCheckedChange(it)
+            },
             modifier = Modifier.testTag(testTag),
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,

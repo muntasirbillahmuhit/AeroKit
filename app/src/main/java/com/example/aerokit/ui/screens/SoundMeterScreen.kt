@@ -233,6 +233,7 @@ fun SoundMeterScreen(onBackClick: () -> Unit) {
                 val shortBuffer = ShortArray(readChunkSize)
                 var smoothed = rawCurrentDb
                 var hasFirst = sampleCount > 0
+                var lastUiEmitMs = 0L
 
                 while (isActive) {
                     val read = recorder.read(shortBuffer, 0, shortBuffer.size)
@@ -242,13 +243,17 @@ fun SoundMeterScreen(onBackClick: () -> Unit) {
                         smoothed = if (hasFirst) smoothDecibels(smoothed, instantDb, 0.30f) else instantDb
                         hasFirst = true
 
-                        withContext(Dispatchers.Main) {
-                            rawCurrentDb = smoothed
-                            rawMinDb = minOf(rawMinDb ?: smoothed, smoothed)
-                            rawMaxDb = maxOf(rawMaxDb ?: smoothed, smoothed)
-                            rawSumDb += smoothed.toDouble()
-                            sampleCount += 1
-                            rawHistory = (rawHistory + smoothed).takeLast(64)
+                        val nowMs = android.os.SystemClock.elapsedRealtime()
+                        if (lastUiEmitMs == 0L || (nowMs - lastUiEmitMs) >= 75L) {
+                            lastUiEmitMs = nowMs
+                            withContext(Dispatchers.Main) {
+                                rawCurrentDb = smoothed
+                                rawMinDb = minOf(rawMinDb ?: smoothed, smoothed)
+                                rawMaxDb = maxOf(rawMaxDb ?: smoothed, smoothed)
+                                rawSumDb += smoothed.toDouble()
+                                sampleCount += 1
+                                rawHistory = (rawHistory + smoothed).takeLast(64)
+                            }
                         }
                     } else if (read < 0) {
                         withContext(Dispatchers.Main) {
@@ -432,7 +437,7 @@ fun SoundMeterScreen(onBackClick: () -> Unit) {
                                         modifier = Modifier.testTag("sound_meter_db_readout")
                                     )
                                     Text(
-                                        text = "dB SPL (est.)",
+                                        text = if (calibrationOffsetDb != 0f) "dB SPL (calibrated)" else "est. dB (uncalibrated)",
                                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = AeroMonoFontFamily),
                                         color = palette.textSecondary
                                     )
@@ -576,6 +581,11 @@ fun SoundMeterScreen(onBackClick: () -> Unit) {
                         valueRange = -15f..15f,
                         useAccent = calibrationOffsetDb != 0f,
                         modifier = Modifier.testTag("sound_meter_calibration_slider")
+                    )
+                    Text(
+                        text = "Phone microphones are not factory-calibrated SPL instruments. Default values estimate relative loudness around 94 dBFS; match against a reference meter to calibrate.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textSecondary
                     )
                     if (calibrationOffsetDb != 0f) {
                         TextButton(

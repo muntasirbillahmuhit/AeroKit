@@ -388,8 +388,9 @@ fun CompassScreen(onBackClick: () -> Unit) {
                                 accent = magColor,
                                 modifier = Modifier.weight(1f)
                             )
-                            val targetLabel = if (lockedHeadingDeg != null) {
-                                val lockedRounded = lockedHeadingDeg!!.roundToInt() % 360
+                            val currentLock = lockedHeadingDeg
+                            val targetLabel = if (currentLock != null) {
+                                val lockedRounded = currentLock.roundToInt() % 360
                                 "Target ${lockedRounded}°"
                             } else {
                                 "Bearing Lock"
@@ -412,7 +413,8 @@ fun CompassScreen(onBackClick: () -> Unit) {
                             )
                         }
 
-                        if (lockedHeadingDeg == null) {
+                        val activeLock = lockedHeadingDeg
+                        if (activeLock == null) {
                             AeroPrimaryButton(
                                 onClick = { lockedHeadingDeg = azimuthDeg },
                                 modifier = Modifier
@@ -428,7 +430,7 @@ fun CompassScreen(onBackClick: () -> Unit) {
                                     .fillMaxWidth()
                                     .testTag("compass_lock_bearing_button")
                             ) {
-                                Text("Clear Bearing Lock (${lockedHeadingDeg!!.roundToInt() % 360}°)")
+                                Text("Clear Bearing Lock (${activeLock.roundToInt() % 360}°)")
                             }
                         }
                     }

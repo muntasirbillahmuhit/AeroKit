@@ -5,6 +5,8 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import com.google.gson.annotations.SerializedName
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
@@ -199,6 +201,24 @@ object IpInfoRepository {
             .create(IpifyService::class.java)
     }
 
+    private val ipifyV4Service: IpifyService by lazy {
+        Retrofit.Builder()
+            .baseUrl("https://api.ipify.org/")
+            .client(okHttpClient)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(IpifyService::class.java)
+    }
+
+    private val ipifyV6Service: IpifyService by lazy {
+        Retrofit.Builder()
+            .baseUrl("https://api6.ipify.org/")
+            .client(okHttpClient)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(IpifyService::class.java)
+    }
+
     private val ipv4Regex = Regex(
         "^((25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.){3}(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)$"
     )
@@ -350,7 +370,12 @@ object IpInfoRepository {
                     ipWhoIsService.getIpInfo(cleanedIp)
                 }
                 val mapped = mapIpWhoIsResponse(resp)
-                if (mapped.isSuccess) return@withContext mapped
+                if (mapped.isSuccess) {
+                    if (cleanedIp == null) {
+                        mapped.getOrNull()?.let { NetworkDiagnosticsSessionStore.updatePublicIp(it) }
+                    }
+                    return@withContext mapped
+                }
                 if (cleanedIp != null && resp.success == false && !resp.message.isNullOrBlank()) {
                     return@withContext mapped
                 }
@@ -366,7 +391,12 @@ object IpInfoRepository {
                     ipInfoIoService.getIpInfo(cleanedIp)
                 }
                 val mapped = mapIpInfoIoResponse(resp)
-                if (mapped.isSuccess) return@withContext mapped
+                if (mapped.isSuccess) {
+                    if (cleanedIp == null) {
+                        mapped.getOrNull()?.let { NetworkDiagnosticsSessionStore.updatePublicIp(it) }
+                    }
+                    return@withContext mapped
+                }
             } catch (e: Exception) {
                 if (cleanedIp != null) {
                     return@withContext Result.failure(
@@ -380,13 +410,13 @@ object IpInfoRepository {
                 try {
                     val ip = ipifyService.getOwnIp().ip?.takeIf { it.isNotBlank() }
                     if (ip != null) {
-                        return@withContext Result.success(
-                            IpLookupDetails(
-                                ip = ip,
-                                ipVersion = inferIpVersion(ip),
-                                providerName = "ipify.org"
-                            )
+                        val details = IpLookupDetails(
+                            ip = ip,
+                            ipVersion = inferIpVersion(ip),
+                            providerName = "ipify.org"
                         )
+                        NetworkDiagnosticsSessionStore.updatePublicIp(details)
+                        return@withContext Result.success(details)
                     }
                 } catch (_: Exception) {}
             }
@@ -395,6 +425,29 @@ object IpInfoRepository {
                 IllegalStateException("Unable to reach IP lookup service. Check your internet connection.")
             )
         }
+
+    suspend fun fetchDualStackPublicIps(): DualStackPublicIpResult = withContext(Dispatchers.IO) {
+        coroutineScope {
+            val v4Deferred = async {
+                runCatching { ipifyV4Service.getOwnIp().ip?.takeIf { it.isNotBlank() && !it.contains(':') } }
+                    .getOrNull()
+            }
+            val v6Deferred = async {
+                runCatching { ipifyV6Service.getOwnIp().ip?.takeIf { it.isNotBlank() && it.contains(':') } }
+                    .getOrNull()
+            }
+            val v4 = v4Deferred.await()
+            val v6 = v6Deferred.await()
+            val result = DualStackPublicIpResult(
+                ipv4 = v4,
+                ipv6 = v6,
+                ipv4Status = if (v4 != null) "Available" else "Unavailable",
+                ipv6Status = if (v6 != null) "Available" else "Unavailable (IPv4-only route or offline)"
+            )
+            NetworkDiagnosticsSessionStore.updateDualStackIp(result)
+            result
+        }
+    }
 
     fun readDeviceNetworkSnapshot(context: Context): DeviceNetworkSnapshot {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager

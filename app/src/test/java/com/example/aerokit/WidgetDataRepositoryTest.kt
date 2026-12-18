@@ -114,6 +114,14 @@ class WidgetDataRepositoryTest {
 
     @Test
     fun testStorageAndNetworkTelemetry() {
+        // Unshadowed/zero-block StatFs reports honest unavailable state rather than fake hardcoded numbers
+        val unavailableStorage = WidgetDataRepository.getDetailedStorageInfo()
+        assertEquals(0L, unavailableStorage.totalGb)
+        assertEquals("Unavailable", unavailableStorage.formattedTotal)
+
+        // When valid filesystem blocks are exposed by Android/ShadowStatFs, real metrics are computed
+        val dataPath = android.os.Environment.getDataDirectory().path
+        org.robolectric.shadows.ShadowStatFs.registerStats(dataPath, 16_000_000, 8_000_000, 8_000_000)
         val storage = WidgetDataRepository.getDetailedStorageInfo()
         assertTrue(storage.totalGb >= 1L)
         assertTrue(storage.usedPercentage in 0..100)
@@ -209,8 +217,8 @@ class WidgetDataRepositoryTest {
             Context.MODE_PRIVATE
         ).edit().clear().apply()
 
-        val provider = com.example.aerokit.widgets.providers.StopwatchAppWidgetProvider()
-        provider.onReceive(
+        val receiver = com.example.aerokit.widgets.providers.StopwatchControlReceiver()
+        receiver.onReceive(
             context,
             android.content.Intent(com.example.aerokit.widgets.providers.StopwatchAppWidgetProvider.ACTION_START)
         )
@@ -224,11 +232,27 @@ class WidgetDataRepositoryTest {
         com.example.aerokit.widgets.providers.StopwatchAppWidgetProvider.resetRunningAfterReboot(context)
         assertFalse(prefs.getBoolean("is_running", false))
 
-        provider.onReceive(
+        receiver.onReceive(
             context,
             android.content.Intent(com.example.aerokit.widgets.providers.StopwatchAppWidgetProvider.ACTION_RESET)
         )
         assertFalse(prefs.getBoolean("is_running", false))
         assertEquals(0L, prefs.getLong("elapsed_time", -1L))
+    }
+
+    @Test
+    fun testStopwatchProviderRejectsExternalControlBroadcast() {
+        val prefs = context.getSharedPreferences(
+            com.example.aerokit.widgets.providers.StopwatchAppWidgetProvider.PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+        prefs.edit().clear().apply()
+
+        val exportedProvider = com.example.aerokit.widgets.providers.StopwatchAppWidgetProvider()
+        exportedProvider.onReceive(
+            context,
+            android.content.Intent(com.example.aerokit.widgets.providers.StopwatchAppWidgetProvider.ACTION_START)
+        )
+        assertFalse(prefs.getBoolean("is_running", false))
     }
 }

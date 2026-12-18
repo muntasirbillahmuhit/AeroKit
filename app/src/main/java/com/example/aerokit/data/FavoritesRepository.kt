@@ -1,6 +1,7 @@
 package com.example.aerokit.data
 
 import android.content.Context
+import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -101,7 +102,8 @@ object FavoritesRepository {
                     }
                 }
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("FavoritesRepository", "Failed to parse saved favorites JSON", e)
             emptyList()
         }
     }

@@ -23,11 +23,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.aerokit.ui.icons.AeroNavigationIcon
+import com.example.aerokit.ui.theme.AeroHaptics
 import com.example.aerokit.ui.theme.AeroThemeTokens
 
 data class AeroNavItem(
@@ -44,6 +46,7 @@ fun AeroBottomBar(
     onNavigate: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val palette = AeroThemeTokens.palette
     Column(
         modifier = modifier
@@ -71,7 +74,14 @@ fun AeroBottomBar(
                         modifier = Modifier
                             .weight(1f)
                             .minimumInteractiveComponentSize()
-                            .clickable { onNavigate(item.route) }
+                            .clickable {
+                                if (selected) {
+                                    AeroHaptics.tick(context)
+                                } else {
+                                    AeroHaptics.click(context)
+                                }
+                                onNavigate(item.route)
+                            }
                             .padding(vertical = 4.dp)
                             .testTag("bottom_nav_${item.route}"),
                         horizontalAlignment = Alignment.CenterHorizontally,

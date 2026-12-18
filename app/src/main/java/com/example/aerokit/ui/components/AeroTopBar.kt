@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.example.aerokit.ui.icons.AeroTool
 import com.example.aerokit.ui.icons.AeroToolIcon
 import com.example.aerokit.ui.icons.AeroVectors
+import com.example.aerokit.ui.theme.AeroHaptics
 import com.example.aerokit.ui.theme.AeroMonoFontFamily
 import com.example.aerokit.ui.theme.AeroThemeTokens
 
@@ -46,6 +48,7 @@ fun AeroTopBar(
     showBottomDivider: Boolean = true,
     actions: (@Composable RowScope.() -> Unit)? = null
 ) {
+    val context = LocalContext.current
     val palette = AeroThemeTokens.palette
     Column(
         modifier = modifier
@@ -62,7 +65,10 @@ fun AeroTopBar(
         ) {
             if (onBackClick != null) {
                 IconButton(
-                    onClick = onBackClick,
+                    onClick = {
+                        AeroHaptics.click(context)
+                        onBackClick()
+                    },
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .testTag("top_bar_back_button")
@@ -131,7 +137,10 @@ fun AeroTopBar(
                 }
                 if (isFavorite != null && onToggleFavorite != null) {
                     IconButton(
-                        onClick = onToggleFavorite,
+                        onClick = {
+                            AeroHaptics.tick(context)
+                            onToggleFavorite()
+                        },
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .testTag("top_bar_favorite_button")

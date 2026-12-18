@@ -10,10 +10,14 @@ import android.os.Environment
 import android.os.StatFs
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.util.Log
 import androidx.glance.appwidget.updateAll
 import com.example.aerokit.widgets.glance.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -99,7 +103,8 @@ object WidgetDataRepository {
                     )
                 )
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "Corrupted todo list JSON; resetting view to defaults", e)
             return defaultTodos()
         }
         return list
@@ -164,7 +169,8 @@ object WidgetDataRepository {
                     )
                 )
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "Corrupted notes JSON; resetting view to defaults", e)
             return defaultNotes()
         }
         return list
@@ -342,9 +348,14 @@ object WidgetDataRepository {
             val batteryStatus = context.registerReceiver(null, ifilter)
             val level = batteryStatus?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
             val scale = batteryStatus?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
-            if (level >= 0 && scale > 0) ((level.toFloat() / scale.toFloat()) * 100).toInt() else 85
-        } catch (_: Exception) {
-            85
+            if (level >= 0 && scale > 0) {
+                ((level.toFloat() / scale.toFloat()) * 100).toInt().coerceIn(0, 100)
+            } else {
+                -1
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Unable to read battery level", e)
+            -1
         }
     }
 
@@ -354,7 +365,8 @@ object WidgetDataRepository {
             val batteryStatus = context.registerReceiver(null, ifilter)
             val status = batteryStatus?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
             status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "Unable to read charging state", e)
             false
         }
     }
@@ -364,12 +376,17 @@ object WidgetDataRepository {
             val stat = StatFs(Environment.getDataDirectory().path)
             val bytesAvailable = stat.availableBlocksLong * stat.blockSizeLong
             val bytesTotal = stat.blockCountLong * stat.blockSizeLong
-            val availGb = bytesAvailable / (1024 * 1024 * 1024)
-            val totalGb = bytesTotal / (1024 * 1024 * 1024)
-            val usedGb = totalGb - availGb
-            "$usedGb GB / $totalGb GB" to "${((usedGb.toDouble() / totalGb.coerceAtLeast(1)) * 100).toInt()}%"
-        } catch (_: Exception) {
-            "28 GB / 64 GB" to "44%"
+            if (bytesTotal <= 0L) return "Unavailable" to "—"
+            val gb = 1024L * 1024L * 1024L
+            val availGb = bytesAvailable / gb
+            val totalGb = (bytesTotal / gb).coerceAtLeast(1L)
+            val usedGb = (totalGb - availGb).coerceAtLeast(0L)
+            val pct = (((bytesTotal - bytesAvailable).coerceAtLeast(0L).toDouble() / bytesTotal.toDouble()) * 100)
+                .toInt().coerceIn(0, 100)
+            "$usedGb GB / $totalGb GB" to "$pct%"
+        } catch (e: Exception) {
+            Log.w(TAG, "Unable to read storage stats", e)
+            "Unavailable" to "—"
         }
     }
 
@@ -377,12 +394,15 @@ object WidgetDataRepository {
         return try {
             val mi = ActivityManager.MemoryInfo()
             val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-            am?.getMemoryInfo(mi)
+                ?: return "Unavailable"
+            am.getMemoryInfo(mi)
+            if (mi.totalMem <= 0L) return "Unavailable"
             val availGb = mi.availMem / (1024 * 1024 * 1024.0)
             val totalGb = mi.totalMem / (1024 * 1024 * 1024.0)
-            String.format(java.util.Locale.US, "%.1f / %.1f GB", totalGb - availGb, totalGb)
-        } catch (_: Exception) {
-            "3.2 / 6.0 GB"
+            String.format(java.util.Locale.US, "%.1f / %.1f GB", (totalGb - availGb).coerceAtLeast(0.0), totalGb)
+        } catch (e: Exception) {
+            Log.w(TAG, "Unable to read memory info", e)
+            "Unavailable"
         }
     }
 
@@ -390,6 +410,9 @@ object WidgetDataRepository {
         return try {
             val stat = StatFs(Environment.getDataDirectory().path)
             val bytesTotal = stat.blockCountLong * stat.blockSizeLong
+            if (bytesTotal <= 0L) {
+                return StorageData(0L, 0L, 0L, 0, "Unavailable", "Unavailable", "Unavailable")
+            }
             val bytesAvailable = stat.availableBlocksLong * stat.blockSizeLong
             val bytesUsed = (bytesTotal - bytesAvailable).coerceAtLeast(0L)
             val gb = 1024L * 1024L * 1024L
@@ -406,8 +429,9 @@ object WidgetDataRepository {
                 formattedUsed = "$usedGb GB",
                 formattedFree = "$freeGb GB"
             )
-        } catch (_: Exception) {
-            StorageData(64L, 28L, 36L, 44, "64 GB", "28 GB", "36 GB")
+        } catch (e: Exception) {
+            Log.w(TAG, "Unable to read detailed storage info", e)
+            StorageData(0L, 0L, 0L, 0, "Unavailable", "Unavailable", "Unavailable")
         }
     }
 
@@ -569,7 +593,9 @@ object WidgetDataRepository {
             WeatherGlanceWidget().updateAll(context)
             QuickShortcutsGlanceWidget().updateAll(context)
             UniversalConfigurableGlanceWidget().updateAll(context)
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to update Glance widgets", e)
+        }
 
         try {
             val mgr = AppWidgetManager.getInstance(context)
@@ -589,12 +615,24 @@ object WidgetDataRepository {
                     context.sendBroadcast(intent)
                 }
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to broadcast AppWidget updates", e)
+        }
     }
 
+    private const val TAG = "WidgetDataRepository"
+    private val widgetRefreshScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val refreshLock = Any()
+    private var pendingRefreshJob: Job? = null
+
     fun notifyWidgetsChanged(context: Context) {
-        CoroutineScope(Dispatchers.IO).launch {
-            refreshAllWidgetsSuspend(context)
+        val appContext = context.applicationContext ?: context
+        synchronized(refreshLock) {
+            pendingRefreshJob?.cancel()
+            pendingRefreshJob = widgetRefreshScope.launch {
+                delay(120L)
+                refreshAllWidgetsSuspend(appContext)
+            }
         }
     }
 }

@@ -25,8 +25,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.aerokit.ui.theme.AeroHaptics
 import com.example.aerokit.ui.theme.AeroThemeTokens
 import com.example.aerokit.ui.theme.LocalAeroDarkTheme
 import com.example.aerokit.ui.theme.LocalAeroReducedMotion
@@ -49,8 +51,8 @@ enum class AeroCategory(
     CALCULATOR(
         id = "calculator",
         title = "Calculators",
-        lightStart = Color(0xFFEBEBE8),
-        lightEnd = Color(0xFFEBEBE8),
+        lightStart = Color(0xFFEBEBEB),
+        lightEnd = Color(0xFFEBEBEB),
         darkStart = Color(0xFF242424),
         darkEnd = Color(0xFF242424),
         lightTint = Color(0xFF111111),
@@ -60,8 +62,8 @@ enum class AeroCategory(
     CONVERTER(
         id = "converter",
         title = "Converters",
-        lightStart = Color(0xFFEBEBE8),
-        lightEnd = Color(0xFFEBEBE8),
+        lightStart = Color(0xFFEBEBEB),
+        lightEnd = Color(0xFFEBEBEB),
         darkStart = Color(0xFF242424),
         darkEnd = Color(0xFF242424),
         lightTint = Color(0xFF111111),
@@ -71,8 +73,8 @@ enum class AeroCategory(
     PRODUCTIVITY(
         id = "productivity",
         title = "Productivity",
-        lightStart = Color(0xFFEBEBE8),
-        lightEnd = Color(0xFFEBEBE8),
+        lightStart = Color(0xFFEBEBEB),
+        lightEnd = Color(0xFFEBEBEB),
         darkStart = Color(0xFF242424),
         darkEnd = Color(0xFF242424),
         lightTint = Color(0xFF111111),
@@ -82,8 +84,8 @@ enum class AeroCategory(
     TEXT(
         id = "text",
         title = "Text Tools",
-        lightStart = Color(0xFFEBEBE8),
-        lightEnd = Color(0xFFEBEBE8),
+        lightStart = Color(0xFFEBEBEB),
+        lightEnd = Color(0xFFEBEBEB),
         darkStart = Color(0xFF242424),
         darkEnd = Color(0xFF242424),
         lightTint = Color(0xFF111111),
@@ -93,8 +95,8 @@ enum class AeroCategory(
     IMAGE(
         id = "image",
         title = "Image Tools",
-        lightStart = Color(0xFFEBEBE8),
-        lightEnd = Color(0xFFEBEBE8),
+        lightStart = Color(0xFFEBEBEB),
+        lightEnd = Color(0xFFEBEBEB),
         darkStart = Color(0xFF242424),
         darkEnd = Color(0xFF242424),
         lightTint = Color(0xFF111111),
@@ -104,8 +106,8 @@ enum class AeroCategory(
     PDF(
         id = "pdf",
         title = "PDF Tools",
-        lightStart = Color(0xFFEBEBE8),
-        lightEnd = Color(0xFFEBEBE8),
+        lightStart = Color(0xFFEBEBEB),
+        lightEnd = Color(0xFFEBEBEB),
         darkStart = Color(0xFF242424),
         darkEnd = Color(0xFF242424),
         lightTint = Color(0xFF111111),
@@ -115,8 +117,8 @@ enum class AeroCategory(
     NETWORK(
         id = "network",
         title = "Network",
-        lightStart = Color(0xFFEBEBE8),
-        lightEnd = Color(0xFFEBEBE8),
+        lightStart = Color(0xFFEBEBEB),
+        lightEnd = Color(0xFFEBEBEB),
         darkStart = Color(0xFF242424),
         darkEnd = Color(0xFF242424),
         lightTint = Color(0xFF111111),
@@ -126,8 +128,8 @@ enum class AeroCategory(
     DEVELOPER(
         id = "developer",
         title = "Developer Tools",
-        lightStart = Color(0xFFEBEBE8),
-        lightEnd = Color(0xFFEBEBE8),
+        lightStart = Color(0xFFEBEBEB),
+        lightEnd = Color(0xFFEBEBEB),
         darkStart = Color(0xFF242424),
         darkEnd = Color(0xFF242424),
         lightTint = Color(0xFF111111),
@@ -137,8 +139,8 @@ enum class AeroCategory(
     SYSTEM(
         id = "system",
         title = "Device & System",
-        lightStart = Color(0xFFEBEBE8),
-        lightEnd = Color(0xFFEBEBE8),
+        lightStart = Color(0xFFEBEBEB),
+        lightEnd = Color(0xFFEBEBEB),
         darkStart = Color(0xFF242424),
         darkEnd = Color(0xFF242424),
         lightTint = Color(0xFF111111),
@@ -203,6 +205,11 @@ enum class AeroTool(
     WEATHER("weather", "Weather", AeroCategory.PRODUCTIVITY, AeroVectors.Weather),
     NETWORK_TOOLS("network_tools", "Network Tools", AeroCategory.NETWORK, AeroVectors.NetworkTools),
     SPEED_TEST("speed_test", "Internet Speed Test", AeroCategory.NETWORK, AeroVectors.SpeedTest),
+    WIFI_ANALYZER("wifi_analyzer", "Wi-Fi Analyzer", AeroCategory.NETWORK, AeroVectors.WifiAnalyzer),
+    PING_TEST("ping_test", "Ping Test", AeroCategory.NETWORK, AeroVectors.PingTest),
+    DNS_LOOKUP("dns_lookup", "DNS Lookup", AeroCategory.NETWORK, AeroVectors.DnsLookup),
+    CONNECTION_MONITOR("connection_monitor", "Connection Monitor", AeroCategory.NETWORK, AeroVectors.ConnectionMonitor),
+    NETWORK_REPORT("network_report", "Network Report", AeroCategory.NETWORK, AeroVectors.NetworkReport),
 
     TEXT_TOOLS("text_tools", "Text Tools", AeroCategory.TEXT, AeroVectors.TextTools),
     IMAGE_TOOLS("image_tools", "Image Tools", AeroCategory.IMAGE, AeroVectors.ImageTools),
@@ -247,7 +254,12 @@ enum class AeroTool(
                 "device" in lower -> DEVICE_INFO
                 "weather" in lower -> WEATHER
                 "speed" in lower -> SPEED_TEST
-                "ip" in lower || "wi-fi" in lower || "wifi" in lower || "ping" in lower || "network" in lower -> NETWORK_TOOLS
+                "wi-fi" in lower || "wifi" in lower -> WIFI_ANALYZER
+                "ping" in lower -> PING_TEST
+                "dns" in lower -> DNS_LOOKUP
+                "monitor" in lower -> CONNECTION_MONITOR
+                "report" in lower && categoryId.equals("network", ignoreCase = true) -> NETWORK_REPORT
+                "ip" in lower || "network" in lower -> NETWORK_TOOLS
                 "color" in lower -> COLOR_PICKER
                 "image" in lower -> IMAGE_TOOLS
                 "pdf" in lower -> PDF_TOOLS
@@ -454,11 +466,16 @@ fun AeroActionIcon(
     modifier: Modifier = Modifier,
     size: Dp = 20.dp,
     tint: Color = AeroThemeTokens.palette.textPrimary,
+    enableHaptics: Boolean = true,
     onClick: (() -> Unit)? = null
 ) {
+    val context = LocalContext.current
     if (onClick != null) {
         IconButton(
-            onClick = onClick,
+            onClick = {
+                if (enableHaptics) AeroHaptics.click(context)
+                onClick()
+            },
             modifier = modifier.minimumInteractiveComponentSize()
         ) {
             Icon(

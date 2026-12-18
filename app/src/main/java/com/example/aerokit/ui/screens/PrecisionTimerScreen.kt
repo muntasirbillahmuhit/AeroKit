@@ -2,8 +2,10 @@ package com.example.aerokit.ui.screens
 
 import android.Manifest
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -55,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.aerokit.data.AeroReportExporter
 import com.example.aerokit.data.PrecisionTimerEngine
 import com.example.aerokit.data.StopwatchLap
 import com.example.aerokit.data.computeLapStatistics
@@ -65,8 +68,10 @@ import com.example.aerokit.ui.components.AeroCard
 import com.example.aerokit.ui.components.AeroChip
 import com.example.aerokit.ui.components.AeroDivider
 import com.example.aerokit.ui.components.AeroPrimaryButton
+import com.example.aerokit.ui.components.AeroReportExportDialog
 import com.example.aerokit.ui.components.AeroSecondaryButton
 import com.example.aerokit.ui.icons.AeroTool
+import com.example.aerokit.ui.theme.AeroHaptics
 import com.example.aerokit.ui.theme.AeroMonoFontFamily
 import com.example.aerokit.ui.theme.AeroThemeTokens
 import kotlinx.coroutines.delay
@@ -86,6 +91,7 @@ fun PrecisionTimerScreen(
     val palette = AeroThemeTokens.palette
 
     var activeTab by rememberSaveable { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
+    var showLapExportDialog by remember { mutableStateOf(false) }
 
     val stopwatchState by PrecisionTimerEngine.stopwatchState.collectAsStateWithLifecycle()
     val countdownState by PrecisionTimerEngine.countdownState.collectAsStateWithLifecycle()
@@ -94,11 +100,26 @@ fun PrecisionTimerScreen(
     var hasNotificationPermission by remember {
         mutableStateOf(TimerAlarmNotifier.hasNotificationPermission(context))
     }
+    var canScheduleExactAlarms by remember {
+        mutableStateOf(TimerAlarmNotifier.canScheduleExactAlarms(context))
+    }
+
+    LaunchedEffect(context) {
+        PrecisionTimerEngine.ensureLoaded(context)
+        canScheduleExactAlarms = TimerAlarmNotifier.canScheduleExactAlarms(context)
+        hasNotificationPermission = TimerAlarmNotifier.hasNotificationPermission(context)
+    }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasNotificationPermission = granted
+    }
+
+    val exactAlarmSettingsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) {
+        canScheduleExactAlarms = TimerAlarmNotifier.canScheduleExactAlarms(context)
     }
 
     LaunchedEffect(stopwatchState.isRunning) {
@@ -128,6 +149,22 @@ fun PrecisionTimerScreen(
     }
 
     val lapStats = remember(stopwatchState.laps) { computeLapStatistics(stopwatchState.laps) }
+
+    if (showLapExportDialog && stopwatchState.laps.isNotEmpty()) {
+        val snapshotLaps = remember(showLapExportDialog) { stopwatchState.laps }
+        val snapshotTotalMs = remember(showLapExportDialog) { stopwatchState.currentElapsedMs(nowRealtimeMs) }
+        AeroReportExportDialog(
+            title = "Stopwatch Laps (${snapshotLaps.size})",
+            onDismissRequest = { showLapExportDialog = false },
+            generatePayload = { format ->
+                AeroReportExporter.generateStopwatchExport(
+                    laps = snapshotLaps,
+                    format = format,
+                    totalElapsedMs = snapshotTotalMs
+                )
+            }
+        )
+    }
 
     ToolScreenScaffold(
         title = screenTitle,
@@ -212,7 +249,7 @@ fun PrecisionTimerScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             AeroPrimaryButton(
-                                onClick = { PrecisionTimerEngine.toggleStopwatch() },
+                                onClick = { PrecisionTimerEngine.toggleStopwatch(context = context) },
                                 useAccent = stopwatchState.isRunning,
                                 modifier = Modifier
                                     .weight(1f)
@@ -221,7 +258,7 @@ fun PrecisionTimerScreen(
                                 Text(if (stopwatchState.isRunning) "Pause" else if (totalElapsed > 0L) "Resume" else "Start")
                             }
                             AeroSecondaryButton(
-                                onClick = { PrecisionTimerEngine.recordLap() },
+                                onClick = { PrecisionTimerEngine.recordLap(context = context) },
                                 enabled = totalElapsed > 0L,
                                 modifier = Modifier
                                     .weight(1f)
@@ -230,7 +267,7 @@ fun PrecisionTimerScreen(
                                 Text("Lap")
                             }
                             AeroSecondaryButton(
-                                onClick = { PrecisionTimerEngine.resetStopwatch() },
+                                onClick = { PrecisionTimerEngine.resetStopwatch(context = context) },
                                 enabled = totalElapsed > 0L || stopwatchState.laps.isNotEmpty(),
                                 modifier = Modifier
                                     .weight(1f)
@@ -265,26 +302,28 @@ fun PrecisionTimerScreen(
                                     ),
                                     color = palette.textSecondary
                                 )
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                     TextButton(
                                         onClick = {
+                                            AeroHaptics.click(context)
                                             clipboard.setText(AnnotatedString(buildLapExportText(stopwatchState.laps)))
-                                        }
+                                        },
+                                        modifier = Modifier.testTag("stopwatch_copy_laps_button")
                                     ) {
                                         Text("Copy", color = palette.textPrimary)
                                     }
                                     TextButton(
                                         onClick = {
-                                            try {
-                                                val intent = Intent(Intent.ACTION_SEND).apply {
-                                                    type = "text/plain"
-                                                    putExtra(Intent.EXTRA_TEXT, buildLapExportText(stopwatchState.laps))
-                                                }
-                                                context.startActivity(Intent.createChooser(intent, "Share Lap Splits"))
-                                            } catch (_: Exception) {}
-                                        }
+                                            AeroHaptics.click(context)
+                                            showLapExportDialog = true
+                                        },
+                                        modifier = Modifier.testTag("stopwatch_export_laps_button")
                                     ) {
-                                        Text("Share", color = palette.textPrimary)
+                                        Text(
+                                            text = "Export",
+                                            color = palette.accent,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
                                     }
                                 }
                             }
@@ -348,6 +387,46 @@ fun PrecisionTimerScreen(
                                     .testTag("grant_notification_permission_button")
                             ) {
                                 Text("Enable Notifications")
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !canScheduleExactAlarms) {
+                item {
+                    AeroCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = 16.dp,
+                        contentPadding = PaddingValues(16.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "Exact Background Alarms Disabled",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = palette.textPrimary
+                            )
+                            Text(
+                                text = "Android may delay background timer alerts during Doze mode unless exact alarms are allowed.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.textSecondary
+                            )
+                            AeroSecondaryButton(
+                                onClick = {
+                                    try {
+                                        val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                                            data = Uri.parse("package:${context.packageName}")
+                                        }
+                                        exactAlarmSettingsLauncher.launch(intent)
+                                    } catch (_: Exception) {
+                                        canScheduleExactAlarms = TimerAlarmNotifier.canScheduleExactAlarms(context)
+                                    }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("grant_exact_alarm_permission_button")
+                            ) {
+                                Text("Allow Exact Alarms")
                             }
                         }
                     }
@@ -618,7 +697,7 @@ fun PrecisionTimerScreen(
                                 AeroChip(
                                     label = tag,
                                     selected = countdownState.label == tag,
-                                    onClick = { PrecisionTimerEngine.updateCountdownLabel(tag) }
+                                    onClick = { PrecisionTimerEngine.updateCountdownLabel(tag, context) }
                                 )
                             }
                         }
@@ -627,21 +706,21 @@ fun PrecisionTimerScreen(
                             title = "Notification Alert",
                             subtitle = "High-priority completion alert in status bar",
                             checked = countdownState.showNotification,
-                            onCheckedChange = { PrecisionTimerEngine.updateAlarmPreferences(showNotification = it) }
+                            onCheckedChange = { PrecisionTimerEngine.updateAlarmPreferences(showNotification = it, context = context) }
                         )
                         AeroDivider()
                         AlarmOptionSwitchRow(
                             title = "Alarm Sound",
                             subtitle = "Play system alarm ringtone on completion",
                             checked = countdownState.playSound,
-                            onCheckedChange = { PrecisionTimerEngine.updateAlarmPreferences(playSound = it) }
+                            onCheckedChange = { PrecisionTimerEngine.updateAlarmPreferences(playSound = it, context = context) }
                         )
                         AeroDivider()
                         AlarmOptionSwitchRow(
                             title = "Vibration",
                             subtitle = "Haptic alert pulse when timer finishes",
                             checked = countdownState.vibrate,
-                            onCheckedChange = { PrecisionTimerEngine.updateAlarmPreferences(vibrate = it) }
+                            onCheckedChange = { PrecisionTimerEngine.updateAlarmPreferences(vibrate = it, context = context) }
                         )
                     }
                 }
@@ -898,6 +977,7 @@ private fun AlarmOptionSwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val context = LocalContext.current
     val palette = AeroThemeTokens.palette
     Row(
         modifier = Modifier
@@ -920,7 +1000,10 @@ private fun AlarmOptionSwitchRow(
         }
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = {
+                AeroHaptics.tick(context)
+                onCheckedChange(it)
+            },
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
                 checkedTrackColor = palette.accent,

@@ -73,7 +73,7 @@ object ToolRegistry {
             id = CATEGORY_NETWORK,
             category = AeroCategory.NETWORK,
             name = "Network",
-            description = "Check connection speed and inspect IP and transport info."
+            description = "Network dashboard, Wi-Fi analyzer, speed test, ping, DNS lookup, IP info, monitor, and reports."
         ),
         AeroCategoryInfo(
             id = CATEGORY_PRODUCTIVITY,
@@ -288,6 +288,24 @@ object ToolRegistry {
 
         // --- NETWORK ---
         AeroToolItem(
+            id = "network_dashboard",
+            name = "Network Dashboard",
+            description = "Live connection status, transport type, local IP, interfaces, Wi-Fi & cellular telemetry.",
+            categoryId = CATEGORY_NETWORK,
+            icon = AeroTool.NETWORK_TOOLS,
+            route = Screen.NetworkDashboard.route,
+            shortSubtitle = "Live connectivity hub"
+        ),
+        AeroToolItem(
+            id = "wifi_analyzer",
+            name = "Wi-Fi Analyzer",
+            description = "Inspect SSID, BSSID, frequency, channel, signal dBm, link speed, and nearby networks where permitted.",
+            categoryId = CATEGORY_NETWORK,
+            icon = AeroTool.WIFI_ANALYZER,
+            route = Screen.WifiAnalyzer.route,
+            shortSubtitle = "Channel & signal dBm"
+        ),
+        AeroToolItem(
             id = "speed_test",
             name = "Internet Speed Test",
             description = "Measure real download, upload, ping, jitter, and stability via LibreSpeed.",
@@ -297,13 +315,49 @@ object ToolRegistry {
             shortSubtitle = "LibreSpeed test"
         ),
         AeroToolItem(
+            id = "ping_test",
+            name = "Ping Test",
+            description = "Measure latency, jitter, and packet loss to any hostname or IP with ICMP & TCP probes.",
+            categoryId = CATEGORY_NETWORK,
+            icon = AeroTool.PING_TEST,
+            route = Screen.PingTest.route,
+            shortSubtitle = "RTT & packet loss"
+        ),
+        AeroToolItem(
+            id = "dns_lookup",
+            name = "DNS Lookup",
+            description = "Resolve IPv4 (A) and IPv6 (AAAA) DNS records and lookup latency for any domain.",
+            categoryId = CATEGORY_NETWORK,
+            icon = AeroTool.DNS_LOOKUP,
+            route = Screen.DnsLookup.route,
+            shortSubtitle = "A & AAAA records"
+        ),
+        AeroToolItem(
             id = "ip_info",
             name = "IP Information",
-            description = "Inspect active connection type, local IP, and public IP address.",
+            description = "Inspect active connection type, local IP, dual-stack public IPv4/IPv6, and geolocation.",
             categoryId = CATEGORY_NETWORK,
             icon = AeroTool.NETWORK_TOOLS,
             route = Screen.IpInfo.route,
-            shortSubtitle = "IP & transport"
+            shortSubtitle = "Public & local IP"
+        ),
+        AeroToolItem(
+            id = "connection_monitor",
+            name = "Connection Monitor",
+            description = "Track live connectivity changes and network switch history while active.",
+            categoryId = CATEGORY_NETWORK,
+            icon = AeroTool.CONNECTION_MONITOR,
+            route = Screen.ConnectionMonitor.route,
+            shortSubtitle = "Live transition log"
+        ),
+        AeroToolItem(
+            id = "network_report",
+            name = "Network Report",
+            description = "Generate and share consolidated network diagnostics with explicit privacy controls.",
+            categoryId = CATEGORY_NETWORK,
+            icon = AeroTool.NETWORK_REPORT,
+            route = Screen.NetworkReport.route,
+            shortSubtitle = "Export diagnostics"
         ),
 
         // --- PRODUCTIVITY ---

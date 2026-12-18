@@ -52,15 +52,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.aerokit.R
 import com.example.aerokit.data.FavoritesRepository
 import com.example.aerokit.data.SpeedTestHistoryRepository
 import com.example.aerokit.data.SpeedTestRecord
 import com.example.aerokit.ui.components.AeroCard
+import com.example.aerokit.ui.components.AeroDialog
+import com.example.aerokit.ui.components.AeroPrimaryButton
 import com.example.aerokit.ui.components.AeroTopBar
+import com.example.aerokit.ui.icons.AeroActionIcon
 import com.example.aerokit.ui.icons.AeroTool
 import com.example.aerokit.ui.icons.AeroVectors
 import com.example.aerokit.ui.theme.AeroMonoFontFamily
@@ -210,6 +215,7 @@ fun SpeedTestScreen(onBackClick: () -> Unit) {
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var isWebPageLoaded by remember { mutableStateOf(false) }
     var showHistory by rememberSaveable { mutableStateOf(false) }
+    var showInfoDialog by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         SpeedTestHistoryRepository.ensureLoaded(context)
@@ -269,6 +275,11 @@ fun SpeedTestScreen(onBackClick: () -> Unit) {
                 isFavorite = favoriteIds.contains("speed_test"),
                 onToggleFavorite = { FavoritesRepository.toggleFavorite(context, "speed_test") },
                 actions = {
+                    AeroActionIcon(
+                        vector = AeroVectors.Info,
+                        contentDescription = "Speed test limitations",
+                        onClick = { showInfoDialog = true }
+                    )
                     PinWidgetTopBarAction(tool = AeroTool.SPEED_TEST)
                     val historyBg = if (showHistory) palette.textPrimary else palette.surfaceSecondary
                     val historyFg = if (showHistory) {
@@ -331,6 +342,8 @@ fun SpeedTestScreen(onBackClick: () -> Unit) {
                             settings.apply {
                                 javaScriptEnabled = true
                                 domStorageEnabled = true
+                                allowFileAccess = false
+                                allowContentAccess = false
                                 useWideViewPort = true
                                 loadWithOverviewMode = true
                                 setSupportZoom(false)
@@ -358,6 +371,9 @@ fun SpeedTestScreen(onBackClick: () -> Unit) {
                                         return super.shouldInterceptRequest(view, request)
                                     }
                                     val assetName = uri.path?.trimStart('/') ?: return null
+                                    if (assetName !in setOf("speedtest.html", "speedtest.js", "speedtest_worker.js")) {
+                                        return null
+                                    }
                                     val mime = when {
                                         assetName.endsWith(".html") -> "text/html"
                                         assetName.endsWith(".js") -> "application/javascript"
@@ -421,6 +437,32 @@ fun SpeedTestScreen(onBackClick: () -> Unit) {
                             }
                         )
                     }
+                }
+            }
+        }
+
+        if (showInfoDialog) {
+            AeroDialog(onDismissRequest = { showInfoDialog = false }) {
+                Text(
+                    text = "SPEED TEST NOTES",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = AeroMonoFontFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = palette.textPrimary
+                )
+                Spacer(modifier = Modifier.size(8.dp))
+                Text(
+                    text = stringResource(R.string.network_speed_test_disclaimer),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.textSecondary
+                )
+                Spacer(modifier = Modifier.size(14.dp))
+                AeroPrimaryButton(
+                    onClick = { showInfoDialog = false },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Close")
                 }
             }
         }

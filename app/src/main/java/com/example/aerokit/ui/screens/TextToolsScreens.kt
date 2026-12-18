@@ -36,6 +36,7 @@ import com.example.aerokit.ui.components.AeroChip
 import com.example.aerokit.ui.components.AeroDivider
 import com.example.aerokit.ui.components.AeroPrimaryButton
 import com.example.aerokit.ui.icons.AeroTool
+import com.example.aerokit.ui.theme.AeroHaptics
 import com.example.aerokit.ui.theme.AeroMonoFontFamily
 import com.example.aerokit.ui.theme.AeroThemeTokens
 import java.text.SimpleDateFormat
@@ -269,6 +270,7 @@ fun TextCleanerScreen(onBackClick: () -> Unit) {
 
 @Composable
 private fun CleanToggleRow(label: String, checked: Boolean, onToggle: (Boolean) -> Unit) {
+    val context = LocalContext.current
     val palette = AeroThemeTokens.palette
     Row(
         modifier = Modifier
@@ -280,7 +282,10 @@ private fun CleanToggleRow(label: String, checked: Boolean, onToggle: (Boolean) 
         Text(label, style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
         Switch(
             checked = checked,
-            onCheckedChange = onToggle,
+            onCheckedChange = {
+                AeroHaptics.tick(context)
+                onToggle(it)
+            },
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
                 checkedTrackColor = palette.accent,

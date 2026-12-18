@@ -92,12 +92,13 @@ fun AeroCategoryItem(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth()
         )
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(modifier = Modifier.height(3.dp))
         Text(
-            text = "$toolCount",
+            text = "[ $toolCount ]",
             style = MaterialTheme.typography.labelSmall.copy(
                 fontFamily = AeroMonoFontFamily,
-                fontSize = 10.sp
+                fontSize = 9.5.sp,
+                letterSpacing = 0.5.sp
             ),
             color = palette.textSecondary,
             maxLines = 1

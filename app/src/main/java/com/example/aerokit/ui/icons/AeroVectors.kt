@@ -370,6 +370,55 @@ object AeroVectors {
         }
     }
 
+    val WifiAnalyzer: ImageVector by lazy {
+        strokeIcon("AeroWifiAnalyzer") {
+            moveTo(2.5f, 8.8f)
+            arcTo(14.5f, 14.5f, 0f, isMoreThanHalf = false, isPositiveArc = true, 21.5f, 8.8f)
+            moveTo(5.8f, 12.2f)
+            arcTo(9.5f, 9.5f, 0f, isMoreThanHalf = false, isPositiveArc = true, 18.2f, 12.2f)
+            moveTo(9.1f, 15.6f)
+            arcTo(4.5f, 4.5f, 0f, isMoreThanHalf = false, isPositiveArc = true, 14.9f, 15.6f)
+            circle(12f, 19f, 1f)
+        }
+    }
+
+    val PingTest: ImageVector by lazy {
+        strokeIcon("AeroPingTest") {
+            circle(12f, 12f, 9f)
+            circle(12f, 12f, 5f)
+            circle(12f, 12f, 1.2f)
+            moveTo(12f, 3f); lineTo(12f, 5.5f)
+            moveTo(12f, 18.5f); lineTo(12f, 21f)
+        }
+    }
+
+    val DnsLookup: ImageVector by lazy {
+        strokeIcon("AeroDnsLookup") {
+            circle(12f, 12f, 9f)
+            moveTo(3.5f, 9.5f); lineTo(20.5f, 9.5f)
+            moveTo(3.5f, 14.5f); lineTo(20.5f, 14.5f)
+            moveTo(12f, 3f)
+            arcTo(13f, 13f, 0f, isMoreThanHalf = false, isPositiveArc = true, 12f, 21f)
+            moveTo(12f, 3f)
+            arcTo(13f, 13f, 0f, isMoreThanHalf = false, isPositiveArc = false, 12f, 21f)
+        }
+    }
+
+    val ConnectionMonitor: ImageVector by lazy {
+        strokeIcon("AeroConnectionMonitor") {
+            moveTo(3f, 12f); lineTo(7f, 12f); lineTo(9.5f, 6f); lineTo(13f, 18f); lineTo(16f, 10f); lineTo(17.5f, 12f); lineTo(21f, 12f)
+        }
+    }
+
+    val NetworkReport: ImageVector by lazy {
+        strokeIcon("AeroNetworkReport") {
+            roundedRect(4.5f, 3f, 15f, 18f, 2f)
+            moveTo(8f, 8f); lineTo(16f, 8f)
+            moveTo(8f, 12f); lineTo(16f, 12f)
+            moveTo(8f, 16f); lineTo(13f, 16f)
+        }
+    }
+
     // --- TEXT, IMAGE, PDF ---
     val TextTools: ImageVector by lazy {
         strokeIcon("AeroTextTools") {
@@ -756,6 +805,22 @@ object AeroVectors {
             moveTo(12f, 3f); lineTo(12f, 21f)
             moveTo(12f, 8f); lineTo(16f, 12f)
             moveTo(12f, 13f); lineTo(17.5f, 18.5f)
+        }
+    }
+
+    val Send: ImageVector by lazy {
+        strokeIcon("AeroSend") {
+            moveTo(21f, 3f); lineTo(10f, 14f)
+            moveTo(21f, 3f); lineTo(14f, 21f); lineTo(10f, 14f); lineTo(3f, 10f); close()
+        }
+    }
+
+    val Download: ImageVector by lazy {
+        strokeIcon("AeroDownload") {
+            moveTo(12f, 3f); lineTo(12f, 15f)
+            moveTo(7f, 10.5f); lineTo(12f, 15.5f); lineTo(17f, 10.5f)
+            moveTo(4f, 17.5f); lineTo(4f, 19.5f); quadTo(4f, 21f, 5.5f, 21f)
+            lineTo(18.5f, 21f); quadTo(20f, 21f, 20f, 19.5f); lineTo(20f, 17.5f)
         }
     }
 }

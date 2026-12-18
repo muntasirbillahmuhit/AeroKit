@@ -23,6 +23,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +46,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.aerokit.data.AeroReportExporter
 import com.example.aerokit.device.HardwareSensorSpec
 import com.example.aerokit.device.LiveSensorReading
 import com.example.aerokit.device.SupportedSensorType
@@ -51,6 +55,8 @@ import com.example.aerokit.ui.components.AeroChip
 import com.example.aerokit.ui.components.AeroDivider
 import com.example.aerokit.ui.components.AeroEmptyState
 import com.example.aerokit.ui.components.AeroPrimaryButton
+import com.example.aerokit.ui.components.AeroReportExportDialog
+import com.example.aerokit.ui.components.AeroSecondaryButton
 import com.example.aerokit.ui.components.AeroSectionHeader
 import com.example.aerokit.ui.icons.AeroTool
 import com.example.aerokit.ui.icons.AeroVectors
@@ -69,6 +75,7 @@ fun SensorTesterScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val palette = AeroThemeTokens.palette
+    var showExportDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.initialize(context)
@@ -90,6 +97,23 @@ fun SensorTesterScreen(
             lifecycleOwner.lifecycle.removeObserver(observer)
             viewModel.stopTesting()
         }
+    }
+
+    val activeSpecForExport = uiState.selectedSpec
+    if (showExportDialog && activeSpecForExport != null && uiState.recordedSamples.isNotEmpty()) {
+        val snapshotSamples = remember(showExportDialog) { uiState.recordedSamples }
+        AeroReportExportDialog(
+            title = "${activeSpecForExport.type.displayName} (${snapshotSamples.size} samples)",
+            onDismissRequest = { showExportDialog = false },
+            generatePayload = { format ->
+                AeroReportExporter.generateSensorExport(
+                    sensorName = activeSpecForExport.name,
+                    sensorType = activeSpecForExport.type,
+                    samples = snapshotSamples,
+                    format = format
+                )
+            }
+        )
     }
 
     ToolScreenScaffold(
@@ -237,6 +261,41 @@ fun SensorTesterScreen(
                                 .testTag("sensor_start_stop_button")
                         ) {
                             Text(if (uiState.isTesting) "Stop Testing" else "Start Testing")
+                        }
+
+                        if (uiState.recordedSamples.isNotEmpty()) {
+                            AeroDivider()
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "SESSION LOG · ${uiState.recordedSamples.size} SAMPLES",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = AeroMonoFontFamily,
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    color = palette.textSecondary,
+                                    modifier = Modifier.testTag("sensor_sample_count")
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    AeroSecondaryButton(
+                                        onClick = { viewModel.clearRecordedSamples() },
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                        modifier = Modifier.testTag("sensor_clear_samples_button")
+                                    ) {
+                                        Text("Clear")
+                                    }
+                                    AeroSecondaryButton(
+                                        onClick = { showExportDialog = true },
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                        modifier = Modifier.testTag("sensor_export_button")
+                                    ) {
+                                        Text("Export CSV/JSON")
+                                    }
+                                }
+                            }
                         }
                     }
                 }

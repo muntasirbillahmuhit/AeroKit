@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import com.example.aerokit.device.HardwareSensorSpec
 import com.example.aerokit.device.LiveSensorReading
 import com.example.aerokit.device.SensorRepository
+import com.example.aerokit.device.SensorSampleRecord
 import com.example.aerokit.device.SupportedSensorType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,6 +18,7 @@ data class SensorUiState(
     val selectedSensorType: SupportedSensorType? = null,
     val isTesting: Boolean = false,
     val currentReading: LiveSensorReading? = null,
+    val recordedSamples: List<SensorSampleRecord> = emptyList(),
     val errorMessage: String? = null
 ) {
     val selectedSpec: HardwareSensorSpec?
@@ -25,11 +27,17 @@ data class SensorUiState(
 
 class SensorViewModel : ViewModel() {
 
+    companion object {
+        internal const val MAX_RECORDED_SAMPLES = 600
+    }
+
     private val _uiState = MutableStateFlow(SensorUiState())
     val uiState: StateFlow<SensorUiState> = _uiState.asStateFlow()
 
     private var stopListeningHandle: (() -> Unit)? = null
     private var isLifecycleResumed: Boolean = false
+    private var sessionStartMillis: Long = 0L
+    private var sampleCounter: Int = 0
 
     fun initialize(context: Context) {
         val appContext = context.applicationContext
@@ -51,10 +59,13 @@ class SensorViewModel : ViewModel() {
     fun selectSensor(context: Context, type: SupportedSensorType) {
         val wasTesting = _uiState.value.isTesting
         stopActiveListenerOnly()
+        sampleCounter = 0
+        sessionStartMillis = if (wasTesting) System.currentTimeMillis() else 0L
         _uiState.update {
             it.copy(
                 selectedSensorType = type,
                 currentReading = null,
+                recordedSamples = emptyList(),
                 errorMessage = null
             )
         }
@@ -65,6 +76,10 @@ class SensorViewModel : ViewModel() {
 
     fun startTesting(context: Context) {
         val type = _uiState.value.selectedSensorType ?: return
+        if (sessionStartMillis == 0L || _uiState.value.recordedSamples.isEmpty()) {
+            sessionStartMillis = System.currentTimeMillis()
+            sampleCounter = 0
+        }
         _uiState.update { it.copy(isTesting = true, errorMessage = null) }
         if (isLifecycleResumed) {
             registerSelectedSensor(context.applicationContext, type)
@@ -74,6 +89,39 @@ class SensorViewModel : ViewModel() {
     fun stopTesting() {
         stopActiveListenerOnly()
         _uiState.update { it.copy(isTesting = false) }
+    }
+
+    fun clearRecordedSamples() {
+        sampleCounter = 0
+        sessionStartMillis = if (_uiState.value.isTesting) System.currentTimeMillis() else 0L
+        _uiState.update { it.copy(recordedSamples = emptyList()) }
+    }
+
+    internal fun appendReadingForSession(reading: LiveSensorReading, nowMillis: Long = System.currentTimeMillis()) {
+        if (_uiState.value.selectedSensorType != reading.sensorType) return
+        if (sessionStartMillis == 0L) sessionStartMillis = nowMillis
+        val idx = ++sampleCounter
+        val sample = SensorSampleRecord(
+            index = idx,
+            timestampMillis = nowMillis,
+            elapsedMs = (nowMillis - sessionStartMillis).coerceAtLeast(0L),
+            sensorType = reading.sensorType,
+            values = reading.values,
+            magnitude = reading.magnitude,
+            accuracy = reading.accuracy
+        )
+        _uiState.update { current ->
+            if (current.selectedSensorType == reading.sensorType) {
+                val nextSamples = (current.recordedSamples + sample).takeLast(MAX_RECORDED_SAMPLES)
+                current.copy(
+                    currentReading = reading,
+                    recordedSamples = nextSamples,
+                    errorMessage = null
+                )
+            } else {
+                current
+            }
+        }
     }
 
     fun onLifecycleResumed(context: Context) {
@@ -96,13 +144,7 @@ class SensorViewModel : ViewModel() {
             context = appContext,
             sensorType = type,
             onReading = { reading ->
-                _uiState.update { current ->
-                    if (current.selectedSensorType == reading.sensorType) {
-                        current.copy(currentReading = reading, errorMessage = null)
-                    } else {
-                        current
-                    }
-                }
+                appendReadingForSession(reading)
             },
             onUnavailable = { message ->
                 _uiState.update {

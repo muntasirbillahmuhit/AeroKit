@@ -81,7 +81,8 @@ data class AeroThemeController(
     val onSetThemeMode: (ThemeMode) -> Unit = {},
     val onSetDarkModeEnabled: (Boolean) -> Unit = {},
     val onSetFollowSystem: (Boolean) -> Unit = {},
-    val onSetDynamicColor: (Boolean) -> Unit = {}
+    val onSetDynamicColor: (Boolean) -> Unit = {},
+    val onSetHapticFeedbackEnabled: (Boolean) -> Unit = {}
 )
 
 val LocalAeroDarkTheme = compositionLocalOf { false }

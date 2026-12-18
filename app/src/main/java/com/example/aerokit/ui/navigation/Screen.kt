@@ -36,9 +36,15 @@ sealed class Screen(val route: String) {
     object ImagesToPdf : Screen("tool/images_to_pdf")
     object RotatePdf : Screen("tool/rotate_pdf")
 
+    object NetworkDashboard : Screen("tool/network_dashboard")
+    object WifiAnalyzer : Screen("tool/wifi_analyzer")
     object SpeedTest : Screen("tool/speed_test")
+    object PingTest : Screen("tool/ping_test")
+    object DnsLookup : Screen("tool/dns_lookup")
     object Weather : Screen("tool/weather")
     object IpInfo : Screen("tool/ip_info")
+    object ConnectionMonitor : Screen("tool/connection_monitor")
+    object NetworkReport : Screen("tool/network_report")
 
     object Clock : Screen("tool/clock")
     object Stopwatch : Screen("tool/stopwatch")

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Exclude device-uptime anchored timer/stopwatch state and ephemeral network caches -->
+    <exclude domain="sharedpref" path="aerokit_stopwatch_prefs.xml" />
+    <exclude domain="sharedpref" path="aerokit_timer_prefs.xml" />
+    <exclude domain="sharedpref" path="aerokit_currency_cache.xml" />
+</full-backup-content>

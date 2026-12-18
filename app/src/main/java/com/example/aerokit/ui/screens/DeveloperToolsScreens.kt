@@ -41,6 +41,7 @@ import com.example.aerokit.ui.components.AeroChip
 import com.example.aerokit.ui.components.AeroDivider
 import com.example.aerokit.ui.components.AeroPrimaryButton
 import com.example.aerokit.ui.icons.AeroTool
+import com.example.aerokit.ui.theme.AeroHaptics
 import com.example.aerokit.ui.theme.AeroMonoFontFamily
 import com.example.aerokit.ui.theme.AeroThemeTokens
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
@@ -232,6 +233,7 @@ fun QrGeneratorScreen(onBackClick: () -> Unit) {
 
 @Composable
 private fun CleanSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val context = LocalContext.current
     val palette = AeroThemeTokens.palette
     Row(
         modifier = Modifier
@@ -247,7 +249,10 @@ private fun CleanSwitch(label: String, checked: Boolean, onChange: (Boolean) -> 
         )
         Switch(
             checked = checked,
-            onCheckedChange = onChange,
+            onCheckedChange = {
+                AeroHaptics.tick(context)
+                onChange(it)
+            },
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
                 checkedTrackColor = palette.accent,

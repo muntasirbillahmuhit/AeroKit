@@ -35,7 +35,19 @@ class ToolRegistryAndToolsTest {
 
         val networkTools = ToolRegistry.toolsForCategory(ToolRegistry.CATEGORY_NETWORK)
         assertFalse(networkTools.any { it.id == "weather" })
-        assertEquals(setOf("speed_test", "ip_info"), networkTools.map { it.id }.toSet())
+        assertEquals(
+            setOf(
+                "network_dashboard",
+                "wifi_analyzer",
+                "speed_test",
+                "ping_test",
+                "dns_lookup",
+                "ip_info",
+                "connection_monitor",
+                "network_report"
+            ),
+            networkTools.map { it.id }.toSet()
+        )
 
         val productivityTools = ToolRegistry.toolsForCategory(ToolRegistry.CATEGORY_PRODUCTIVITY)
         assertTrue(productivityTools.any { it.id == "weather" })

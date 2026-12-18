@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.aerokit.data.AeroToolItem
 import com.example.aerokit.data.FavoritesRepository
@@ -116,6 +117,27 @@ fun DeviceSystemScreen(
                             cornerRadius = 13.dp
                         )
                         Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(5.dp)
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(palette.accent)
+                                )
+                                Text(
+                                    text = "SYS // HARDWARE & DIAGNOSTICS",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = AeroMonoFontFamily,
+                                        fontSize = 9.5.sp,
+                                        letterSpacing = 1.sp
+                                    ),
+                                    color = palette.textSecondary
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = categoryInfo?.name ?: "Device & System",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
@@ -213,7 +235,19 @@ private fun DeviceSystemToolCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = tool.shortSubtitle.uppercase(),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = AeroMonoFontFamily,
+                        fontSize = 9.5.sp,
+                        letterSpacing = 0.5.sp
+                    ),
+                    color = palette.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = tool.description,
                     style = MaterialTheme.typography.bodySmall,

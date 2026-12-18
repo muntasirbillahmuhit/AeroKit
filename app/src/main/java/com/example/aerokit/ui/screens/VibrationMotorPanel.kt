@@ -531,6 +531,7 @@ fun MotorTesterContent() {
                         valueRange = 1f..255f,
                         enabled = capabilities.hasAmplitudeControl,
                         useAccent = true,
+                        enableHaptics = false,
                         modifier = Modifier.testTag("haptic_amplitude_slider")
                     )
                 }
@@ -580,6 +581,7 @@ fun MotorTesterContent() {
                             AeroChip(
                                 label = preset.name,
                                 selected = selectedPresetId == preset.id,
+                                enableHaptics = false,
                                 onClick = {
                                     selectedPresetId = preset.id
                                     triggerWaveform(preset.name, preset.timings, preset.amplitudes, loopPattern)
@@ -672,7 +674,8 @@ fun MotorTesterContent() {
                             activeTimings = t
                             activeAmplitudes = a
                         },
-                        valueRange = 40f..250f
+                        valueRange = 40f..250f,
+                        enableHaptics = false
                     )
 
                     AeroPrimaryButton(
@@ -685,6 +688,7 @@ fun MotorTesterContent() {
                             triggerWaveform("Custom Pattern", timings, amps, loopPattern)
                         },
                         enabled = customSteps.any { it },
+                        enableHaptics = false,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("haptic_play_custom_button")

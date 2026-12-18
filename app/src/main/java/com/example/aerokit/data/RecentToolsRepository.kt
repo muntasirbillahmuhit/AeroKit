@@ -1,6 +1,7 @@
 package com.example.aerokit.data
 
 import android.content.Context
+import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -131,7 +132,8 @@ object RecentToolsRepository {
                     }
                 }
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("RecentToolsRepository", "Failed to parse saved recent tools JSON", e)
             emptyList()
         }
     }

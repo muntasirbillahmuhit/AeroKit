@@ -15,48 +15,6 @@ import com.example.aerokit.widgets.routing.AeroWidgetRouter
 
 class StopwatchAppWidgetProvider : AppWidgetProvider() {
 
-    override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
-        val action = intent.action ?: return
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val now = SystemClock.elapsedRealtime()
-
-        when (action) {
-            ACTION_START -> {
-                val isRunning = prefs.getBoolean("is_running", false)
-                if (!isRunning) {
-                    val savedElapsed = prefs.getLong("elapsed_time", 0L).coerceAtLeast(0L)
-                    val newBase = now - savedElapsed
-                    prefs.edit()
-                        .putBoolean("is_running", true)
-                        .putLong("base_time", newBase)
-                        .apply()
-                    updateAllWidgets(context)
-                }
-            }
-            ACTION_STOP -> {
-                val isRunning = prefs.getBoolean("is_running", false)
-                if (isRunning) {
-                    val base = prefs.getLong("base_time", now)
-                    val elapsed = if (base > now) 0L else (now - base).coerceAtLeast(0L)
-                    prefs.edit()
-                        .putBoolean("is_running", false)
-                        .putLong("elapsed_time", elapsed)
-                        .apply()
-                    updateAllWidgets(context)
-                }
-            }
-            ACTION_RESET -> {
-                prefs.edit()
-                    .putBoolean("is_running", false)
-                    .putLong("base_time", 0L)
-                    .putLong("elapsed_time", 0L)
-                    .apply()
-                updateAllWidgets(context)
-            }
-        }
-    }
-
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         for (appWidgetId in appWidgetIds) {
             buildWidgetViews(context, appWidgetManager, appWidgetId)
@@ -70,71 +28,123 @@ class StopwatchAppWidgetProvider : AppWidgetProvider() {
         }
     }
 
-    private fun updateAllWidgets(context: Context) {
-        val appWidgetManager = AppWidgetManager.getInstance(context)
-        val ids = appWidgetManager.getAppWidgetIds(ComponentName(context, StopwatchAppWidgetProvider::class.java))
-        for (id in ids) {
-            buildWidgetViews(context, appWidgetManager, id)
-        }
-    }
-
-    private fun buildWidgetViews(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
-        val views = RemoteViews(context.packageName, R.layout.widget_stopwatch)
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val now = SystemClock.elapsedRealtime()
-        var isRunning = prefs.getBoolean("is_running", false)
-        val baseTime = prefs.getLong("base_time", now)
-        val elapsedTime = prefs.getLong("elapsed_time", 0L).coerceAtLeast(0L)
-
-        // Guard against device reboot resetting SystemClock.elapsedRealtime()
-        if (isRunning && baseTime > now) {
-            isRunning = false
-            prefs.edit()
-                .putBoolean("is_running", false)
-                .putLong("base_time", 0L)
-                .putLong("elapsed_time", 0L)
-                .apply()
-        }
-
-        if (isRunning) {
-            views.setChronometer(R.id.chronometer_view, baseTime, "%s", true)
-        } else {
-            views.setChronometer(R.id.chronometer_view, now - elapsedTime, "%s", false)
-        }
-
-        val startIntent = Intent(context, StopwatchAppWidgetProvider::class.java).apply { action = ACTION_START }
-        val pStart = PendingIntent.getBroadcast(
-            context, 101, startIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        views.setOnClickPendingIntent(R.id.btn_stopwatch_start, pStart)
-
-        val stopIntent = Intent(context, StopwatchAppWidgetProvider::class.java).apply { action = ACTION_STOP }
-        val pStop = PendingIntent.getBroadcast(
-            context, 102, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        views.setOnClickPendingIntent(R.id.btn_stopwatch_stop, pStop)
-
-        val resetIntent = Intent(context, StopwatchAppWidgetProvider::class.java).apply { action = ACTION_RESET }
-        val pReset = PendingIntent.getBroadcast(
-            context, 103, resetIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        views.setOnClickPendingIntent(R.id.btn_stopwatch_reset, pReset)
-
-        val pOpen = AeroWidgetRouter.createRoutePendingIntent(
-            context,
-            Screen.Stopwatch.route,
-            appWidgetId
-        )
-        views.setOnClickPendingIntent(R.id.widget_stopwatch_root, pOpen)
-
-        appWidgetManager.updateAppWidget(appWidgetId, views)
-    }
-
     companion object {
         const val PREFS_NAME = "aerokit_stopwatch_prefs"
         const val ACTION_START = "com.example.aerokit.widget.STOPWATCH_START"
         const val ACTION_STOP = "com.example.aerokit.widget.STOPWATCH_STOP"
         const val ACTION_RESET = "com.example.aerokit.widget.STOPWATCH_RESET"
+
+        internal fun handleControlAction(context: Context, action: String) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val now = SystemClock.elapsedRealtime()
+
+            when (action) {
+                ACTION_START -> {
+                    val isRunning = prefs.getBoolean("is_running", false)
+                    if (!isRunning) {
+                        val savedElapsed = prefs.getLong("elapsed_time", 0L).coerceAtLeast(0L)
+                        val newBase = now - savedElapsed
+                        prefs.edit()
+                            .putBoolean("is_running", true)
+                            .putLong("base_time", newBase)
+                            .apply()
+                        updateAllWidgets(context)
+                    }
+                }
+                ACTION_STOP -> {
+                    val isRunning = prefs.getBoolean("is_running", false)
+                    if (isRunning) {
+                        val base = prefs.getLong("base_time", now)
+                        val elapsed = if (base > now) 0L else (now - base).coerceAtLeast(0L)
+                        prefs.edit()
+                            .putBoolean("is_running", false)
+                            .putLong("elapsed_time", elapsed)
+                            .apply()
+                        updateAllWidgets(context)
+                    }
+                }
+                ACTION_RESET -> {
+                    prefs.edit()
+                        .putBoolean("is_running", false)
+                        .putLong("base_time", 0L)
+                        .putLong("elapsed_time", 0L)
+                        .apply()
+                    updateAllWidgets(context)
+                }
+            }
+        }
+
+        private fun updateAllWidgets(context: Context) {
+            val appWidgetManager = AppWidgetManager.getInstance(context)
+            val ids = appWidgetManager.getAppWidgetIds(
+                ComponentName(context, StopwatchAppWidgetProvider::class.java)
+            )
+            for (id in ids) {
+                buildWidgetViews(context, appWidgetManager, id)
+            }
+        }
+
+        private fun buildWidgetViews(
+            context: Context,
+            appWidgetManager: AppWidgetManager,
+            appWidgetId: Int
+        ) {
+            val views = RemoteViews(context.packageName, R.layout.widget_stopwatch)
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val now = SystemClock.elapsedRealtime()
+            var isRunning = prefs.getBoolean("is_running", false)
+            val baseTime = prefs.getLong("base_time", now)
+            val elapsedTime = prefs.getLong("elapsed_time", 0L).coerceAtLeast(0L)
+
+            // Guard against device reboot resetting SystemClock.elapsedRealtime()
+            if (isRunning && baseTime > now) {
+                isRunning = false
+                prefs.edit()
+                    .putBoolean("is_running", false)
+                    .putLong("base_time", 0L)
+                    .putLong("elapsed_time", 0L)
+                    .apply()
+            }
+
+            if (isRunning) {
+                views.setChronometer(R.id.chronometer_view, baseTime, "%s", true)
+            } else {
+                views.setChronometer(R.id.chronometer_view, now - elapsedTime, "%s", false)
+            }
+
+            val startIntent = Intent(context, StopwatchControlReceiver::class.java).apply {
+                action = ACTION_START
+            }
+            val pStart = PendingIntent.getBroadcast(
+                context, 101, startIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.btn_stopwatch_start, pStart)
+
+            val stopIntent = Intent(context, StopwatchControlReceiver::class.java).apply {
+                action = ACTION_STOP
+            }
+            val pStop = PendingIntent.getBroadcast(
+                context, 102, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.btn_stopwatch_stop, pStop)
+
+            val resetIntent = Intent(context, StopwatchControlReceiver::class.java).apply {
+                action = ACTION_RESET
+            }
+            val pReset = PendingIntent.getBroadcast(
+                context, 103, resetIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.btn_stopwatch_reset, pReset)
+
+            val pOpen = AeroWidgetRouter.createRoutePendingIntent(
+                context,
+                Screen.Stopwatch.route,
+                appWidgetId
+            )
+            views.setOnClickPendingIntent(R.id.widget_stopwatch_root, pOpen)
+
+            appWidgetManager.updateAppWidget(appWidgetId, views)
+        }
 
         fun resetRunningAfterReboot(context: Context) {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

@@ -27,9 +27,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.aerokit.ui.theme.AeroHaptics
 import com.example.aerokit.ui.theme.AeroThemeTokens
 import com.example.aerokit.ui.theme.LocalAeroDarkTheme
 import com.example.aerokit.ui.theme.LocalAeroReducedMotion
@@ -40,16 +42,21 @@ fun AeroPrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     useAccent: Boolean = false,
+    enableHaptics: Boolean = true,
     contentPadding: PaddingValues = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
     content: @Composable RowScope.() -> Unit
 ) {
+    val context = LocalContext.current
     val palette = AeroThemeTokens.palette
     val darkTheme = LocalAeroDarkTheme.current
     val containerColor = if (useAccent) palette.accent else palette.textPrimary
     val contentColor = if (useAccent) Color.White else if (darkTheme) Color(0xFF101010) else Color.White
 
     Button(
-        onClick = onClick,
+        onClick = {
+            if (enableHaptics) AeroHaptics.click(context)
+            onClick()
+        },
         enabled = enabled,
         modifier = modifier.heightIn(min = 48.dp),
         shape = RoundedCornerShape(14.dp),
@@ -69,12 +76,17 @@ fun AeroSecondaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    enableHaptics: Boolean = true,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
     content: @Composable RowScope.() -> Unit
 ) {
+    val context = LocalContext.current
     val palette = AeroThemeTokens.palette
     OutlinedButton(
-        onClick = onClick,
+        onClick = {
+            if (enableHaptics) AeroHaptics.click(context)
+            onClick()
+        },
         enabled = enabled,
         modifier = modifier.heightIn(min = 48.dp),
         shape = RoundedCornerShape(14.dp),
@@ -95,8 +107,10 @@ fun AeroChip(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enableHaptics: Boolean = true
 ) {
+    val context = LocalContext.current
     val palette = AeroThemeTokens.palette
     val darkTheme = LocalAeroDarkTheme.current
     val reducedMotion = LocalAeroReducedMotion.current
@@ -123,7 +137,10 @@ fun AeroChip(
             .clip(shape)
             .background(bgColor)
             .border(1.dp, borderColor, shape)
-            .clickable(onClick = onClick)
+            .clickable {
+                if (enableHaptics) AeroHaptics.tick(context)
+                onClick()
+            }
             .minimumInteractiveComponentSize()
             .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center

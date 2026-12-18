@@ -2,8 +2,11 @@ package com.example.aerokit.widgets.configure
 
 import android.app.Activity
 import android.appwidget.AppWidgetManager
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -52,18 +55,29 @@ class WidgetConfigureActivity : ComponentActivity() {
         ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
 
         if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+            Log.w(TAG, "Missing valid EXTRA_APPWIDGET_ID; cancelling widget configuration.")
             finish()
             return
         }
 
         val appWidgetManager = AppWidgetManager.getInstance(this)
-        val providerClassName = appWidgetManager.getAppWidgetInfo(appWidgetId)?.provider?.className.orEmpty()
-        val isUniversal = providerClassName.endsWith("UniversalWidgetReceiver") || providerClassName.isEmpty()
-        val isClock = providerClassName.endsWith("DigitalClockAppWidgetProvider")
+        val appWidgetInfo = appWidgetManager.getAppWidgetInfo(appWidgetId)
+        val providerClassName = appWidgetInfo?.provider?.className.orEmpty()
+        if (appWidgetInfo == null || providerClassName.isBlank()) {
+            Log.w(TAG, "No AppWidgetProviderInfo found for appWidgetId=$appWidgetId")
+            Toast.makeText(this, "Widget instance could not be found.", Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
 
+        val isUniversal = providerClassName.endsWith("UniversalWidgetReceiver")
+        val isClock = providerClassName.endsWith("DigitalClockAppWidgetProvider")
         val existingConfig = WidgetDataRepository.getWidgetConfig(this, appWidgetId)
 
         setContent {
+            var errorMessage by remember { mutableStateOf<String?>(null) }
+            var isSaving by remember { mutableStateOf(false) }
+
             AeroKitTheme {
                 val palette = AeroThemeTokens.palette
                 Box(
@@ -75,14 +89,34 @@ class WidgetConfigureActivity : ComponentActivity() {
                         initialConfig = existingConfig,
                         showToolSelector = isUniversal,
                         showClockOptions = isClock,
+                        errorMessage = errorMessage,
+                        isSaving = isSaving,
                         onSave = { config ->
+                            if (isSaving) return@ConfigureScreen
+                            isSaving = true
+                            errorMessage = null
                             WidgetDataRepository.saveWidgetConfig(this@WidgetConfigureActivity, appWidgetId, config)
-                            applyAndFinish(providerClassName)
+                            applyAndFinish(
+                                providerClassName = providerClassName,
+                                onError = { msg ->
+                                    isSaving = false
+                                    errorMessage = msg
+                                }
+                            )
                         },
                         onReset = {
+                            if (isSaving) return@ConfigureScreen
+                            isSaving = true
+                            errorMessage = null
                             WidgetDataRepository.removeWidgetConfig(this@WidgetConfigureActivity, appWidgetId)
                             WidgetDataRepository.saveWidgetConfig(this@WidgetConfigureActivity, appWidgetId, WidgetConfig())
-                            applyAndFinish(providerClassName)
+                            applyAndFinish(
+                                providerClassName = providerClassName,
+                                onError = { msg ->
+                                    isSaving = false
+                                    errorMessage = msg
+                                }
+                            )
                         },
                         onCancel = { finish() }
                     )
@@ -91,35 +125,68 @@ class WidgetConfigureActivity : ComponentActivity() {
         }
     }
 
-    private fun applyAndFinish(providerClassName: String) {
+    private fun applyAndFinish(
+        providerClassName: String,
+        onError: (String) -> Unit
+    ) {
         lifecycleScope.launch {
-            try {
-                val mgr = AppWidgetManager.getInstance(this@WidgetConfigureActivity)
+            val result = applyWidgetUpdate(this@WidgetConfigureActivity, appWidgetId, providerClassName)
+            if (result.isSuccess) {
+                val resultValue = Intent().apply {
+                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                }
+                setResult(Activity.RESULT_OK, resultValue)
+                finish()
+            } else {
+                val reason = result.exceptionOrNull()?.localizedMessage
+                    ?: "Failed to update widget."
+                setResult(Activity.RESULT_CANCELED)
+                onError("Unable to apply configuration ($reason). Please retry.")
+            }
+        }
+    }
+
+    companion object {
+        private const val TAG = "WidgetConfigureActivity"
+
+        internal suspend fun applyWidgetUpdate(
+            context: Context,
+            appWidgetId: Int,
+            providerClassName: String
+        ): Result<Unit> {
+            if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+                return Result.failure(IllegalArgumentException("Invalid appWidgetId"))
+            }
+            if (providerClassName.isBlank()) {
+                return Result.failure(IllegalArgumentException("Missing provider class name"))
+            }
+            return try {
+                val mgr = AppWidgetManager.getInstance(context)
                 if (providerClassName.endsWith("DigitalClockAppWidgetProvider")) {
-                    DigitalClockAppWidgetProvider.updateWidget(this@WidgetConfigureActivity, mgr, appWidgetId)
+                    DigitalClockAppWidgetProvider.updateWidget(context, mgr, appWidgetId)
                 } else {
-                    val glanceMgr = GlanceAppWidgetManager(this@WidgetConfigureActivity)
+                    val glanceMgr = GlanceAppWidgetManager(context)
                     val glanceId = glanceMgr.getGlanceIdBy(appWidgetId)
                     when {
                         providerClassName.endsWith("BatteryWidgetReceiver") ->
-                            BatteryGlanceWidget().update(this@WidgetConfigureActivity, glanceId)
+                            BatteryGlanceWidget().update(context, glanceId)
                         providerClassName.endsWith("StorageWidgetReceiver") ->
-                            StorageGlanceWidget().update(this@WidgetConfigureActivity, glanceId)
+                            StorageGlanceWidget().update(context, glanceId)
                         providerClassName.endsWith("NetworkWidgetReceiver") ->
-                            NetworkGlanceWidget().update(this@WidgetConfigureActivity, glanceId)
+                            NetworkGlanceWidget().update(context, glanceId)
                         providerClassName.endsWith("CountdownTimerWidgetReceiver") ->
-                            CountdownTimerGlanceWidget().update(this@WidgetConfigureActivity, glanceId)
+                            CountdownTimerGlanceWidget().update(context, glanceId)
+                        providerClassName.endsWith("UniversalWidgetReceiver") ->
+                            UniversalConfigurableGlanceWidget().update(context, glanceId)
                         else ->
-                            UniversalConfigurableGlanceWidget().update(this@WidgetConfigureActivity, glanceId)
+                            UniversalConfigurableGlanceWidget().update(context, glanceId)
                     }
                 }
-            } catch (_: Exception) {}
-
-            val resultValue = Intent().apply {
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                Result.success(Unit)
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to apply widget configuration for id=$appWidgetId provider=$providerClassName", e)
+                Result.failure(e)
             }
-            setResult(Activity.RESULT_OK, resultValue)
-            finish()
         }
     }
 }
@@ -130,6 +197,8 @@ fun ConfigureScreen(
     modifier: Modifier = Modifier,
     showToolSelector: Boolean = true,
     showClockOptions: Boolean = false,
+    errorMessage: String? = null,
+    isSaving: Boolean = false,
     onSave: (WidgetConfig) -> Unit,
     onReset: () -> Unit,
     onCancel: () -> Unit
@@ -186,6 +255,21 @@ fun ConfigureScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
+            if (!errorMessage.isNullOrBlank()) {
+                AeroCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    borderColor = palette.accent,
+                    contentPadding = PaddingValues(12.dp)
+                ) {
+                    Text(
+                        text = errorMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.accent
+                    )
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+            }
+
             if (showToolSelector) {
                 SectionLabel("PRIMARY TOOL")
                 Spacer(modifier = Modifier.height(8.dp))
@@ -354,15 +438,17 @@ fun ConfigureScreen(
                         )
                     )
                 },
+                enabled = !isSaving,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("APPLY CONFIGURATION")
+                Text(if (isSaving) "APPLYING..." else "APPLY CONFIGURATION")
             }
 
             Spacer(modifier = Modifier.height(8.dp))
 
             OutlinedButton(
                 onClick = onReset,
+                enabled = !isSaving,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(8.dp)
             ) {

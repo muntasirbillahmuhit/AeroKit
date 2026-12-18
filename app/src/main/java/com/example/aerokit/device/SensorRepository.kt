@@ -99,6 +99,16 @@ data class LiveSensorReading(
     val history: List<Float>
 )
 
+data class SensorSampleRecord(
+    val index: Int,
+    val timestampMillis: Long,
+    val elapsedMs: Long,
+    val sensorType: SupportedSensorType,
+    val values: List<Float>,
+    val magnitude: Float,
+    val accuracy: Int
+)
+
 object SensorRepository {
 
     private const val MIN_UI_EMIT_INTERVAL_MS = 60L

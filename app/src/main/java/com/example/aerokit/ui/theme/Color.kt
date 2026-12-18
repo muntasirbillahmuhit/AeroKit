@@ -3,23 +3,23 @@ package com.example.aerokit.ui.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
-// Light Theme Tokens (Monochrome Industrial Minimalism)
-val AeroLightBackground = Color(0xFFF5F5F3)
+// Light Theme Tokens (Nothing OS Inspired Monochrome Minimalism)
+val AeroLightBackground = Color(0xFFF5F5F5)
 val AeroLightSurface = Color(0xFFFFFFFF)
-val AeroLightSurfaceSecondary = Color(0xFFEBEBE8)
+val AeroLightSurfaceSecondary = Color(0xFFEBEBEB)
 val AeroLightTextPrimary = Color(0xFF111111)
 val AeroLightTextSecondary = Color(0xFF777777)
-val AeroLightDivider = Color(0xFFDADADA)
-val AeroLightAccent = Color(0xFFE53935)
+val AeroLightDivider = Color(0xFFE5E5E5)
+val AeroLightAccent = Color(0xFFD71920)
 
-// Dark Theme Tokens (Monochrome Industrial Minimalism)
+// Dark Theme Tokens (Nothing OS Inspired Monochrome Minimalism)
 val AeroDarkBackground = Color(0xFF101010)
-val AeroDarkSurface = Color(0xFF191919)
+val AeroDarkSurface = Color(0xFF1A1A1A)
 val AeroDarkSurfaceSecondary = Color(0xFF242424)
 val AeroDarkTextPrimary = Color(0xFFFFFFFF)
-val AeroDarkTextSecondary = Color(0xFF999999)
-val AeroDarkDivider = Color(0xFF333333)
-val AeroDarkAccent = Color(0xFFFF453A)
+val AeroDarkTextSecondary = Color(0xFF929292)
+val AeroDarkDivider = Color(0xFF303030)
+val AeroDarkAccent = Color(0xFFE53935)
 
 // Functional instrument semantics (kept disciplined & high-contrast)
 val AeroInstrumentGreenLight = Color(0xFF15803D)

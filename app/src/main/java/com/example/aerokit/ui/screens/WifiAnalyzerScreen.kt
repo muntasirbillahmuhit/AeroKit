@@ -1,0 +1,438 @@
+package com.example.aerokit.ui.screens
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.example.aerokit.R
+import com.example.aerokit.data.NetworkDiagnosticsRepository
+import com.example.aerokit.data.WifiAnalyzerSnapshot
+import com.example.aerokit.data.WifiScanAp
+import com.example.aerokit.ui.components.AeroCard
+import com.example.aerokit.ui.components.AeroDivider
+import com.example.aerokit.ui.components.AeroEmptyState
+import com.example.aerokit.ui.components.AeroPrimaryButton
+import com.example.aerokit.ui.components.AeroSecondaryButton
+import com.example.aerokit.ui.components.AeroSectionHeader
+import com.example.aerokit.ui.icons.AeroActionIcon
+import com.example.aerokit.ui.icons.AeroTool
+import com.example.aerokit.ui.icons.AeroVectors
+import com.example.aerokit.ui.theme.AeroDotMatrixFontFamily
+import com.example.aerokit.ui.theme.AeroMonoFontFamily
+import com.example.aerokit.ui.theme.AeroThemeTokens
+
+@Composable
+fun WifiAnalyzerScreen(onBackClick: () -> Unit) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val palette = AeroThemeTokens.palette
+
+    var lastScanTime by remember { mutableStateOf<Long?>(null) }
+    var snapshot by remember {
+        mutableStateOf(NetworkDiagnosticsRepository.readWifiAnalyzerSnapshot(context))
+    }
+    var scanNotice by remember { mutableStateOf<String?>(null) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        snapshot = NetworkDiagnosticsRepository.readWifiAnalyzerSnapshot(context, lastScanTime)
+    }
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                snapshot = NetworkDiagnosticsRepository.readWifiAnalyzerSnapshot(context, lastScanTime)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    ToolScreenScaffold(
+        title = "Wi-Fi Analyzer",
+        subtitle = "CHANNEL · RSSI · NEARBY SPECTRUM",
+        tool = AeroTool.WIFI_ANALYZER,
+        onBackClick = onBackClick,
+        toolId = "wifi_analyzer",
+        topBarActions = {
+            AeroActionIcon(
+                vector = AeroVectors.Refresh,
+                contentDescription = "Refresh Wi-Fi telemetry",
+                onClick = {
+                    snapshot = NetworkDiagnosticsRepository.readWifiAnalyzerSnapshot(context, lastScanTime)
+                }
+            )
+        }
+    ) {
+        if (!snapshot.hardwareAvailable) {
+            item {
+                AeroEmptyState(
+                    icon = AeroVectors.WifiAnalyzer,
+                    title = "Wi-Fi Hardware Unavailable",
+                    message = snapshot.statusMessage
+                )
+            }
+            return@ToolScreenScaffold
+        }
+
+        item {
+            WifiPermissionAndControlCard(
+                snapshot = snapshot,
+                rationale = stringResource(R.string.network_wifi_permission_rationale),
+                scanNotice = scanNotice,
+                onRequestPermissions = {
+                    permissionLauncher.launch(NetworkDiagnosticsRepository.requiredWifiPermissions())
+                },
+                onScanClick = {
+                    val now = System.currentTimeMillis()
+                    lastScanTime = now
+                    val accepted = NetworkDiagnosticsRepository.triggerWifiScan(context)
+                    scanNotice = if (accepted) {
+                        "Wi-Fi scan requested. Results update when Android completes the scan."
+                    } else {
+                        "Scan request throttled or restricted by Android (max 4 foreground scans per 2 min)."
+                    }
+                    snapshot = NetworkDiagnosticsRepository.readWifiAnalyzerSnapshot(context, now)
+                },
+                onRefreshClick = {
+                    scanNotice = null
+                    snapshot = NetworkDiagnosticsRepository.readWifiAnalyzerSnapshot(context, lastScanTime)
+                }
+            )
+        }
+
+        item {
+            val conn = snapshot.connection
+            AeroCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("wifi_connected_card"),
+                cornerRadius = 16.dp,
+                contentPadding = PaddingValues(16.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "CURRENT CONNECTION",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = AeroMonoFontFamily,
+                                letterSpacing = 1.sp
+                            ),
+                            color = palette.accent
+                        )
+                        Text(
+                            text = if (snapshot.wifiEnabled) {
+                                conn?.bandLabel?.uppercase() ?: "WIFI ON"
+                            } else {
+                                "WIFI OFF"
+                            },
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = AeroMonoFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = palette.textPrimary
+                        )
+                    }
+
+                    if (conn == null) {
+                        Text(
+                            text = if (snapshot.wifiEnabled) {
+                                "Not associated with a Wi-Fi access point."
+                            } else {
+                                "Wi-Fi is currently turned off."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.textSecondary
+                        )
+                    } else {
+                        Text(
+                            text = conn.ssid ?: "SSID Hidden / Permission Needed",
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                fontFamily = AeroDotMatrixFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = palette.textPrimary,
+                            modifier = Modifier.testTag("wifi_connected_ssid")
+                        )
+
+                        conn.rssiDbm?.let { rssi ->
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "$rssi dBm (${conn.signalQuality})",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFamily = AeroMonoFontFamily,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = palette.accent
+                                    )
+                                    Text(
+                                        text = conn.channel?.let { "CH $it" } ?: "CH —",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = AeroMonoFontFamily),
+                                        color = palette.textSecondary
+                                    )
+                                }
+                                LinearProgressIndicator(
+                                    progress = { NetworkDiagnosticsRepository.rssiToNormalizedLevel(rssi) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(999.dp)),
+                                    color = palette.accent,
+                                    trackColor = palette.divider
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            AeroStatBox(
+                                label = "Frequency",
+                                value = conn.frequencyMhz?.let { "$it MHz" } ?: "—",
+                                modifier = Modifier.weight(1f)
+                            )
+                            AeroStatBox(
+                                label = "Link Speed",
+                                value = conn.linkSpeedMbps?.let { "$it Mbps" } ?: "—",
+                                highlightAccent = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+
+                        AeroDivider()
+                        DashboardKeyValueRow(
+                            label = "BSSID",
+                            value = conn.bssid ?: "Restricted by OS",
+                            monospace = true
+                        )
+                        if (conn.rxLinkSpeedMbps != null || conn.txLinkSpeedMbps != null) {
+                            AeroDivider()
+                            DashboardKeyValueRow(
+                                label = "RX / TX Link",
+                                value = "${conn.rxLinkSpeedMbps ?: "—"} / ${conn.txLinkSpeedMbps ?: "—"} Mbps",
+                                monospace = true
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            AeroSectionHeader(
+                title = "Nearby Access Points",
+                count = "${snapshot.nearbyNetworks.size}",
+                showAccentDot = snapshot.nearbyNetworks.isNotEmpty()
+            )
+        }
+
+        if (snapshot.nearbyNetworks.isEmpty()) {
+            item {
+                AeroInfoNoticeCard(text = snapshot.statusMessage)
+            }
+        } else {
+            items(snapshot.nearbyNetworks, key = { "${it.bssid}_${it.frequencyMhz}" }) { ap ->
+                WifiScanApCard(ap = ap)
+            }
+        }
+    }
+}
+
+@Composable
+private fun WifiPermissionAndControlCard(
+    snapshot: WifiAnalyzerSnapshot,
+    rationale: String,
+    scanNotice: String?,
+    onRequestPermissions: () -> Unit,
+    onScanClick: () -> Unit,
+    onRefreshClick: () -> Unit
+) {
+    val palette = AeroThemeTokens.palette
+    AeroCard(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 16.dp,
+        contentPadding = PaddingValues(16.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!snapshot.hasPermission || !snapshot.hasFineLocationPermission) {
+                Text(
+                    text = "ANDROID WI-FI PERMISSIONS",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = AeroMonoFontFamily,
+                        letterSpacing = 1.sp
+                    ),
+                    color = palette.accent
+                )
+                Text(
+                    text = rationale,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textSecondary
+                )
+                AeroPrimaryButton(
+                    onClick = onRequestPermissions,
+                    useAccent = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("wifi_grant_permission_button")
+                ) {
+                    Text(if (snapshot.hasPermission) "Grant Location for SSID" else "Grant Wi-Fi & Location Access")
+                }
+            }
+
+            if (snapshot.hasPermission) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AeroPrimaryButton(
+                        onClick = onScanClick,
+                        enabled = snapshot.wifiEnabled,
+                        useAccent = true,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("wifi_scan_button")
+                    ) {
+                        Text("Scan Nearby")
+                    }
+                    AeroSecondaryButton(
+                        onClick = onRefreshClick,
+                        modifier = Modifier.testTag("wifi_refresh_button")
+                    ) {
+                        Text("Refresh")
+                    }
+                }
+            }
+
+            scanNotice?.let {
+                AeroInfoNoticeCard(text = it)
+            }
+
+            Text(
+                text = "Note: Android 9+ limits foreground Wi-Fi scans to 4 calls per 2 minutes and requires Location permission for full SSID/BSSID visibility.",
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.textSecondary
+            )
+        }
+    }
+}
+
+@Composable
+private fun WifiScanApCard(ap: WifiScanAp) {
+    val palette = AeroThemeTokens.palette
+    AeroCard(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 14.dp,
+        contentPadding = PaddingValues(14.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = ap.ssid,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = palette.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${ap.bssid} · ${ap.capabilities}",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = AeroMonoFontFamily),
+                        color = palette.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(palette.surfaceSecondary)
+                        .border(1.dp, palette.divider, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "${ap.rssiDbm} dBm",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = AeroMonoFontFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = palette.accent
+                    )
+                }
+            }
+
+            LinearProgressIndicator(
+                progress = { ap.normalizedLevel },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(999.dp)),
+                color = palette.accent,
+                trackColor = palette.divider
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "${ap.bandLabel} · Ch ${ap.channel ?: "—"} (${ap.frequencyMhz} MHz)",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = AeroMonoFontFamily),
+                    color = palette.textSecondary
+                )
+                Text(
+                    text = ap.qualityLabel,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = AeroMonoFontFamily),
+                    color = palette.textPrimary
+                )
+            }
+        }
+    }
+}

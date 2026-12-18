@@ -34,7 +34,9 @@ enum class ThemeMode(
 
 data class ThemePreferences(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val dynamicColor: Boolean = false
+    val dynamicColor: Boolean = false,
+    val hapticFeedback: Boolean = true,
+    val bannerModeIndex: Int = 0
 )
 
 object ThemePreferencesRepository {
@@ -42,6 +44,8 @@ object ThemePreferencesRepository {
     private const val PREFS_NAME = "aerokit_theme_prefs"
     private const val KEY_THEME_MODE = "theme_mode"
     private const val KEY_DYNAMIC_COLOR = "dynamic_color"
+    private const val KEY_HAPTIC_FEEDBACK = "haptic_feedback"
+    private const val KEY_BANNER_MODE = "banner_mode_index"
 
     private val lock = Any()
     @Volatile
@@ -57,7 +61,14 @@ object ThemePreferencesRepository {
             val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val mode = ThemeMode.fromStorageKey(prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.storageKey))
             val dynamicColor = prefs.getBoolean(KEY_DYNAMIC_COLOR, false)
-            val loadedPrefs = ThemePreferences(themeMode = mode, dynamicColor = dynamicColor)
+            val haptic = prefs.getBoolean(KEY_HAPTIC_FEEDBACK, true)
+            val bannerMode = prefs.getInt(KEY_BANNER_MODE, 0)
+            val loadedPrefs = ThemePreferences(
+                themeMode = mode,
+                dynamicColor = dynamicColor,
+                hapticFeedback = haptic,
+                bannerModeIndex = bannerMode
+            )
             _preferencesFlow.value = loadedPrefs
             loaded = true
             return loadedPrefs
@@ -91,6 +102,18 @@ object ThemePreferencesRepository {
         persist(context, updated)
     }
 
+    fun setHapticFeedbackEnabled(context: Context, enabled: Boolean) {
+        ensureLoaded(context)
+        val updated = _preferencesFlow.value.copy(hapticFeedback = enabled)
+        persist(context, updated)
+    }
+
+    fun setBannerModeIndex(context: Context, index: Int) {
+        ensureLoaded(context)
+        val updated = _preferencesFlow.value.copy(bannerModeIndex = index)
+        persist(context, updated)
+    }
+
     fun resolveDarkTheme(mode: ThemeMode, systemInDarkTheme: Boolean): Boolean =
         when (mode) {
             ThemeMode.SYSTEM -> systemInDarkTheme
@@ -107,6 +130,8 @@ object ThemePreferencesRepository {
                 .edit()
                 .putString(KEY_THEME_MODE, prefsValue.themeMode.storageKey)
                 .putBoolean(KEY_DYNAMIC_COLOR, prefsValue.dynamicColor)
+                .putBoolean(KEY_HAPTIC_FEEDBACK, prefsValue.hapticFeedback)
+                .putInt(KEY_BANNER_MODE, prefsValue.bannerModeIndex)
                 .apply()
         }
     }

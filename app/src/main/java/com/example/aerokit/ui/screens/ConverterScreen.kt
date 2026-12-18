@@ -71,6 +71,7 @@ import com.example.aerokit.ui.components.AeroTopBar
 import com.example.aerokit.ui.icons.AeroActionIcon
 import com.example.aerokit.ui.icons.AeroTool
 import com.example.aerokit.ui.icons.AeroVectors
+import com.example.aerokit.ui.theme.AeroHaptics
 import com.example.aerokit.ui.theme.AeroInstrumentGreenDark
 import com.example.aerokit.ui.theme.AeroInstrumentGreenLight
 import com.example.aerokit.ui.theme.AeroMonoFontFamily
@@ -306,6 +307,7 @@ fun ConverterScreen(
 
                             IconButton(
                                 onClick = {
+                                    AeroHaptics.click(context)
                                     swapRotation += 180f
                                     viewModel.swapUnits()
                                 },
@@ -567,11 +569,15 @@ private fun UnitOrCurrencyPickerSheet(
             ) {
                 items(filtered, key = { it.code }) { option ->
                     val isSelected = option.code == selectedCode
+                    val pickerContext = LocalContext.current
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 54.dp)
-                            .clickable { onSelect(option) }
+                            .clickable {
+                                AeroHaptics.tick(pickerContext)
+                                onSelect(option)
+                            }
                             .padding(horizontal = 4.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -614,13 +620,17 @@ fun TabButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val context = LocalContext.current
     val palette = AeroThemeTokens.palette
     val darkTheme = LocalAeroDarkTheme.current
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
             .background(if (selected) palette.textPrimary else Color.Transparent)
-            .clickable(onClick = onClick)
+            .clickable {
+                AeroHaptics.tick(context)
+                onClick()
+            }
             .minimumInteractiveComponentSize()
             .padding(vertical = 8.dp),
         contentAlignment = Alignment.Center

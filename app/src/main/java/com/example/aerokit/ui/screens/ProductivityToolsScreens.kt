@@ -716,6 +716,7 @@ fun WeatherScreen(onBackClick: () -> Unit) {
                 contentPadding = PaddingValues(20.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val currentReport = report
                     if (loading) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -732,8 +733,8 @@ fun WeatherScreen(onBackClick: () -> Unit) {
                                 color = palette.textSecondary
                             )
                         }
-                    } else if (report != null) {
-                        val r = report!!
+                    } else if (currentReport != null) {
+                        val r = currentReport
                         Text(
                             text = r.city.uppercase(),
                             style = MaterialTheme.typography.labelMedium.copy(fontFamily = AeroMonoFontFamily),

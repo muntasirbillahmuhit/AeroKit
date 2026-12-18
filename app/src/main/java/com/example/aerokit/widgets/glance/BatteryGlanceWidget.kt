@@ -2,6 +2,7 @@ package com.example.aerokit.widgets.glance
 
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.*
@@ -73,9 +74,9 @@ class BatteryGlanceWidget : GlanceAppWidget() {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "$level%",
+                            text = if (level >= 0) "$level%" else "N/A",
                             style = TextStyle(
-                                color = if (level <= 15 && !charging) colors.accent else colors.textPrimary,
+                                color = if (level in 0..15 && !charging) colors.accent else colors.textPrimary,
                                 fontSize = if (isCompact) 24.sp else 30.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -85,7 +86,7 @@ class BatteryGlanceWidget : GlanceAppWidget() {
 
                         Column(modifier = GlanceModifier.defaultWeight()) {
                             Text(
-                                text = if (charging) "⚡ CHARGING" else "DISCHARGING",
+                                text = if (level < 0) "UNAVAILABLE" else if (charging) "⚡ CHARGING" else "DISCHARGING",
                                 style = TextStyle(
                                     color = if (charging) colors.accent else colors.textPrimary,
                                     fontSize = 10.sp,
@@ -94,7 +95,12 @@ class BatteryGlanceWidget : GlanceAppWidget() {
                                 maxLines = 1
                             )
                             Text(
-                                text = if (level <= 15 && !charging) "Low reserve" else if (charging) "Power connected" else "On battery",
+                                text = when {
+                                    level < 0 -> "Telemetry unavailable"
+                                    level <= 15 && !charging -> "Low reserve"
+                                    charging -> "Power connected"
+                                    else -> "On battery"
+                                },
                                 style = TextStyle(
                                     color = colors.textSecondary,
                                     fontSize = 10.sp
@@ -108,13 +114,24 @@ class BatteryGlanceWidget : GlanceAppWidget() {
                 if (!isCompact || isLarge) {
                     Spacer(modifier = GlanceModifier.height(6.dp))
 
+                    val ramTileValue = if (ramUsage == "Unavailable" || ramUsage.isBlank()) {
+                        "N/A"
+                    } else {
+                        ramUsage.substringBefore(" ") + " GB"
+                    }
+                    val storageTileValue = if (storage.totalGb > 0L) {
+                        "${storage.usedPercentage}% USED"
+                    } else {
+                        "N/A"
+                    }
+
                     Row(
                         modifier = GlanceModifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        AeroMetricTile("STORAGE", "${storage.usedPercentage}% USED", colors, GlanceModifier.defaultWeight())
+                        AeroMetricTile("STORAGE", storageTileValue, colors, GlanceModifier.defaultWeight())
                         Spacer(modifier = GlanceModifier.width(6.dp))
-                        AeroMetricTile("RAM", ramUsage.split(" ")[0] + " GB", colors, GlanceModifier.defaultWeight())
+                        AeroMetricTile("RAM", ramTileValue, colors, GlanceModifier.defaultWeight())
                         if (size.width >= 180.dp) {
                             Spacer(modifier = GlanceModifier.width(6.dp))
                             AeroMetricTile("STATUS", if (charging) "AC/USB" else "IDLE", colors, GlanceModifier.defaultWeight())
@@ -141,7 +158,8 @@ class BatteryWidgetReceiver : BaseAeroGlanceWidgetReceiver() {
             CoroutineScope(Dispatchers.IO).launch {
                 try {
                     BatteryGlanceWidget().updateAll(context)
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    Log.w("BatteryWidgetReceiver", "Failed to refresh battery widget on $action", e)
                 } finally {
                     pendingResult.finish()
                 }

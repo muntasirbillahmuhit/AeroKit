@@ -64,17 +64,18 @@ class StorageGlanceWidget : GlanceAppWidget() {
                         modifier = GlanceModifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        val storageAvailable = storage.totalGb > 0L
                         Column(modifier = GlanceModifier.defaultWeight()) {
                             Text(
-                                text = "${storage.usedPercentage}%",
+                                text = if (storageAvailable) "${storage.usedPercentage}%" else "N/A",
                                 style = TextStyle(
-                                    color = if (storage.usedPercentage >= 90) colors.accent else colors.textPrimary,
+                                    color = if (storageAvailable && storage.usedPercentage >= 90) colors.accent else colors.textPrimary,
                                     fontSize = if (isCompact) 22.sp else 28.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             )
                             Text(
-                                text = "USED CAPACITY",
+                                text = if (storageAvailable) "USED CAPACITY" else "STORAGE UNAVAILABLE",
                                 style = TextStyle(
                                     color = colors.textSecondary,
                                     fontSize = 9.sp,
@@ -85,7 +86,7 @@ class StorageGlanceWidget : GlanceAppWidget() {
 
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
-                                text = "${storage.formattedUsed} / ${storage.formattedTotal}",
+                                text = if (storageAvailable) "${storage.formattedUsed} / ${storage.formattedTotal}" else "Unavailable",
                                 style = TextStyle(
                                     color = colors.textPrimary,
                                     fontSize = 11.sp,
@@ -93,7 +94,7 @@ class StorageGlanceWidget : GlanceAppWidget() {
                                 )
                             )
                             Text(
-                                text = "${storage.formattedFree} free",
+                                text = if (storageAvailable) "${storage.formattedFree} free" else "Check device storage",
                                 style = TextStyle(
                                     color = colors.textSecondary,
                                     fontSize = 10.sp
@@ -106,15 +107,16 @@ class StorageGlanceWidget : GlanceAppWidget() {
                 if (!isCompact) {
                     Spacer(modifier = GlanceModifier.height(6.dp))
 
+                    val isAvailable = storage.totalGb > 0L
                     Row(
                         modifier = GlanceModifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        AeroMetricTile("USED", storage.formattedUsed, colors, GlanceModifier.defaultWeight())
+                        AeroMetricTile("USED", if (isAvailable) storage.formattedUsed else "N/A", colors, GlanceModifier.defaultWeight())
                         Spacer(modifier = GlanceModifier.width(6.dp))
-                        AeroMetricTile("AVAILABLE", storage.formattedFree, colors, GlanceModifier.defaultWeight())
+                        AeroMetricTile("AVAILABLE", if (isAvailable) storage.formattedFree else "N/A", colors, GlanceModifier.defaultWeight())
                         Spacer(modifier = GlanceModifier.width(6.dp))
-                        AeroMetricTile("TOTAL", storage.formattedTotal, colors, GlanceModifier.defaultWeight())
+                        AeroMetricTile("TOTAL", if (isAvailable) storage.formattedTotal else "N/A", colors, GlanceModifier.defaultWeight())
                     }
                 }
             }

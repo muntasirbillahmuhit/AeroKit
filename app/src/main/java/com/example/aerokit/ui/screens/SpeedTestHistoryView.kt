@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.aerokit.data.AeroReportExporter
 import com.example.aerokit.data.SpeedTestHistoryRepository
 import com.example.aerokit.data.SpeedTestRecord
 import com.example.aerokit.ui.components.AeroCard
@@ -56,9 +57,11 @@ import com.example.aerokit.ui.components.AeroDialog
 import com.example.aerokit.ui.components.AeroDivider
 import com.example.aerokit.ui.components.AeroEmptyState
 import com.example.aerokit.ui.components.AeroPrimaryButton
+import com.example.aerokit.ui.components.AeroReportExportDialog
 import com.example.aerokit.ui.components.AeroSecondaryButton
 import com.example.aerokit.ui.icons.AeroActionIcon
 import com.example.aerokit.ui.icons.AeroVectors
+import com.example.aerokit.ui.theme.AeroHaptics
 import com.example.aerokit.ui.theme.AeroMonoFontFamily
 import com.example.aerokit.ui.theme.AeroThemeTokens
 import kotlin.math.max
@@ -76,6 +79,7 @@ fun SpeedTestHistoryPanel(
     val palette = AeroThemeTokens.palette
     var selectedFilter by remember { mutableStateOf("All") }
     var showClearDialog by remember { mutableStateOf(false) }
+    var showExportDialog by remember { mutableStateOf(false) }
 
     val availableFilters = remember(records) {
         val types = records.map { it.networkType.ifBlank { "Network" } }.distinct()
@@ -107,6 +111,20 @@ fun SpeedTestHistoryPanel(
             val chooser = Intent.createChooser(sendIntent, "Share Speed Test Results")
             context.startActivity(chooser)
         } catch (_: Exception) {}
+    }
+
+    if (showExportDialog && filteredRecords.isNotEmpty()) {
+        AeroReportExportDialog(
+            title = if (selectedFilter == "All") {
+                "Speed Test History (${filteredRecords.size})"
+            } else {
+                "Speed Test · $selectedFilter (${filteredRecords.size})"
+            },
+            onDismissRequest = { showExportDialog = false },
+            generatePayload = { format ->
+                AeroReportExporter.generateSpeedTestExport(filteredRecords, format)
+            }
+        )
     }
 
     if (showClearDialog) {
@@ -202,12 +220,34 @@ fun SpeedTestHistoryPanel(
                                 color = palette.textPrimary
                             )
                         }
-                        TextButton(
-                            onClick = { showClearDialog = true },
-                            colors = ButtonDefaults.textButtonColors(contentColor = palette.accent),
-                            modifier = Modifier.testTag("clear_speed_history_button")
-                        ) {
-                            Text("Clear All")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(
+                                onClick = {
+                                    AeroHaptics.click(context)
+                                    showExportDialog = true
+                                },
+                                enabled = filteredRecords.isNotEmpty(),
+                                modifier = Modifier.testTag("export_speed_history_button")
+                            ) {
+                                Text(
+                                    text = "Export",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontFamily = AeroMonoFontFamily,
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    color = palette.textPrimary
+                                )
+                            }
+                            TextButton(
+                                onClick = {
+                                    AeroHaptics.click(context)
+                                    showClearDialog = true
+                                },
+                                colors = ButtonDefaults.textButtonColors(contentColor = palette.accent),
+                                modifier = Modifier.testTag("clear_speed_history_button")
+                            ) {
+                                Text("Clear All")
+                            }
                         }
                     }
 

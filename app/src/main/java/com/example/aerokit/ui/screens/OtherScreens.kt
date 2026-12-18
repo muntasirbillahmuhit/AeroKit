@@ -415,8 +415,6 @@ fun HistoryScreen(
 
 @Composable
 fun SettingsScreen(
-    darkTheme: Boolean,
-    onThemeChanged: (Boolean) -> Unit,
     onOpenHistory: () -> Unit = {}
 ) {
     val context = LocalContext.current

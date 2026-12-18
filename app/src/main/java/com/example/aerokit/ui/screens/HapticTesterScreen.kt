@@ -50,6 +50,7 @@ import com.example.aerokit.ui.components.AeroPrimaryButton
 import com.example.aerokit.ui.components.AeroSecondaryButton
 import com.example.aerokit.ui.components.AeroSlider
 import com.example.aerokit.ui.icons.AeroTool
+import com.example.aerokit.ui.theme.AeroHaptics
 import com.example.aerokit.ui.theme.AeroMonoFontFamily
 import com.example.aerokit.ui.theme.AeroThemeTokens
 import com.example.aerokit.viewmodel.VibrationMeterViewModel
@@ -519,7 +520,10 @@ fun HapticTesterScreen(
                             }
                             Switch(
                                 checked = uiState.gravityCompensationEnabled,
-                                onCheckedChange = { viewModel.setGravityCompensation(it) },
+                                onCheckedChange = {
+                                    AeroHaptics.tick(context)
+                                    viewModel.setGravityCompensation(it)
+                                },
                                 colors = SwitchDefaults.colors(
                                     checkedThumbColor = Color.White,
                                     checkedTrackColor = palette.accent,

@@ -59,6 +59,7 @@ import com.example.aerokit.ui.components.AeroPrimaryButton
 import com.example.aerokit.ui.components.AeroSecondaryButton
 import com.example.aerokit.ui.components.AeroSlider
 import com.example.aerokit.ui.icons.AeroTool
+import com.example.aerokit.ui.theme.AeroHaptics
 import com.example.aerokit.ui.theme.AeroMonoFontFamily
 import com.example.aerokit.ui.theme.AeroThemeTokens
 import kotlinx.coroutines.Dispatchers
@@ -431,7 +432,10 @@ fun ImageResizerScreen(onBackClick: () -> Unit) {
                             Text("Lock aspect ratio", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
                             Switch(
                                 checked = lockAspect,
-                                onCheckedChange = { lockAspect = it },
+                                onCheckedChange = {
+                                    AeroHaptics.tick(context)
+                                    lockAspect = it
+                                },
                                 colors = SwitchDefaults.colors(
                                     checkedThumbColor = Color.White,
                                     checkedTrackColor = palette.accent,
