@@ -41,6 +41,7 @@ import com.example.aerokit.data.ToolRegistry
 import com.example.aerokit.ui.components.AeroBottomBar
 import com.example.aerokit.ui.components.AeroNavItem
 import com.example.aerokit.ui.icons.AeroVectors
+import com.example.aerokit.features.cache.ui.ClearCacheScreen
 import com.example.aerokit.ui.navigation.Screen
 import com.example.aerokit.ui.screens.*
 import com.example.aerokit.ui.theme.AeroKitTheme
@@ -484,6 +485,9 @@ class MainActivity : ComponentActivity() {
                         composable(Screen.StorageAnalyzer.route) {
                             StorageAnalyzerScreen(onBackClick = { navController.popBackStack() })
                         }
+                        composable(Screen.ClearCache.route) {
+                            ClearCacheScreen(onBackClick = { navController.popBackStack() })
+                        }
                         composable(Screen.SensorTester.route) {
                             SensorTesterScreen(onBackClick = { navController.popBackStack() })
                         }
@@ -603,6 +607,7 @@ class MainActivity : ComponentActivity() {
                 Screen.HapticTester.route,
                 Screen.BatteryMonitor.route,
                 Screen.StorageAnalyzer.route,
+                Screen.ClearCache.route,
                 Screen.SensorTester.route
             ) + ToolRegistry.tools.map { it.route }
         }

@@ -72,6 +72,7 @@ sealed class Screen(val route: String) {
     object DeviceSystem : Screen("device_system")
     object BatteryMonitor : Screen("tool/battery_monitor")
     object StorageAnalyzer : Screen("tool/storage_analyzer")
+    object ClearCache : Screen("tool/clear_cache")
     object SensorTester : Screen("tool/sensor_tester")
 
     object Favorites : Screen("favorites")

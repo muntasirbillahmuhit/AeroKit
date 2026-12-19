@@ -54,9 +54,9 @@ class ToolRegistryAndToolsTest {
         assertEquals(ToolRegistry.CATEGORY_PRODUCTIVITY, ToolRegistry.toolById("weather")?.categoryId)
 
         val systemTools = ToolRegistry.toolsForCategory(ToolRegistry.CATEGORY_SYSTEM)
-        assertEquals(4, systemTools.size)
+        assertEquals(5, systemTools.size)
         assertEquals(
-            setOf("device_info", "battery_monitor", "storage_analyzer", "sensor_tester"),
+            setOf("device_info", "battery_monitor", "storage_analyzer", "clear_cache", "sensor_tester"),
             systemTools.map { it.id }.toSet()
         )
         val devTools = ToolRegistry.toolsForCategory(ToolRegistry.CATEGORY_DEVELOPER)

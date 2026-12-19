@@ -27,10 +27,13 @@ data class StorageUiState(
     val safFiles: List<AnalyzedFileItem> = emptyList(),
     val displayedFiles: List<AnalyzedFileItem> = emptyList(),
     val cacheBytes: Long = 0L,
+    val appInternalBytes: Long = 0L,
+    val appExternalBytes: Long? = null,
     val selectedFolderName: String? = null,
     val sortField: FileSortField = FileSortField.SIZE,
     val sortDirection: FileSortDirection = FileSortDirection.DESCENDING,
     val typeFilter: AnalyzedFileType = AnalyzedFileType.ALL,
+    val searchQuery: String = "",
     val statusMessage: String? = null,
     val errorMessage: String? = null
 )
@@ -54,13 +57,16 @@ class StorageViewModel : ViewModel() {
                     overview = snapshot.overview,
                     breakdown = snapshot.breakdown,
                     appFiles = snapshot.files,
-                    displayedFiles = StorageRepository.sortAndFilterFiles(
+                    displayedFiles = filterAndSort(
                         files = merged,
                         typeFilter = current.typeFilter,
                         sortField = current.sortField,
-                        sortDirection = current.sortDirection
+                        sortDirection = current.sortDirection,
+                        searchQuery = current.searchQuery
                     ),
                     cacheBytes = snapshot.cacheBytes,
+                    appInternalBytes = snapshot.appInternalBytes,
+                    appExternalBytes = snapshot.appExternalBytes,
                     errorMessage = snapshot.errorMessage
                 )
             }
@@ -82,11 +88,12 @@ class StorageViewModel : ViewModel() {
             current.copy(
                 sortField = field,
                 sortDirection = nextDir,
-                displayedFiles = StorageRepository.sortAndFilterFiles(
+                displayedFiles = filterAndSort(
                     files = merged,
                     typeFilter = current.typeFilter,
                     sortField = field,
-                    sortDirection = nextDir
+                    sortDirection = nextDir,
+                    searchQuery = current.searchQuery
                 )
             )
         }
@@ -102,11 +109,12 @@ class StorageViewModel : ViewModel() {
             val merged = current.safFiles + current.appFiles
             current.copy(
                 sortDirection = nextDir,
-                displayedFiles = StorageRepository.sortAndFilterFiles(
+                displayedFiles = filterAndSort(
                     files = merged,
                     typeFilter = current.typeFilter,
                     sortField = current.sortField,
-                    sortDirection = nextDir
+                    sortDirection = nextDir,
+                    searchQuery = current.searchQuery
                 )
             )
         }
@@ -117,12 +125,46 @@ class StorageViewModel : ViewModel() {
             val merged = current.safFiles + current.appFiles
             current.copy(
                 typeFilter = type,
-                displayedFiles = StorageRepository.sortAndFilterFiles(
+                displayedFiles = filterAndSort(
                     files = merged,
                     typeFilter = type,
                     sortField = current.sortField,
-                    sortDirection = current.sortDirection
+                    sortDirection = current.sortDirection,
+                    searchQuery = current.searchQuery
                 )
+            )
+        }
+    }
+
+    fun updateSearchQuery(query: String) {
+        _uiState.update { current ->
+            val merged = current.safFiles + current.appFiles
+            current.copy(
+                searchQuery = query,
+                displayedFiles = filterAndSort(
+                    files = merged,
+                    typeFilter = current.typeFilter,
+                    sortField = current.sortField,
+                    sortDirection = current.sortDirection,
+                    searchQuery = query
+                )
+            )
+        }
+    }
+
+    fun clearSafSelection() {
+        _uiState.update { current ->
+            current.copy(
+                safFiles = emptyList(),
+                selectedFolderName = null,
+                displayedFiles = filterAndSort(
+                    files = current.appFiles,
+                    typeFilter = current.typeFilter,
+                    sortField = current.sortField,
+                    sortDirection = current.sortDirection,
+                    searchQuery = current.searchQuery
+                ),
+                statusMessage = "Cleared inspected SAF folder."
             )
         }
     }
@@ -140,11 +182,12 @@ class StorageViewModel : ViewModel() {
                     isLoading = false,
                     safFiles = found,
                     selectedFolderName = folderName,
-                    displayedFiles = StorageRepository.sortAndFilterFiles(
+                    displayedFiles = filterAndSort(
                         files = merged,
                         typeFilter = current.typeFilter,
                         sortField = current.sortField,
-                        sortDirection = current.sortDirection
+                        sortDirection = current.sortDirection,
+                        searchQuery = current.searchQuery
                     ),
                     statusMessage = "Loaded ${found.size} accessible files from \"$folderName\"."
                 )
@@ -163,11 +206,12 @@ class StorageViewModel : ViewModel() {
                 val merged = updatedSaf + current.appFiles
                 current.copy(
                     safFiles = updatedSaf,
-                    displayedFiles = StorageRepository.sortAndFilterFiles(
+                    displayedFiles = filterAndSort(
                         files = merged,
                         typeFilter = current.typeFilter,
                         sortField = current.sortField,
-                        sortDirection = current.sortDirection
+                        sortDirection = current.sortDirection,
+                        searchQuery = current.searchQuery
                     ),
                     statusMessage = "Inspected \"${picked.name}\" (${StorageRepository.formatBytes(picked.sizeBytes)})."
                 )
@@ -190,13 +234,16 @@ class StorageViewModel : ViewModel() {
                     overview = snapshot.overview,
                     breakdown = snapshot.breakdown,
                     appFiles = snapshot.files,
-                    displayedFiles = StorageRepository.sortAndFilterFiles(
+                    displayedFiles = filterAndSort(
                         files = merged,
                         typeFilter = current.typeFilter,
                         sortField = current.sortField,
-                        sortDirection = current.sortDirection
+                        sortDirection = current.sortDirection,
+                        searchQuery = current.searchQuery
                     ),
                     cacheBytes = snapshot.cacheBytes,
+                    appInternalBytes = snapshot.appInternalBytes,
+                    appExternalBytes = snapshot.appExternalBytes,
                     statusMessage = if (freed > 0L) {
                         "Cleared ${StorageRepository.formatBytes(freed)} of app cache."
                     } else {
@@ -209,5 +256,29 @@ class StorageViewModel : ViewModel() {
 
     fun clearStatusMessage() {
         _uiState.update { it.copy(statusMessage = null) }
+    }
+
+    private fun filterAndSort(
+        files: List<AnalyzedFileItem>,
+        typeFilter: AnalyzedFileType,
+        sortField: FileSortField,
+        sortDirection: FileSortDirection,
+        searchQuery: String
+    ): List<AnalyzedFileItem> {
+        val sorted = StorageRepository.sortAndFilterFiles(
+            files = files,
+            typeFilter = typeFilter,
+            sortField = sortField,
+            sortDirection = sortDirection
+        )
+        val trimmed = searchQuery.trim()
+        return if (trimmed.isEmpty()) {
+            sorted
+        } else {
+            sorted.filter {
+                it.name.contains(trimmed, ignoreCase = true) ||
+                    it.locationLabel.contains(trimmed, ignoreCase = true)
+            }
+        }
     }
 }

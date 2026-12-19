@@ -91,7 +91,7 @@ object ToolRegistry {
             id = CATEGORY_SYSTEM,
             category = AeroCategory.SYSTEM,
             name = "Device & System",
-            description = "Explore your device hardware, monitor battery performance, analyze storage and test hardware sensors."
+            description = "Explore your device hardware, monitor battery performance, analyze storage, clear app cache and test hardware sensors."
         )
     )
 
@@ -562,6 +562,15 @@ object ToolRegistry {
             icon = AeroTool.STORAGE_ANALYZER,
             route = Screen.StorageAnalyzer.route,
             shortSubtitle = "Space, cache & files"
+        ),
+        AeroToolItem(
+            id = "clear_cache",
+            name = "Clear Cache",
+            description = "Analyze installed app cache sizes, clean cache with optional accessibility assistance, and review Room cleaning history.",
+            categoryId = CATEGORY_SYSTEM,
+            icon = AeroTool.CLEAR_CACHE,
+            route = Screen.ClearCache.route,
+            shortSubtitle = "App cache & history"
         ),
         AeroToolItem(
             id = "sensor_tester",

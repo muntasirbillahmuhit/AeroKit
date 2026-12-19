@@ -197,6 +197,7 @@ enum class AeroTool(
     BATTERY_INFO("battery_info", "Battery Monitor", AeroCategory.SYSTEM, AeroVectors.BatteryInfo),
     DEVICE_INFO("device_info", "Device Information", AeroCategory.SYSTEM, AeroVectors.DeviceInfo),
     STORAGE_ANALYZER("storage_analyzer", "Storage Analyzer", AeroCategory.SYSTEM, AeroVectors.StorageAnalyzer),
+    CLEAR_CACHE("clear_cache", "Clear Cache", AeroCategory.SYSTEM, AeroVectors.ClearCache),
     SENSOR_TESTER("sensor_tester", "Sensor Tester", AeroCategory.SYSTEM, AeroVectors.SensorTester),
     SETTINGS("settings", "Settings", AeroCategory.SYSTEM, AeroVectors.SettingsOutlined),
     WIDGETS("widgets", "Home Screen Widgets", AeroCategory.CALCULATOR, AeroVectors.Widgets),
@@ -249,6 +250,7 @@ enum class AeroTool(
                 "timestamp" in lower -> TIMESTAMP_CONVERTER
                 "base64" in lower || "jwt" in lower -> BASE64
                 "battery" in lower -> BATTERY_INFO
+                "cache" in lower -> CLEAR_CACHE
                 "storage" in lower || "disk" in lower -> STORAGE_ANALYZER
                 "sensor" in lower || "gyro" in lower || "accel" in lower || "pressure" in lower || "proximity" in lower -> SENSOR_TESTER
                 "device" in lower -> DEVICE_INFO

@@ -325,6 +325,17 @@ object AeroVectors {
         }
     }
 
+    val ClearCache: ImageVector by lazy {
+        strokeIcon("AeroClearCache") {
+            moveTo(4f, 14.5f); lineTo(20f, 14.5f)
+            moveTo(6f, 14.5f); lineTo(4.5f, 20f); lineTo(19.5f, 20f); lineTo(18f, 14.5f)
+            moveTo(9.5f, 14.5f); lineTo(9f, 18.5f)
+            moveTo(14.5f, 14.5f); lineTo(15f, 18.5f)
+            moveTo(12f, 4f); lineTo(12f, 14.5f)
+            moveTo(9f, 7f); lineTo(15f, 7f)
+        }
+    }
+
     val SensorTester: ImageVector by lazy {
         strokeIcon("AeroSensorTester") {
             moveTo(3f, 12f); lineTo(6.5f, 12f); lineTo(9f, 5.5f); lineTo(12.5f, 18.5f); lineTo(15.5f, 9f); lineTo(17.5f, 12f); lineTo(21f, 12f)
