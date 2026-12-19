@@ -557,11 +557,11 @@ object ToolRegistry {
         AeroToolItem(
             id = "storage_analyzer",
             name = "Storage Analyzer",
-            description = "Analyze storage capacity, app cache, and accessible files via Storage Access Framework.",
+            description = "Analyze internal storage capacity and file composition breakdown.",
             categoryId = CATEGORY_SYSTEM,
             icon = AeroTool.STORAGE_ANALYZER,
             route = Screen.StorageAnalyzer.route,
-            shortSubtitle = "Space, cache & files"
+            shortSubtitle = "Capacity & composition"
         ),
         AeroToolItem(
             id = "clear_cache",
