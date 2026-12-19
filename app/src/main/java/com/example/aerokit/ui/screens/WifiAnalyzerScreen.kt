@@ -64,11 +64,23 @@ fun WifiAnalyzerScreen(onBackClick: () -> Unit) {
         mutableStateOf(NetworkDiagnosticsRepository.readWifiAnalyzerSnapshot(context))
     }
     var scanNotice by remember { mutableStateOf<String?>(null) }
+    var scanNoticeIsError by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) {
+    ) { grants ->
         snapshot = NetworkDiagnosticsRepository.readWifiAnalyzerSnapshot(context, lastScanTime)
+        val anyGranted = grants.values.any { it }
+        if (!anyGranted) {
+            scanNotice = "Wi-Fi / Location permission denied. Android restricts SSID, BSSID, and nearby access point scanning until permission is allowed in App Settings."
+            scanNoticeIsError = true
+        } else if (!snapshot.hasFineLocationPermission) {
+            scanNotice = "Nearby Wi-Fi granted, but Fine Location is still needed on Android to reveal your connected SSID/BSSID."
+            scanNoticeIsError = false
+        } else {
+            scanNotice = null
+            scanNoticeIsError = false
+        }
     }
 
     DisposableEffect(lifecycleOwner, context) {
@@ -115,22 +127,31 @@ fun WifiAnalyzerScreen(onBackClick: () -> Unit) {
                 snapshot = snapshot,
                 rationale = stringResource(R.string.network_wifi_permission_rationale),
                 scanNotice = scanNotice,
+                scanNoticeIsError = scanNoticeIsError,
                 onRequestPermissions = {
                     permissionLauncher.launch(NetworkDiagnosticsRepository.requiredWifiPermissions())
                 },
                 onScanClick = {
-                    val now = System.currentTimeMillis()
-                    lastScanTime = now
-                    val accepted = NetworkDiagnosticsRepository.triggerWifiScan(context)
-                    scanNotice = if (accepted) {
-                        "Wi-Fi scan requested. Results update when Android completes the scan."
+                    if (!snapshot.wifiEnabled) {
+                        scanNotice = "Cannot scan: Wi-Fi radio is currently disabled."
+                        scanNoticeIsError = true
                     } else {
-                        "Scan request throttled or restricted by Android (max 4 foreground scans per 2 min)."
+                        val now = System.currentTimeMillis()
+                        lastScanTime = now
+                        val accepted = NetworkDiagnosticsRepository.triggerWifiScan(context)
+                        if (accepted) {
+                            scanNotice = "Wi-Fi scan requested. Results update when Android finishes scanning."
+                            scanNoticeIsError = false
+                        } else {
+                            scanNotice = "Scan skipped or throttled by Android (maximum 4 foreground scans per 2 minutes)."
+                            scanNoticeIsError = true
+                        }
+                        snapshot = NetworkDiagnosticsRepository.readWifiAnalyzerSnapshot(context, now)
                     }
-                    snapshot = NetworkDiagnosticsRepository.readWifiAnalyzerSnapshot(context, now)
                 },
                 onRefreshClick = {
                     scanNotice = null
+                    scanNoticeIsError = false
                     snapshot = NetworkDiagnosticsRepository.readWifiAnalyzerSnapshot(context, lastScanTime)
                 }
             )
@@ -287,6 +308,7 @@ private fun WifiPermissionAndControlCard(
     snapshot: WifiAnalyzerSnapshot,
     rationale: String,
     scanNotice: String?,
+    scanNoticeIsError: Boolean,
     onRequestPermissions: () -> Unit,
     onScanClick: () -> Unit,
     onRefreshClick: () -> Unit
@@ -298,6 +320,18 @@ private fun WifiPermissionAndControlCard(
         contentPadding = PaddingValues(16.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!snapshot.wifiEnabled) {
+                AeroInfoNoticeCard(
+                    text = "Wi-Fi is turned off. Enable Wi-Fi in system settings to measure signal strength and scan nearby networks.",
+                    isError = true
+                )
+            } else if (snapshot.hasPermission && !snapshot.locationServicesEnabled) {
+                AeroInfoNoticeCard(
+                    text = "System Location services appear off. Android may hide SSID/BSSID and return empty nearby scan results until Location is turned on.",
+                    isError = false
+                )
+            }
+
             if (!snapshot.hasPermission || !snapshot.hasFineLocationPermission) {
                 Text(
                     text = "ANDROID WI-FI PERMISSIONS",
@@ -348,7 +382,7 @@ private fun WifiPermissionAndControlCard(
             }
 
             scanNotice?.let {
-                AeroInfoNoticeCard(text = it)
+                AeroInfoNoticeCard(text = it, isError = scanNoticeIsError)
             }
 
             Text(

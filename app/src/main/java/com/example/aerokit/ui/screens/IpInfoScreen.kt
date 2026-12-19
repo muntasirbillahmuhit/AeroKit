@@ -138,21 +138,27 @@ fun IpInfoScreen(onBackClick: () -> Unit) {
     }
 
     fun shareIpReport(details: IpLookupDetails) {
-        try {
+        val opened = runCatching {
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_SUBJECT, "IP Information: ${details.ip}")
                 putExtra(Intent.EXTRA_TEXT, details.toShareSummary())
             }
             context.startActivity(Intent.createChooser(intent, "Share IP Information"))
-        } catch (_: Exception) {}
+        }.isSuccess
+        if (!opened) {
+            errorMsg = "No compatible share app is available on this device."
+        }
     }
 
     fun openCoordinatesInMap(lat: Double, lon: Double, label: String) {
-        try {
+        val opened = runCatching {
             val geoUri = Uri.parse("geo:$lat,$lon?q=$lat,$lon(${Uri.encode(label)})")
             context.startActivity(Intent(Intent.ACTION_VIEW, geoUri))
-        } catch (_: Exception) {}
+        }.isSuccess
+        if (!opened) {
+            errorMsg = "No map application found to display coordinates."
+        }
     }
 
     ToolScreenScaffold(
@@ -421,6 +427,13 @@ fun IpInfoScreen(onBackClick: () -> Unit) {
                             value = dualStackIp?.ipv6 ?: if (isDualStackLoading) "Checking..." else (dualStackIp?.ipv6Status ?: "Unavailable"),
                             monospace = true
                         )
+                        val ds = dualStackIp
+                        if (!isDualStackLoading && ds != null && ds.ipv4 == null && ds.ipv6 == null) {
+                            AeroInfoNoticeCard(
+                                text = "Could not reach dual-stack endpoints (api.ipify.org / api6.ipify.org). Check your internet connection.",
+                                isError = true
+                            )
+                        }
                     }
                 }
             }

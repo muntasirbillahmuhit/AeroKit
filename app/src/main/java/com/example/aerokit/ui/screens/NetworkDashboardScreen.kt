@@ -137,6 +137,22 @@ fun NetworkDashboardScreen(
             )
         }
 
+        if (!snapshot.isConnected) {
+            item {
+                AeroInfoNoticeCard(
+                    text = "Device is offline. Connect to Wi-Fi, Ethernet, or Mobile Data to run public IP, Ping, DNS, and Speed tests.",
+                    isError = true
+                )
+            }
+        } else if (!snapshot.isInternetValidated) {
+            item {
+                AeroInfoNoticeCard(
+                    text = "Network is connected, but internet reachability is unvalidated (captive portal, firewall, or restricted DNS).",
+                    isError = false
+                )
+            }
+        }
+
         item {
             AeroSectionHeader(
                 title = "Diagnostic Suites",
@@ -257,6 +273,11 @@ fun NetworkDashboardScreen(
                             value = "${wifi.bandLabel ?: "—"} · Ch ${wifi.channel?.toString() ?: "—"}",
                             monospace = true
                         )
+                        if (wifi.isIdentifierRestricted) {
+                            AeroInfoNoticeCard(
+                                text = "Wi-Fi SSID and BSSID are masked by Android. Grant Fine Location permission in Wi-Fi Analyzer to view network identifiers."
+                            )
+                        }
                     }
                 }
             }

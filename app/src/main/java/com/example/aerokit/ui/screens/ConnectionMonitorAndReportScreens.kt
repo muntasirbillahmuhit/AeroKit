@@ -264,6 +264,7 @@ fun NetworkReportScreen(onBackClick: () -> Unit) {
     var asJson by rememberSaveable { mutableStateOf(false) }
     var copiedFeedback by remember { mutableStateOf(false) }
     var fileFeedback by remember { mutableStateOf<String?>(null) }
+    var fileFeedbackIsError by remember { mutableStateOf(false) }
     var isRefreshingTelemetry by remember { mutableStateOf(false) }
 
     LaunchedEffect(context) {
@@ -348,13 +349,19 @@ fun NetworkReportScreen(onBackClick: () -> Unit) {
         if (uri != null) {
             val res = runCatching {
                 val stream = context.contentResolver.openOutputStream(uri)
-                    ?: error("Unable to open output stream")
+                    ?: error("Unable to open destination file stream")
                 stream.use { out ->
                     out.write(reportText.toByteArray(StandardCharsets.UTF_8))
                     out.flush()
                 }
             }
-            fileFeedback = if (res.isSuccess) "Report exported successfully." else "Export failed: ${res.exceptionOrNull()?.message}"
+            if (res.isSuccess) {
+                fileFeedback = "Report exported successfully."
+                fileFeedbackIsError = false
+            } else {
+                fileFeedback = "Export failed: ${res.exceptionOrNull()?.message ?: "Unable to write file."}"
+                fileFeedbackIsError = true
+            }
         }
     }
 
@@ -480,13 +487,17 @@ fun NetworkReportScreen(onBackClick: () -> Unit) {
                     ) {
                         AeroPrimaryButton(
                             onClick = {
-                                runCatching {
+                                val opened = runCatching {
                                     val sendIntent = Intent(Intent.ACTION_SEND).apply {
                                         type = "text/plain"
                                         putExtra(Intent.EXTRA_SUBJECT, "AeroKit Network Diagnostic Report")
                                         putExtra(Intent.EXTRA_TEXT, reportText)
                                     }
                                     context.startActivity(Intent.createChooser(sendIntent, "Share Network Report"))
+                                }.isSuccess
+                                if (!opened) {
+                                    fileFeedback = "No compatible share app is available on this device."
+                                    fileFeedbackIsError = true
                                 }
                             },
                             modifier = Modifier
@@ -509,7 +520,7 @@ fun NetworkReportScreen(onBackClick: () -> Unit) {
                     }
 
                     fileFeedback?.let { msg ->
-                        AeroInfoNoticeCard(text = msg)
+                        AeroInfoNoticeCard(text = msg, isError = fileFeedbackIsError)
                     }
                 }
             }

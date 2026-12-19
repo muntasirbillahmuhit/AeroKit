@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -216,6 +217,7 @@ fun SpeedTestScreen(onBackClick: () -> Unit) {
     var isWebPageLoaded by remember { mutableStateOf(false) }
     var showHistory by rememberSaveable { mutableStateOf(false) }
     var showInfoDialog by rememberSaveable { mutableStateOf(false) }
+    var webLoadError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         SpeedTestHistoryRepository.ensureLoaded(context)
@@ -398,10 +400,22 @@ fun SpeedTestScreen(onBackClick: () -> Unit) {
                                     super.onPageFinished(view, url)
                                     view?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
                                     isWebPageLoaded = true
+                                    webLoadError = null
                                     view?.evaluateJavascript(
                                         "if (window.applyAeroTheme) window.applyAeroTheme(${themeJsonRef.get()});",
                                         null
                                     )
+                                }
+
+                                override fun onReceivedError(
+                                    view: WebView?,
+                                    request: WebResourceRequest?,
+                                    error: WebResourceError?
+                                ) {
+                                    super.onReceivedError(view, request, error)
+                                    if (request?.isForMainFrame == true) {
+                                        webLoadError = "Unable to load speed test engine: ${error?.description ?: "Network error"}."
+                                    }
                                 }
                             }
 
@@ -416,6 +430,16 @@ fun SpeedTestScreen(onBackClick: () -> Unit) {
                         cleanupWebView(view)
                     }
                 )
+
+                webLoadError?.let { msg ->
+                    AeroInfoNoticeCard(
+                        text = msg,
+                        isError = true,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(16.dp)
+                    )
+                }
 
                 androidx.compose.animation.AnimatedVisibility(
                     visible = showHistory,

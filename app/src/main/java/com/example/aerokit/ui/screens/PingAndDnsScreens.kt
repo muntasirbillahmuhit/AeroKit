@@ -295,6 +295,24 @@ private fun PingSummaryCard(result: PingTestResult) {
 
             result.errorMessage?.let { err ->
                 AeroInfoNoticeCard(text = err, isError = result.received == 0)
+            } ?: run {
+                if (!result.isRunning && result.transmitted > 0 && result.received == 0) {
+                    AeroInfoNoticeCard(
+                        text = "All ${result.transmitted} probes timed out or were blocked (ICMP & TCP ports 443/80 unreachable).",
+                        isError = true
+                    )
+                } else if (!result.isRunning && result.packetLossPercent > 0.0) {
+                    AeroInfoNoticeCard(
+                        text = String.format(
+                            Locale.US,
+                            "Warning: %.0f%% packet loss (%d of %d probes received).",
+                            result.packetLossPercent,
+                            result.received,
+                            result.transmitted
+                        ),
+                        isError = false
+                    )
+                }
             }
 
             Row(

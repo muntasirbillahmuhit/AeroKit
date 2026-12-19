@@ -79,9 +79,9 @@ class PrecisionTimerPersistenceTest {
         assertEquals("Workout", restored.label)
 
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val nextAlarm = shadowOf(alarmManager).nextScheduledAlarm
+        val nextAlarm = shadowOf(alarmManager).peekNextScheduledAlarm()
         assertNotNull(nextAlarm)
-        assertEquals(rtAfterReboot + 75_000L, nextAlarm!!.triggerAtTime)
+        assertEquals(rtAfterReboot + 75_000L, nextAlarm!!.triggerAtMs)
     }
 
     @Test
