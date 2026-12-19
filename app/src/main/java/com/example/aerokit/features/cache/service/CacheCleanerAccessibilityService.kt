@@ -43,32 +43,38 @@ class CacheCleanerAccessibilityService : AccessibilityService() {
         val activePkg = root.packageName?.toString().orEmpty()
         if (activePkg !in SUPPORTED_SETTINGS_PACKAGES) return
 
-        val now = System.currentTimeMillis()
-        // Step 1: Look for safe "Clear cache" control FIRST
-        val clearCacheNode = findSafeClearCacheNode(root)
-        if (clearCacheNode != null) {
-            if (!clearCacheNode.isEnabled) {
-                // Already 0 B / disabled on Android Settings
-                completeCurrentTarget(target, AutomationResult.CLEAR_CACHE_CLICKED)
+        try {
+            val now = System.currentTimeMillis()
+            // Step 1: Look for safe "Clear cache" control FIRST
+            val clearCacheNode = findSafeClearCacheNode(root)
+            if (clearCacheNode != null) {
+                if (!clearCacheNode.isEnabled) {
+                    // Already 0 B / disabled on Android Settings
+                    completeCurrentTarget(target, AutomationResult.CLEAR_CACHE_CLICKED)
+                    return
+                }
+                val clicked = performSafeClick(clearCacheNode)
+                if (clicked) {
+                    Log.i(TAG, "Clicked Clear Cache control for $target")
+                    completeCurrentTarget(target, AutomationResult.CLEAR_CACHE_CLICKED)
+                }
                 return
             }
-            val clicked = performSafeClick(clearCacheNode)
-            if (clicked) {
-                Log.i(TAG, "Clicked Clear Cache control for $target")
-                completeCurrentTarget(target, AutomationResult.CLEAR_CACHE_CLICKED)
-            }
-            return
-        }
 
-        // Step 2: If on App Info page, try tapping "Storage & cache" / "Storage" (rate-limited)
-        if (now - lastStorageClickAtMs > 1200L) {
-            val storageNode = findStorageEntryNode(root)
-            if (storageNode != null) {
-                if (performSafeClick(storageNode)) {
-                    lastStorageClickAtMs = now
-                    Log.i(TAG, "Opened Storage section for $target")
+            // Step 2: If on App Info page, try tapping "Storage & cache" / "Storage" (rate-limited)
+            if (now - lastStorageClickAtMs > 1200L) {
+                val storageNode = findStorageEntryNode(root)
+                if (storageNode != null) {
+                    if (performSafeClick(storageNode)) {
+                        lastStorageClickAtMs = now
+                        Log.i(TAG, "Opened Storage section for $target")
+                    }
                 }
             }
+        } catch (e: IllegalStateException) {
+            Log.w(TAG, "Settings window detached during cache assist for $target", e)
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Accessibility query denied during cache assist for $target", e)
         }
     }
 

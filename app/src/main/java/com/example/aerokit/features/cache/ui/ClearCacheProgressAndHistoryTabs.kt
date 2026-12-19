@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -265,7 +266,7 @@ internal fun LazyListScope.clearCacheProgressItems(
                 count = "${progress.outcomes.size}"
             )
         }
-        items(progress.outcomes, key = { "${it.packageName}_${it.processedAtMillis}" }) { outcome ->
+        itemsIndexed(progress.outcomes, key = { idx, it -> "${idx}_${it.packageName}" }) { _, outcome ->
             val palette = AeroThemeTokens.palette
             AeroCard(
                 modifier = Modifier.fillMaxWidth(),

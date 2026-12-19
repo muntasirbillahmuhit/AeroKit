@@ -23,6 +23,7 @@ import com.example.aerokit.features.cache.service.FloatingDockService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -465,7 +466,7 @@ class ClearCacheViewModel(application: Application) : AndroidViewModel(applicati
                 _uiState.update { st -> st.copy(progress = finalState) }
 
                 try {
-                    withContext(Dispatchers.IO) {
+                    withContext(NonCancellable + Dispatchers.IO) {
                         historyRepository.recordSession(finalState)
                     }
                 } catch (e: Exception) {

@@ -721,7 +721,7 @@ private fun AppCacheRowCard(
 }
 
 private fun drawableToImageBitmap(drawable: Drawable): ImageBitmap {
-    if (drawable is BitmapDrawable && drawable.bitmap != null) {
+    if (drawable is BitmapDrawable && drawable.bitmap != null && !drawable.bitmap.isRecycled) {
         return drawable.bitmap.asImageBitmap()
     }
     val w = drawable.intrinsicWidth.coerceIn(48, 128)
