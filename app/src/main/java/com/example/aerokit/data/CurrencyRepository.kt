@@ -1,6 +1,7 @@
 package com.example.aerokit.data
 
 import android.content.Context
+import android.util.Log
 import com.google.gson.annotations.SerializedName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -151,7 +152,9 @@ object CurrencyRepository {
                         source = RateSource.CACHED
                     )
                 }
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.w("CurrencyRepository", "Unable to parse cached currency rates for $baseCode", e)
+            }
         }
         return CurrencyRatesSnapshot(
             baseCode = baseCode,
@@ -163,6 +166,7 @@ object CurrencyRepository {
 
     suspend fun fetchLiveRates(context: Context, baseCode: String): Result<CurrencyRatesSnapshot> =
         withContext(Dispatchers.IO) {
+            var primaryError: String?
             try {
                 val response = openErService.getLatestRates(baseCode)
                 if (response.result == "success" && !response.rates.isNullOrEmpty()) {
@@ -177,8 +181,10 @@ object CurrencyRepository {
                         )
                     )
                 }
-            } catch (_: Exception) {
-                // Fall through to secondary provider
+                primaryError = "Primary provider returned empty data"
+            } catch (e: Exception) {
+                primaryError = e.message?.takeIf { it.isNotBlank() } ?: "Connection error"
+                Log.w("CurrencyRepository", "Primary exchange rate provider failed for $baseCode", e)
             }
 
             try {
@@ -198,10 +204,15 @@ object CurrencyRepository {
                     )
                 }
             } catch (e: Exception) {
-                return@withContext Result.failure(e)
+                Log.w("CurrencyRepository", "Secondary exchange rate provider failed for $baseCode", e)
+                val detail = e.message?.takeIf { it.isNotBlank() } ?: primaryError ?: "Network error"
+                return@withContext Result.failure(
+                    IllegalStateException("Unable to fetch live exchange rates: $detail")
+                )
             }
 
-            Result.failure(IllegalStateException("Unable to fetch live exchange rates"))
+            val reason = primaryError?.let { " ($it)" }.orEmpty()
+            Result.failure(IllegalStateException("Unable to fetch live exchange rates$reason. Using cached or baseline rates."))
         }
 
     fun convertCurrency(

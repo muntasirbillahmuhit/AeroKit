@@ -3,6 +3,7 @@ package com.example.aerokit.data
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.util.Log
 import com.google.gson.annotations.SerializedName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -379,8 +380,8 @@ object IpInfoRepository {
                 if (cleanedIp != null && resp.success == false && !resp.message.isNullOrBlank()) {
                     return@withContext mapped
                 }
-            } catch (_: Exception) {
-                // Fall through to secondary provider
+            } catch (e: Exception) {
+                Log.w("IpInfoRepository", "Primary IP lookup provider failed", e)
             }
 
             // 2. Secondary keyless HTTPS geolocation API: ipinfo.io
@@ -398,6 +399,7 @@ object IpInfoRepository {
                     return@withContext mapped
                 }
             } catch (e: Exception) {
+                Log.w("IpInfoRepository", "Secondary IP lookup provider failed", e)
                 if (cleanedIp != null) {
                     return@withContext Result.failure(
                         IllegalStateException("Unable to look up $cleanedIp: ${e.message ?: "Network error"}")
@@ -418,11 +420,13 @@ object IpInfoRepository {
                         NetworkDiagnosticsSessionStore.updatePublicIp(details)
                         return@withContext Result.success(details)
                     }
-                } catch (_: Exception) {}
+                } catch (e: Exception) {
+                    Log.w("IpInfoRepository", "Fallback IP-only lookup (ipify) failed", e)
+                }
             }
 
             Result.failure(
-                IllegalStateException("Unable to reach IP lookup service. Check your internet connection.")
+                IllegalStateException("Unable to reach IP lookup services (ipwho.is, ipinfo.io, ipify.org). Check your internet connection and retry.")
             )
         }
 

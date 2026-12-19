@@ -7,6 +7,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceError
@@ -103,7 +104,8 @@ internal fun buildSpeedTestThemeJson(
 private class AeroSpeedBridge(
     private val context: Context,
     private val themeJsonRef: AtomicReference<String>,
-    private val onOpenHistory: () -> Unit
+    private val onOpenHistory: () -> Unit,
+    private val onShareError: (String) -> Unit
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -128,10 +130,11 @@ private class AeroSpeedBridge(
                 put("connected", connected)
                 put("transport", transport)
             }.toString()
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("AeroSpeedBridge", "Unable to inspect network connectivity state", e)
             JSONObject().apply {
-                put("connected", true)
-                put("transport", "Online")
+                put("connected", false)
+                put("transport", "Unavailable")
             }.toString()
         }
     }
@@ -190,7 +193,10 @@ private class AeroSpeedBridge(
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 context.startActivity(chooser)
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.w("AeroSpeedBridge", "Unable to launch share sheet for speed test results", e)
+                onShareError("No compatible app found to share speed test results.")
+            }
         }
     }
 }
@@ -247,7 +253,9 @@ fun SpeedTestScreen(onBackClick: () -> Unit) {
             target.stopLoading()
             target.removeJavascriptInterface("AeroBridge")
             target.destroy()
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.w("SpeedTestScreen", "Error while cleaning up SpeedTest WebView", e)
+        }
     }
 
     DisposableEffect(Unit) {
@@ -358,7 +366,8 @@ fun SpeedTestScreen(onBackClick: () -> Unit) {
                                 AeroSpeedBridge(
                                     context = ctx,
                                     themeJsonRef = themeJsonRef,
-                                    onOpenHistory = { showHistory = true }
+                                    onOpenHistory = { showHistory = true },
+                                    onShareError = { msg -> webLoadError = msg }
                                 ),
                                 "AeroBridge"
                             )

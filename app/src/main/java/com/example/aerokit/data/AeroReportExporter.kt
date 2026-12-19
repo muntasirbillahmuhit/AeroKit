@@ -3,6 +3,7 @@ package com.example.aerokit.data
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
 import com.example.aerokit.device.SensorSampleRecord
 import com.example.aerokit.device.SupportedSensorType
 import org.json.JSONArray
@@ -320,8 +321,8 @@ object AeroReportExporter {
         }
     }
 
-    fun shareReport(context: Context, payload: ExportPayload) {
-        try {
+    fun shareReport(context: Context, payload: ExportPayload): Boolean {
+        return try {
             val sendIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_SUBJECT, "AeroKit ${payload.title} (${payload.format.label})")
@@ -330,6 +331,10 @@ object AeroReportExporter {
             val chooser = Intent.createChooser(sendIntent, "Share ${payload.title} [${payload.format.label}]")
             chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(chooser)
-        } catch (_: Exception) {}
+            true
+        } catch (e: Exception) {
+            Log.w("AeroReportExporter", "Unable to launch share sheet for ${payload.format.label} export", e)
+            false
+        }
     }
 }

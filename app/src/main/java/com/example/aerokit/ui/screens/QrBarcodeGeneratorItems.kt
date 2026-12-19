@@ -56,7 +56,8 @@ fun LazyListScope.qrBarcodeGeneratorItems(
     onErrorCorrectionChange: (ErrorCorrectionLevel) -> Unit,
     exportNotice: String?,
     onExportPngClick: () -> Unit,
-    onShareTextClick: () -> Unit
+    onShareTextClick: () -> Unit,
+    exportNoticeIsError: Boolean = false
 ) {
     item {
         val palette = AeroThemeTokens.palette
@@ -310,7 +311,7 @@ fun LazyListScope.qrBarcodeGeneratorItems(
                         Text(
                             text = msg,
                             style = MaterialTheme.typography.bodySmall,
-                            color = palette.instrumentOk
+                            color = if (exportNoticeIsError) palette.accent else palette.instrumentOk
                         )
                     }
                 }

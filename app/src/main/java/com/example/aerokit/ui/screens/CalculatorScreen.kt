@@ -1,8 +1,11 @@
 package com.example.aerokit.ui.screens
 
 import android.annotation.SuppressLint
+import android.util.Log
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -11,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -19,9 +23,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.aerokit.data.FavoritesRepository
@@ -54,6 +60,7 @@ fun CalculatorScreen(
 
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var isLoaded by remember { mutableStateOf(false) }
+    var webLoadError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(context) {
         FavoritesRepository.ensureLoaded(context)
@@ -74,7 +81,9 @@ fun CalculatorScreen(
         onDispose {
             try {
                 webViewRef?.destroy()
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.w("CalculatorScreen", "Error while destroying calculator WebView", e)
+            }
             webViewRef = null
         }
     }
@@ -152,10 +161,22 @@ fun CalculatorScreen(
                                 super.onPageFinished(view, url)
                                 view?.setBackgroundColor(bgInt)
                                 isLoaded = true
+                                webLoadError = null
                                 view?.evaluateJavascript(
                                     "if (window.applyAeroTheme) window.applyAeroTheme($darkTheme);",
                                     null
                                 )
+                            }
+
+                            override fun onReceivedError(
+                                view: WebView?,
+                                request: WebResourceRequest?,
+                                error: WebResourceError?
+                            ) {
+                                super.onReceivedError(view, request, error)
+                                if (request?.isForMainFrame == true) {
+                                    webLoadError = "Unable to load calculator engine: ${error?.description ?: "Display error"}."
+                                }
                             }
                         }
 
@@ -174,6 +195,16 @@ fun CalculatorScreen(
                     webView.destroy()
                 }
             )
+
+            webLoadError?.let { msg ->
+                AeroInfoNoticeCard(
+                    text = msg,
+                    isError = true,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(16.dp)
+                )
+            }
         }
     }
 }

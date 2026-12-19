@@ -77,7 +77,8 @@ fun AeroReportExportDialog(
                     AeroHaptics.click(context)
                     saveStatus = true to "Saved ${activePayload.format.label} file (${activePayload.content.length} bytes)"
                 } else {
-                    saveStatus = false to "Unable to write ${activePayload.format.label} file"
+                    val reason = result.exceptionOrNull()?.message?.takeIf { it.isNotBlank() } ?: "Storage error"
+                    saveStatus = false to "Unable to write ${activePayload.format.label} file: $reason"
                 }
             }
         }
@@ -292,8 +293,12 @@ fun AeroReportExportDialog(
 
                 AeroPrimaryButton(
                     onClick = {
-                        AeroReportExporter.shareReport(context, payload)
-                        onDismissRequest()
+                        val shared = AeroReportExporter.shareReport(context, payload)
+                        if (shared) {
+                            onDismissRequest()
+                        } else {
+                            saveStatus = false to "No compatible app found to share this ${payload.format.label} export."
+                        }
                     },
                     useAccent = true,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),

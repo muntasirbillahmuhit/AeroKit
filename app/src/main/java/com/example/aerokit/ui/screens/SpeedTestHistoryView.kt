@@ -80,6 +80,7 @@ fun SpeedTestHistoryPanel(
     var selectedFilter by remember { mutableStateOf("All") }
     var showClearDialog by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
+    var shareError by remember { mutableStateOf<String?>(null) }
 
     val availableFilters = remember(records) {
         val types = records.map { it.networkType.ifBlank { "Network" } }.distinct()
@@ -110,7 +111,10 @@ fun SpeedTestHistoryPanel(
             }
             val chooser = Intent.createChooser(sendIntent, "Share Speed Test Results")
             context.startActivity(chooser)
-        } catch (_: Exception) {}
+            shareError = null
+        } catch (_: Exception) {
+            shareError = "No compatible app found to share speed test results."
+        }
     }
 
     if (showExportDialog && filteredRecords.isNotEmpty()) {
@@ -193,6 +197,15 @@ fun SpeedTestHistoryPanel(
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        shareError?.let { msg ->
+            item {
+                AeroInfoNoticeCard(
+                    text = msg,
+                    isError = true,
+                    modifier = Modifier.testTag("speed_history_share_error")
+                )
+            }
+        }
         item {
             AeroCard(
                 modifier = Modifier.fillMaxWidth(),

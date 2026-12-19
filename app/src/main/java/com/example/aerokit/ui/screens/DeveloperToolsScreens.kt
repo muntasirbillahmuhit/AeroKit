@@ -156,6 +156,7 @@ fun QrGeneratorScreen(onBackClick: () -> Unit) {
     var symbologyName by rememberSaveable { mutableStateOf(CodeSymbology.QR_CODE.name) }
     var errorCorrectionName by rememberSaveable { mutableStateOf(ErrorCorrectionLevel.M.name) }
     var savedMsg by remember { mutableStateOf<String?>(null) }
+    var savedMsgIsError by remember { mutableStateOf(false) }
 
     val symbology = remember(symbologyName) {
         CodeSymbology.entries.firstOrNull { it.name == symbologyName } ?: CodeSymbology.QR_CODE
@@ -168,18 +169,34 @@ fun QrGeneratorScreen(onBackClick: () -> Unit) {
         contract = ActivityResultContracts.CreateDocument("image/png")
     ) { destUri ->
         if (destUri != null) {
-            val bmp = QrBarcodeEngine.encodeCodeBitmap(
+            val encoded = QrBarcodeEngine.encodeCodeBitmap(
                 rawPayload = content,
                 symbology = symbology,
                 errorCorrection = errorCorrection
-            ).getOrNull() ?: return@rememberLauncherForActivityResult
+            )
+            val bmp = encoded.getOrNull()
+            if (bmp == null) {
+                savedMsgIsError = true
+                savedMsg = "Unable to generate ${symbology.label}: ${encoded.exceptionOrNull()?.message ?: "Invalid input"}."
+                return@rememberLauncherForActivityResult
+            }
             scope.launch(Dispatchers.IO) {
                 try {
-                    context.contentResolver.openOutputStream(destUri)?.use { out ->
-                        bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+                    val stream = context.contentResolver.openOutputStream(destUri)
+                        ?: error("Unable to open destination file.")
+                    stream.use { out ->
+                        if (!bmp.compress(Bitmap.CompressFormat.PNG, 100, out)) {
+                            error("PNG compression failed.")
+                        }
                     }
                     withContext(Dispatchers.Main) {
+                        savedMsgIsError = false
                         savedMsg = "${symbology.label} exported as PNG."
+                    }
+                } catch (e: Exception) {
+                    withContext(Dispatchers.Main) {
+                        savedMsgIsError = true
+                        savedMsg = "Unable to export PNG: ${e.message ?: "Storage error"}."
                     }
                 } finally {
                     bmp.recycle()
@@ -214,6 +231,7 @@ fun QrGeneratorScreen(onBackClick: () -> Unit) {
                 savedMsg = null
             },
             exportNotice = savedMsg,
+            exportNoticeIsError = savedMsgIsError,
             onExportPngClick = {
                 val prefix = symbology.name.lowercase()
                 exportQrLauncher.launch("aerokit_${prefix}_${System.currentTimeMillis()}.png")
@@ -225,7 +243,10 @@ fun QrGeneratorScreen(onBackClick: () -> Unit) {
                         putExtra(Intent.EXTRA_TEXT, content)
                     }
                     context.startActivity(Intent.createChooser(intent, "Share Code Content"))
-                } catch (_: Exception) {}
+                } catch (_: Exception) {
+                    savedMsgIsError = true
+                    savedMsg = "No compatible app found to share this code content."
+                }
             }
         )
     }
