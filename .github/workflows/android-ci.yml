@@ -40,6 +40,27 @@ jobs:
       - name: Validate Gradle build configuration
         run: ./gradlew help --no-daemon
 
+      - name: Restore debug keystore
+        run: |
+          if [ ! -f debug.keystore ]; then
+            if [ -f debug.keystore.base64 ]; then
+              tr -d ' \t\r\n' < debug.keystore.base64 | base64 --decode > debug.keystore
+              test -s debug.keystore
+              echo "Restored debug.keystore from debug.keystore.base64"
+            else
+              echo "WARNING: debug.keystore.base64 not found; generating ephemeral debug keystore for CI" >&2
+              keytool -genkeypair -noprompt \
+                -keystore debug.keystore \
+                -storepass android \
+                -alias androiddebugkey \
+                -keypass android \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
+          fi
+
       - name: Run unit tests, compile androidTests, lint & build Debug APK
         run: ./gradlew testDebugUnitTest compileDebugAndroidTestKotlin lintDebug assembleDebug --no-daemon
 

@@ -54,8 +54,13 @@ object SpeedTestHistoryRepository {
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    @Synchronized
     fun ensureLoaded(context: Context): List<SpeedTestRecord> {
+        if (loaded) return _recordsFlow.value
+        return ensureLoadedLocked(context)
+    }
+
+    @Synchronized
+    private fun ensureLoadedLocked(context: Context): List<SpeedTestRecord> {
         if (!loaded) {
             val raw = prefs(context).getString(KEY_RECORDS, null)
             val parsed = if (raw.isNullOrBlank()) {

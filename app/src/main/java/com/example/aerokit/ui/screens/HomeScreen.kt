@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -52,13 +53,11 @@ import com.example.aerokit.data.AeroToolItem
 import com.example.aerokit.data.FavoritesRepository
 import com.example.aerokit.data.RecentToolsRepository
 import com.example.aerokit.data.ToolRegistry
-import com.example.aerokit.ui.components.AeroCard
 import com.example.aerokit.ui.components.AeroCategoryItem
-import com.example.aerokit.ui.components.AeroDivider
 import com.example.aerokit.ui.components.AeroEmptyState
+import com.example.aerokit.ui.components.AeroGroupedToolRowItem
 import com.example.aerokit.ui.components.AeroSearchBar
 import com.example.aerokit.ui.components.AeroSectionHeader
-import com.example.aerokit.ui.components.AeroToolRow
 import com.example.aerokit.ui.icons.AeroTool
 import com.example.aerokit.ui.icons.AeroToolIcon
 import com.example.aerokit.ui.icons.AeroVectors
@@ -134,29 +133,34 @@ fun HomeScreen(
             quickTools.chunked(quickColumns)
         }
 
+        val isGroupedSearch = searchQuery.isNotBlank() && searchResults.isNotEmpty()
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 16.dp),
             contentPadding = PaddingValues(top = 6.dp, bottom = 100.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(if (isGroupedSearch) 0.dp else 12.dp)
         ) {
             // A. Compact Top Header (52-60dp)
             item(key = "home_top_bar") {
-                CompactHomeTopBar(
-                    toolCount = totalToolCount,
-                    onSettingsClick = { onNavigate(Screen.Settings.route) }
-                )
+                Box(modifier = Modifier.padding(bottom = if (isGroupedSearch) 12.dp else 0.dp)) {
+                    CompactHomeTopBar(
+                        toolCount = totalToolCount,
+                        onSettingsClick = { onNavigate(Screen.Settings.route) }
+                    )
+                }
             }
 
             // B. Compact Search Field
             item(key = "home_search_bar") {
-                AeroSearchBar(
-                    query = searchQuery,
-                    onQueryChange = { searchQuery = it },
-                    placeholder = "Search tools...",
-                    inputTestTag = "home_search_input"
-                )
+                Box(modifier = Modifier.padding(bottom = if (isGroupedSearch) 12.dp else 0.dp)) {
+                    AeroSearchBar(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        placeholder = "Search tools...",
+                        inputTestTag = "home_search_input"
+                    )
+                }
             }
 
             if (searchQuery.isNotBlank()) {
@@ -164,7 +168,8 @@ fun HomeScreen(
                     AeroSectionHeader(
                         title = "Matching Tools",
                         count = "${searchResults.size}",
-                        showAccentDot = searchResults.isNotEmpty()
+                        showAccentDot = searchResults.isNotEmpty(),
+                        modifier = Modifier.padding(bottom = if (isGroupedSearch) 12.dp else 0.dp)
                     )
                 }
 
@@ -180,32 +185,24 @@ fun HomeScreen(
                         )
                     }
                 } else {
-                    item(key = "home_search_results_card") {
-                        AeroCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            cornerRadius = 16.dp,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-                        ) {
-                            Column {
-                                searchResults.forEachIndexed { index, tool ->
-                                    val catName = categoryNamesById[tool.categoryId].orEmpty()
-                                    val isFav = persistedFavoriteIds.contains(tool.id)
-                                    AeroToolRow(
-                                        tool = tool,
-                                        subtitle = if (catName.isNotBlank()) "$catName · ${tool.shortSubtitle}" else tool.shortSubtitle,
-                                        isFavorite = isFav,
-                                        onToggleFavorite = {
-                                            FavoritesRepository.toggleFavorite(context, tool.id)
-                                        },
-                                        onClick = { onNavigate(tool.route) },
-                                        modifier = Modifier.testTag("home_tool_${tool.id}")
-                                    )
-                                    if (index < searchResults.lastIndex) {
-                                        AeroDivider()
-                                    }
-                                }
-                            }
-                        }
+                    itemsIndexed(
+                        items = searchResults,
+                        key = { _, tool -> "search_${tool.id}" }
+                    ) { index, tool ->
+                        val catName = categoryNamesById[tool.categoryId].orEmpty()
+                        val isFav = persistedFavoriteIds.contains(tool.id)
+                        AeroGroupedToolRowItem(
+                            tool = tool,
+                            isFirst = index == 0,
+                            isLast = index == searchResults.lastIndex,
+                            subtitle = if (catName.isNotBlank()) "$catName · ${tool.shortSubtitle}" else tool.shortSubtitle,
+                            isFavorite = isFav,
+                            onToggleFavorite = {
+                                FavoritesRepository.toggleFavorite(context, tool.id)
+                            },
+                            onClick = { onNavigate(tool.route) },
+                            rowModifier = Modifier.testTag("home_tool_${tool.id}")
+                        )
                     }
                 }
             } else {

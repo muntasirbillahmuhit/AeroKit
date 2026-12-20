@@ -50,8 +50,13 @@ object ConnectionMonitorRepository {
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    @Synchronized
     fun ensureLoaded(context: Context): List<ConnectionEvent> {
+        if (loaded) return _eventsFlow.value
+        return ensureLoadedLocked(context)
+    }
+
+    @Synchronized
+    private fun ensureLoadedLocked(context: Context): List<ConnectionEvent> {
         if (!loaded) {
             val raw = prefs(context).getString(KEY_EVENTS, null)
             val parsed = if (raw.isNullOrBlank()) {

@@ -1,12 +1,15 @@
 package com.example.aerokit.data
 
+import androidx.compose.runtime.Immutable
 import com.example.aerokit.ui.icons.AeroCategory
 import com.example.aerokit.ui.icons.AeroTool
 import com.example.aerokit.ui.navigation.Screen
+import java.util.Locale
 
 /**
  * Single source of truth for AeroKit categories and tools.
  */
+@Immutable
 data class AeroCategoryInfo(
     val id: String,
     val category: AeroCategory,
@@ -16,6 +19,7 @@ data class AeroCategoryInfo(
     val route: String get() = Screen.CategoryTools.createRoute(id)
 }
 
+@Immutable
 data class AeroToolItem(
     val id: String,
     val name: String,
@@ -596,17 +600,39 @@ object ToolRegistry {
         featuredIds.mapNotNull { id -> tools.firstOrNull { it.id == id } }
     }
 
+    private val categoriesByIdMap: Map<String, AeroCategoryInfo> by lazy {
+        categories.associateBy { it.id.lowercase(Locale.ROOT) }
+    }
+
+    private val toolsByIdMap: Map<String, AeroToolItem> by lazy {
+        tools.associateBy { it.id.lowercase(Locale.ROOT) }
+    }
+
+    private val toolsByCategoryMap: Map<String, List<AeroToolItem>> by lazy {
+        tools.groupBy { it.categoryId.lowercase(Locale.ROOT) }
+    }
+
+    private val sortedExploreTools: List<AeroToolItem> by lazy {
+        tools.sortedBy { it.name.lowercase(Locale.ROOT) }
+    }
+
+    private val sortedExploreByCategoryMap: Map<String, List<AeroToolItem>> by lazy {
+        toolsByCategoryMap.mapValues { (_, list) ->
+            list.sortedBy { it.name.lowercase(Locale.ROOT) }
+        }
+    }
+
     fun categoryById(categoryId: String): AeroCategoryInfo? =
-        categories.firstOrNull { it.id.equals(categoryId, ignoreCase = true) }
+        categoriesByIdMap[categoryId.lowercase(Locale.ROOT)]
 
     fun toolsForCategory(categoryId: String): List<AeroToolItem> =
-        tools.filter { it.categoryId.equals(categoryId, ignoreCase = true) }
+        toolsByCategoryMap[categoryId.lowercase(Locale.ROOT)].orEmpty()
 
     fun toolCountForCategory(categoryId: String): Int =
-        tools.count { it.categoryId.equals(categoryId, ignoreCase = true) }
+        toolsByCategoryMap[categoryId.lowercase(Locale.ROOT)]?.size ?: 0
 
     fun toolById(toolId: String): AeroToolItem? =
-        tools.firstOrNull { it.id.equals(toolId, ignoreCase = true) }
+        toolsByIdMap[toolId.lowercase(Locale.ROOT)]
 
     fun searchTools(query: String, categoryId: String? = null): List<AeroToolItem> {
         val base = if (categoryId.isNullOrBlank()) tools else toolsForCategory(categoryId)
@@ -621,6 +647,26 @@ object ToolRegistry {
         }
     }
 
-    fun exploreTools(query: String = "", categoryId: String? = null): List<AeroToolItem> =
-        searchTools(query, categoryId).sortedBy { it.name.lowercase(java.util.Locale.ROOT) }
+    fun exploreTools(query: String = "", categoryId: String? = null): List<AeroToolItem> {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) {
+            return if (categoryId.isNullOrBlank()) {
+                sortedExploreTools
+            } else {
+                sortedExploreByCategoryMap[categoryId.lowercase(Locale.ROOT)].orEmpty()
+            }
+        }
+        val base = if (categoryId.isNullOrBlank()) {
+            sortedExploreTools
+        } else {
+            sortedExploreByCategoryMap[categoryId.lowercase(Locale.ROOT)].orEmpty()
+        }
+        return base.filter { tool ->
+            val catName = categoryById(tool.categoryId)?.name.orEmpty()
+            tool.name.contains(trimmed, ignoreCase = true) ||
+                tool.description.contains(trimmed, ignoreCase = true) ||
+                tool.categoryId.contains(trimmed, ignoreCase = true) ||
+                catName.contains(trimmed, ignoreCase = true)
+        }
+    }
 }

@@ -2,9 +2,13 @@ package com.example.aerokit.data
 
 import android.content.Context
 import android.util.Log
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 
 object FavoritesRepository {
@@ -12,12 +16,16 @@ object FavoritesRepository {
     private const val KEY_FAVORITE_IDS = "favorite_tool_ids"
 
     private val lock = Any()
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    @Volatile
     private var loaded = false
 
     private val _favoriteIdsFlow = MutableStateFlow<List<String>>(emptyList())
     val favoriteIdsFlow: StateFlow<List<String>> = _favoriteIdsFlow.asStateFlow()
 
     fun ensureLoaded(context: Context): List<String> {
+        if (loaded) return _favoriteIdsFlow.value
         synchronized(lock) {
             if (loaded) return _favoriteIdsFlow.value
             val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -87,7 +95,10 @@ object FavoritesRepository {
             .apply()
         _favoriteIdsFlow.value = validIds
         loaded = true
-        com.example.aerokit.widgets.shortcuts.AeroShortcutManager.updateDynamicShortcuts(context.applicationContext)
+        val appCtx = context.applicationContext
+        ioScope.launch {
+            com.example.aerokit.widgets.shortcuts.AeroShortcutManager.updateDynamicShortcuts(appCtx)
+        }
     }
 
     private fun parseIds(raw: String?): List<String> {

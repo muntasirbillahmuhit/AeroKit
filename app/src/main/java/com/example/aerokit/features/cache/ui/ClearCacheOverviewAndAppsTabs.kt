@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,6 +39,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -619,12 +621,17 @@ private fun AppCacheRowCard(
     val palette = AeroThemeTokens.palette
     val context = LocalContext.current
 
-    val iconBitmap by produceState<ImageBitmap?>(initialValue = null, item.packageName) {
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                val drawable = context.packageManager.getApplicationIcon(item.packageName)
-                drawableToImageBitmap(drawable)
-            }.getOrNull()
+    val cachedIcon = remember(item.packageName) { AppIconMemoryCache.get(item.packageName) }
+    val iconBitmap by produceState<ImageBitmap?>(initialValue = cachedIcon, item.packageName) {
+        if (value == null) {
+            value = withContext(Dispatchers.IO) {
+                AppIconMemoryCache.get(item.packageName) ?: runCatching {
+                    val drawable = context.packageManager.getApplicationIcon(item.packageName)
+                    drawableToImageBitmap(drawable).also { bmp ->
+                        AppIconMemoryCache.put(item.packageName, bmp)
+                    }
+                }.getOrNull()
+            }
         }
     }
 
@@ -720,12 +727,20 @@ private fun AppCacheRowCard(
     }
 }
 
+private object AppIconMemoryCache {
+    private val cache = LruCache<String, ImageBitmap>(128)
+    fun get(packageName: String): ImageBitmap? = cache.get(packageName)
+    fun put(packageName: String, bitmap: ImageBitmap) {
+        cache.put(packageName, bitmap)
+    }
+}
+
 private fun drawableToImageBitmap(drawable: Drawable): ImageBitmap {
     if (drawable is BitmapDrawable && drawable.bitmap != null && !drawable.bitmap.isRecycled) {
         return drawable.bitmap.asImageBitmap()
     }
-    val w = drawable.intrinsicWidth.coerceIn(48, 128)
-    val h = drawable.intrinsicHeight.coerceIn(48, 128)
+    val w = drawable.intrinsicWidth.coerceIn(48, 96)
+    val h = drawable.intrinsicHeight.coerceIn(48, 96)
     val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bmp)
     drawable.setBounds(0, 0, canvas.width, canvas.height)

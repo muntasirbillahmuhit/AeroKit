@@ -98,7 +98,7 @@ object AeroThemeTokens {
 
 @Composable
 fun AeroKitTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = false,
     dynamicColor: Boolean = false,
     themeController: AeroThemeController? = null,
     content: @Composable () -> Unit
@@ -178,7 +178,7 @@ fun AeroKitTheme(
 
 @Composable
 fun AeroTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = false,
     dynamicColor: Boolean = false,
     themeMode: ThemeMode = if (darkTheme) ThemeMode.DARK else ThemeMode.LIGHT,
     onThemeModeChange: (ThemeMode) -> Unit = {},

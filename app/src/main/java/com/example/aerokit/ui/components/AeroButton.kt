@@ -118,7 +118,7 @@ fun AeroChip(
 
     val bgColor by animateColorAsState(
         targetValue = if (selected) palette.textPrimary else palette.surface,
-        animationSpec = if (reducedMotion) snap() else tween(140),
+        animationSpec = if (reducedMotion) snap() else tween(90),
         label = "aero_chip_bg"
     )
     val textColor by animateColorAsState(
@@ -127,7 +127,7 @@ fun AeroChip(
         } else {
             palette.textPrimary
         },
-        animationSpec = if (reducedMotion) snap() else tween(140),
+        animationSpec = if (reducedMotion) snap() else tween(90),
         label = "aero_chip_text"
     )
     val borderColor = if (selected) palette.textPrimary else palette.divider

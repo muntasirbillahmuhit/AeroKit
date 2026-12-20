@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,13 +34,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.aerokit.data.AeroToolItem
 import com.example.aerokit.data.FavoritesRepository
 import com.example.aerokit.data.ToolRegistry
-import com.example.aerokit.ui.components.AeroCard
 import com.example.aerokit.ui.components.AeroChip
-import com.example.aerokit.ui.components.AeroDivider
 import com.example.aerokit.ui.components.AeroEmptyState
+import com.example.aerokit.ui.components.AeroGroupedToolRowItem
 import com.example.aerokit.ui.components.AeroSearchBar
 import com.example.aerokit.ui.components.AeroSectionHeader
-import com.example.aerokit.ui.components.AeroToolRow
 import com.example.aerokit.ui.icons.AeroVectors
 import com.example.aerokit.ui.theme.AeroDotMatrixFontFamily
 import com.example.aerokit.ui.theme.AeroMonoFontFamily
@@ -70,11 +69,13 @@ fun ExploreScreen(
             .fillMaxSize()
             .statusBarsPadding()
             .padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 104.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(top = 12.dp, bottom = 104.dp)
     ) {
         item(key = "explore_header") {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.padding(bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -111,7 +112,10 @@ fun ExploreScreen(
         }
 
         item(key = "explore_filters") {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyRow(
+                modifier = Modifier.padding(bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 item {
                     AeroChip(
                         label = "All ($totalToolCount)",
@@ -137,7 +141,8 @@ fun ExploreScreen(
             AeroSectionHeader(
                 title = activeName,
                 count = "${filteredTools.size}",
-                showAccentDot = selectedCategoryId != null
+                showAccentDot = selectedCategoryId != null,
+                modifier = Modifier.padding(bottom = 12.dp)
             )
         }
 
@@ -155,34 +160,28 @@ fun ExploreScreen(
                 )
             }
         } else {
-            item(key = "explore_list_container") {
-                AeroCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 16.dp,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-                ) {
-                    Column {
-                        filteredTools.forEachIndexed { index, tool ->
-                            val categoryTitle = remember(tool.categoryId) {
-                                ToolRegistry.categoryById(tool.categoryId)?.name.orEmpty()
-                            }
-                            AeroToolRow(
-                                tool = tool,
-                                subtitle = "$categoryTitle · ${tool.shortSubtitle}",
-                                isFavorite = favoriteIds.contains(tool.id),
-                                onToggleFavorite = {
-                                    FavoritesRepository.toggleFavorite(context, tool.id)
-                                },
-                                onClick = { onToolClick(tool) },
-                                modifier = Modifier.testTag("explore_tool_${tool.id}")
-                            )
-                            if (index < filteredTools.lastIndex) {
-                                AeroDivider()
-                            }
-                        }
-                    }
+            itemsIndexed(
+                items = filteredTools,
+                key = { _, tool -> tool.id }
+            ) { index, tool ->
+                val categoryTitle = remember(tool.categoryId) {
+                    ToolRegistry.categoryById(tool.categoryId)?.name.orEmpty()
                 }
-                Spacer(modifier = Modifier.height(4.dp))
+                AeroGroupedToolRowItem(
+                    tool = tool,
+                    isFirst = index == 0,
+                    isLast = index == filteredTools.lastIndex,
+                    subtitle = "$categoryTitle · ${tool.shortSubtitle}",
+                    isFavorite = favoriteIds.contains(tool.id),
+                    onToggleFavorite = {
+                        FavoritesRepository.toggleFavorite(context, tool.id)
+                    },
+                    onClick = { onToolClick(tool) },
+                    rowModifier = Modifier.testTag("explore_tool_${tool.id}")
+                )
+            }
+            item(key = "explore_list_footer") {
+                Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }

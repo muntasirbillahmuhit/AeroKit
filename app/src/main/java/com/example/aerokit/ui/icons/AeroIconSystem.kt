@@ -299,41 +299,51 @@ fun AeroIconContainer(
     content: @Composable () -> Unit
 ) {
     val palette = AeroThemeTokens.palette
+    val shape = RoundedCornerShape(cornerRadius)
+    val targetBg = backgroundColor ?: if (selected) palette.accent.copy(alpha = 0.12f) else palette.surfaceSecondary
+    val targetStroke = strokeColor ?: if (selected) palette.accent else palette.divider
+
+    if (onClick == null && !selected) {
+        Box(
+            modifier = modifier
+                .size(size)
+                .clip(shape)
+                .background(targetBg)
+                .then(
+                    if (strokeWidth > 0.dp) {
+                        Modifier.border(width = strokeWidth, color = targetStroke, shape = shape)
+                    } else {
+                        Modifier
+                    }
+                ),
+            contentAlignment = contentAlignment
+        ) {
+            content()
+        }
+        return
+    }
+
     val reducedMotion = LocalAeroReducedMotion.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-
-    val scale by animateFloatAsState(
-        targetValue = if (!reducedMotion && onClick != null && isPressed) 0.94f else 1f,
-        animationSpec = if (reducedMotion) snap() else tween(durationMillis = 110),
-        label = "icon_container_scale"
-    )
-
     val resolvedBg by animateColorAsState(
-        targetValue = backgroundColor ?: if (selected) palette.accent.copy(alpha = 0.12f) else palette.surfaceSecondary,
-        animationSpec = if (reducedMotion) snap() else tween(durationMillis = 150),
+        targetValue = targetBg,
+        animationSpec = if (reducedMotion) snap() else tween(durationMillis = 100),
         label = "icon_container_bg"
     )
-
     val resolvedStrokeColor by animateColorAsState(
-        targetValue = strokeColor ?: if (selected) palette.accent else palette.divider,
-        animationSpec = if (reducedMotion) snap() else tween(durationMillis = 150),
+        targetValue = targetStroke,
+        animationSpec = if (reducedMotion) snap() else tween(durationMillis = 100),
         label = "icon_container_stroke"
     )
 
-    val shape = RoundedCornerShape(cornerRadius)
-    val clickableModifier = if (onClick != null) {
-        Modifier.clickable(
-            interactionSource = interactionSource,
-            indication = LocalIndication.current,
-            onClick = onClick
+    val interactiveModifier = if (onClick != null) {
+        val interactionSource = remember { MutableInteractionSource() }
+        val isPressed by interactionSource.collectIsPressedAsState()
+        val scale by animateFloatAsState(
+            targetValue = if (!reducedMotion && isPressed) 0.94f else 1f,
+            animationSpec = if (reducedMotion) snap() else tween(durationMillis = 90),
+            label = "icon_container_scale"
         )
-    } else {
         Modifier
-    }
-
-    Box(
-        modifier = modifier
             .scale(scale)
             .size(size)
             .clip(shape)
@@ -345,7 +355,27 @@ fun AeroIconContainer(
                     Modifier
                 }
             )
-            .then(clickableModifier),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                onClick = onClick
+            )
+    } else {
+        Modifier
+            .size(size)
+            .clip(shape)
+            .background(resolvedBg)
+            .then(
+                if (strokeWidth > 0.dp) {
+                    Modifier.border(width = strokeWidth, color = resolvedStrokeColor, shape = shape)
+                } else {
+                    Modifier
+                }
+            )
+    }
+
+    Box(
+        modifier = modifier.then(interactiveModifier),
         contentAlignment = contentAlignment
     ) {
         content()
@@ -369,12 +399,18 @@ fun AeroToolIcon(
     onClick: (() -> Unit)? = null
 ) {
     val palette = AeroThemeTokens.palette
-    val reducedMotion = LocalAeroReducedMotion.current
-    val resolvedTint by animateColorAsState(
-        targetValue = tintOverride ?: if (selected) palette.accent else palette.textPrimary,
-        animationSpec = if (reducedMotion) snap() else tween(durationMillis = 150),
-        label = "tool_icon_tint"
-    )
+    val targetTint = tintOverride ?: if (selected) palette.accent else palette.textPrimary
+    val resolvedTint = if (onClick != null || tintOverride != null) {
+        val reducedMotion = LocalAeroReducedMotion.current
+        val animated by animateColorAsState(
+            targetValue = targetTint,
+            animationSpec = if (reducedMotion) snap() else tween(durationMillis = 100),
+            label = "tool_icon_tint"
+        )
+        animated
+    } else {
+        targetTint
+    }
 
     AeroIconContainer(
         modifier = modifier,
@@ -449,7 +485,7 @@ fun AeroNavigationIcon(
     val reducedMotion = LocalAeroReducedMotion.current
     val tint by animateColorAsState(
         targetValue = if (selected) palette.textPrimary else palette.textSecondary,
-        animationSpec = if (reducedMotion) snap() else tween(durationMillis = 150),
+        animationSpec = if (reducedMotion) snap() else tween(durationMillis = 100),
         label = "nav_icon_tint"
     )
 

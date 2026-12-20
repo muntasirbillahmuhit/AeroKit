@@ -26,9 +26,9 @@ class ThemePreferencesRepositoryTest {
     }
 
     @Test
-    fun defaultPreferences_followSystemWithDynamicColorOff() {
+    fun defaultPreferences_defaultToLightWithDynamicColorOff() {
         val loaded = ThemePreferencesRepository.ensureLoaded(context)
-        assertEquals(ThemeMode.SYSTEM, loaded.themeMode)
+        assertEquals(ThemeMode.LIGHT, loaded.themeMode)
         assertFalse(loaded.dynamicColor)
         assertEquals(loaded, ThemePreferencesRepository.preferencesFlow.value)
     }
@@ -73,10 +73,11 @@ class ThemePreferencesRepositoryTest {
     }
 
     @Test
-    fun themeModeFromStorageKey_fallsBackToSystemOnUnknown() {
-        assertEquals(ThemeMode.SYSTEM, ThemeMode.fromStorageKey(null))
-        assertEquals(ThemeMode.SYSTEM, ThemeMode.fromStorageKey("invalid"))
+    fun themeModeFromStorageKey_fallsBackToLightOnUnknown() {
+        assertEquals(ThemeMode.LIGHT, ThemeMode.fromStorageKey(null))
+        assertEquals(ThemeMode.LIGHT, ThemeMode.fromStorageKey("invalid"))
         assertEquals(ThemeMode.LIGHT, ThemeMode.fromStorageKey("LIGHT"))
         assertEquals(ThemeMode.DARK, ThemeMode.fromStorageKey("dark"))
+        assertEquals(ThemeMode.SYSTEM, ThemeMode.fromStorageKey("system"))
     }
 }

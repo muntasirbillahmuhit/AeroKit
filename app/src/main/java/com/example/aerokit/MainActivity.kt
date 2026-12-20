@@ -7,10 +7,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -48,6 +49,7 @@ import com.example.aerokit.ui.theme.AeroKitTheme
 import com.example.aerokit.ui.theme.AeroThemeController
 import com.example.aerokit.ui.theme.AeroThemeTokens
 import com.example.aerokit.ui.theme.LocalAeroReducedMotion
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val pendingRouteFlow = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
@@ -64,13 +66,17 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         ThemePreferencesRepository.ensureLoaded(this)
-        FavoritesRepository.ensureLoaded(this)
-        RecentToolsRepository.ensureLoaded(this)
-        com.example.aerokit.data.PrecisionTimerEngine.ensureLoaded(this)
-        com.example.aerokit.widgets.shortcuts.AeroShortcutManager.updateDynamicShortcuts(this)
-        com.example.aerokit.widgets.work.WidgetUpdateWorker.schedulePeriodic(this)
         intent?.getStringExtra("route")?.let { route ->
             pendingRouteFlow.value = route
+        }
+        // Defer non-critical disk/IPC/WorkManager startup off the critical first-frame UI path
+        val appCtx = applicationContext
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            FavoritesRepository.ensureLoaded(appCtx)
+            RecentToolsRepository.ensureLoaded(appCtx)
+            com.example.aerokit.data.PrecisionTimerEngine.ensureLoaded(appCtx)
+            com.example.aerokit.widgets.shortcuts.AeroShortcutManager.updateDynamicShortcuts(appCtx)
+            com.example.aerokit.widgets.work.WidgetUpdateWorker.schedulePeriodic(appCtx)
         }
 
         setContent {
@@ -141,11 +147,14 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                // Track recently opened tools in local history
+                // Track recently opened tools in local history off the main thread
                 LaunchedEffect(navBackStackEntry) {
                     val tool = resolveToolFromBackStack(navBackStackEntry)
                     if (tool != null) {
-                        RecentToolsRepository.recordToolOpened(this@MainActivity, tool.id)
+                        val appContext = this@MainActivity.applicationContext
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            RecentToolsRepository.recordToolOpened(appContext, tool.id)
+                        }
                     }
                 }
 
@@ -191,34 +200,32 @@ class MainActivity : ComponentActivity() {
                             if (reducedMotion) {
                                 EnterTransition.None
                             } else {
-                                fadeIn(tween(200)) +
-                                    scaleIn(initialScale = 0.985f, animationSpec = tween(200)) +
-                                    slideInHorizontally(animationSpec = tween(200)) { it / 18 }
+                                fadeIn(tween(110, easing = FastOutSlowInEasing)) +
+                                    slideInHorizontally(animationSpec = tween(110, easing = FastOutSlowInEasing)) { it / 20 }
                             }
                         },
                         exitTransition = {
                             if (reducedMotion) {
                                 ExitTransition.None
                             } else {
-                                fadeOut(tween(160)) +
-                                    slideOutHorizontally(animationSpec = tween(160)) { -it / 18 }
+                                fadeOut(tween(90, easing = FastOutSlowInEasing)) +
+                                    slideOutHorizontally(animationSpec = tween(90, easing = FastOutSlowInEasing)) { -it / 24 }
                             }
                         },
                         popEnterTransition = {
                             if (reducedMotion) {
                                 EnterTransition.None
                             } else {
-                                fadeIn(tween(200)) +
-                                    scaleIn(initialScale = 0.985f, animationSpec = tween(200)) +
-                                    slideInHorizontally(animationSpec = tween(200)) { -it / 18 }
+                                fadeIn(tween(110, easing = FastOutSlowInEasing)) +
+                                    slideInHorizontally(animationSpec = tween(110, easing = FastOutSlowInEasing)) { -it / 20 }
                             }
                         },
                         popExitTransition = {
                             if (reducedMotion) {
                                 ExitTransition.None
                             } else {
-                                fadeOut(tween(160)) +
-                                    slideOutHorizontally(animationSpec = tween(160)) { it / 18 }
+                                fadeOut(tween(90, easing = FastOutSlowInEasing)) +
+                                    slideOutHorizontally(animationSpec = tween(90, easing = FastOutSlowInEasing)) { it / 24 }
                             }
                         }
                     ) {
@@ -515,8 +522,8 @@ class MainActivity : ComponentActivity() {
 
                     AnimatedVisibility(
                         visible = showBottomBar,
-                        enter = if (reducedMotion) EnterTransition.None else fadeIn(tween(180)) + slideInVertically(tween(200)) { it / 2 },
-                        exit = if (reducedMotion) ExitTransition.None else fadeOut(tween(140)) + slideOutVertically(tween(160)) { it / 2 },
+                        enter = if (reducedMotion) EnterTransition.None else fadeIn(tween(100)) + slideInVertically(tween(110)) { it / 2 },
+                        exit = if (reducedMotion) ExitTransition.None else fadeOut(tween(80)) + slideOutVertically(tween(90)) { it / 2 },
                         modifier = Modifier.align(Alignment.BottomCenter)
                     ) {
                         AeroBottomBar(

@@ -28,12 +28,12 @@ enum class ThemeMode(
 
     companion object {
         fun fromStorageKey(key: String?): ThemeMode =
-            entries.firstOrNull { it.storageKey.equals(key, ignoreCase = true) } ?: SYSTEM
+            entries.firstOrNull { it.storageKey.equals(key, ignoreCase = true) } ?: LIGHT
     }
 }
 
 data class ThemePreferences(
-    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val themeMode: ThemeMode = ThemeMode.LIGHT,
     val dynamicColor: Boolean = false,
     val hapticFeedback: Boolean = true,
     val bannerModeIndex: Int = 0
@@ -59,7 +59,7 @@ object ThemePreferencesRepository {
         synchronized(lock) {
             if (loaded) return _preferencesFlow.value
             val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            val mode = ThemeMode.fromStorageKey(prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.storageKey))
+            val mode = ThemeMode.fromStorageKey(prefs.getString(KEY_THEME_MODE, ThemeMode.LIGHT.storageKey))
             val dynamicColor = prefs.getBoolean(KEY_DYNAMIC_COLOR, false)
             val haptic = prefs.getBoolean(KEY_HAPTIC_FEEDBACK, true)
             val bannerMode = prefs.getInt(KEY_BANNER_MODE, 0)

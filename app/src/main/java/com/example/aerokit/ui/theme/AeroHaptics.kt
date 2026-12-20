@@ -17,13 +17,36 @@ import kotlin.math.roundToInt
  */
 object AeroHaptics {
 
+    @Volatile
+    private var cachedCtxIdentity: Int = 0
+
+    @Volatile
+    private var cachedVibrator: Vibrator? = null
+
+    @Volatile
+    private var cachedHasVibrator: Boolean = false
+
     @Suppress("DEPRECATION")
-    private fun resolveVibrator(context: Context): Vibrator? {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
-        } else {
-            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+    private fun resolveActiveVibrator(context: Context): Vibrator? {
+        val appCtx = context.applicationContext ?: context
+        val identity = System.identityHashCode(appCtx)
+        if (identity == cachedCtxIdentity) {
+            return if (cachedHasVibrator) cachedVibrator else null
         }
+        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            (appCtx.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
+        } else {
+            appCtx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
+        val has = try {
+            vibrator?.hasVibrator() == true
+        } catch (_: Throwable) {
+            false
+        }
+        cachedVibrator = vibrator
+        cachedHasVibrator = has
+        cachedCtxIdentity = identity
+        return if (has) vibrator else null
     }
 
     internal fun isEnabled(context: Context?): Boolean {
@@ -51,6 +74,18 @@ object AeroHaptics {
         return (normalized * buckets).roundToInt()
     }
 
+    private val effectTickQ by lazy {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)
+        } else null
+    }
+
+    private val effectClickQ by lazy {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK)
+        } else null
+    }
+
     /**
      * Subtle tactile tick feedback (used on step changes, slider notches, toggle switches).
      */
@@ -58,16 +93,14 @@ object AeroHaptics {
         if (!isEnabled(context)) return
         val ctx = context ?: return
         try {
-            val vibrator = resolveVibrator(ctx)
-            if (vibrator != null && vibrator.hasVibrator()) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    vibrator.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK))
-                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    vibrator.vibrate(VibrationEffect.createOneShot(8L, VibrationEffect.DEFAULT_AMPLITUDE))
-                } else {
-                    @Suppress("DEPRECATION")
-                    vibrator.vibrate(8L)
-                }
+            val vibrator = resolveActiveVibrator(ctx) ?: return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                effectTickQ?.let { vibrator.vibrate(it) }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator.vibrate(VibrationEffect.createOneShot(8L, VibrationEffect.DEFAULT_AMPLITUDE))
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(8L)
             }
         } catch (_: Throwable) {}
     }
@@ -79,16 +112,14 @@ object AeroHaptics {
         if (!isEnabled(context)) return
         val ctx = context ?: return
         try {
-            val vibrator = resolveVibrator(ctx)
-            if (vibrator != null && vibrator.hasVibrator()) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    vibrator.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK))
-                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    vibrator.vibrate(VibrationEffect.createOneShot(14L, VibrationEffect.DEFAULT_AMPLITUDE))
-                } else {
-                    @Suppress("DEPRECATION")
-                    vibrator.vibrate(14L)
-                }
+            val vibrator = resolveActiveVibrator(ctx) ?: return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                effectClickQ?.let { vibrator.vibrate(it) }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator.vibrate(VibrationEffect.createOneShot(14L, VibrationEffect.DEFAULT_AMPLITUDE))
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(14L)
             }
         } catch (_: Throwable) {}
     }

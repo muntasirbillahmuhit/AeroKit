@@ -23,12 +23,14 @@ object RecentToolsRepository {
     private const val MAX_ENTRIES = 40
 
     private val lock = Any()
+    @Volatile
     private var loaded = false
 
     private val _entriesFlow = MutableStateFlow<List<RecentToolEntry>>(emptyList())
     val entriesFlow: StateFlow<List<RecentToolEntry>> = _entriesFlow.asStateFlow()
 
     fun ensureLoaded(context: Context): List<RecentToolEntry> {
+        if (loaded) return _entriesFlow.value
         synchronized(lock) {
             if (loaded) return _entriesFlow.value
             val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

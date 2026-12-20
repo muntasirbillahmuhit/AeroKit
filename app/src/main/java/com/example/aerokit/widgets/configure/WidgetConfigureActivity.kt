@@ -25,7 +25,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.example.aerokit.data.ThemePreferencesRepository
 import com.example.aerokit.data.WidgetConfig
 import com.example.aerokit.data.WidgetDataRepository
 import com.example.aerokit.ui.components.AeroCard
@@ -73,12 +76,18 @@ class WidgetConfigureActivity : ComponentActivity() {
         val isUniversal = providerClassName.endsWith("UniversalWidgetReceiver")
         val isClock = providerClassName.endsWith("DigitalClockAppWidgetProvider")
         val existingConfig = WidgetDataRepository.getWidgetConfig(this, appWidgetId)
+        ThemePreferencesRepository.ensureLoaded(this)
 
         setContent {
+            val themePrefs by ThemePreferencesRepository.preferencesFlow.collectAsStateWithLifecycle()
+            val darkTheme = ThemePreferencesRepository.resolveDarkTheme(themePrefs.themeMode, isSystemInDarkTheme())
             var errorMessage by remember { mutableStateOf<String?>(null) }
             var isSaving by remember { mutableStateOf(false) }
 
-            AeroKitTheme {
+            AeroKitTheme(
+                darkTheme = darkTheme,
+                dynamicColor = themePrefs.dynamicColor
+            ) {
                 val palette = AeroThemeTokens.palette
                 Box(
                     modifier = Modifier

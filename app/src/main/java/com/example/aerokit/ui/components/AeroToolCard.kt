@@ -27,7 +27,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -228,5 +233,108 @@ fun AeroToolRow(
             tint = palette.textSecondary,
             modifier = Modifier.size(18.dp)
         )
+    }
+}
+
+/**
+ * Renders a single row inside a visually grouped AeroCard container so callers can
+ * compose large tool lists lazily with [androidx.compose.foundation.lazy.itemsIndexed]
+ * while preserving continuous outer borders and rounded group corners.
+ */
+@Composable
+fun AeroGroupedToolRowItem(
+    tool: AeroToolItem,
+    isFirst: Boolean,
+    isLast: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    rowModifier: Modifier = Modifier,
+    subtitle: String = tool.description,
+    isFavorite: Boolean? = null,
+    onToggleFavorite: (() -> Unit)? = null,
+    trailingAction: (@Composable () -> Unit)? = null
+) {
+    val palette = AeroThemeTokens.palette
+    val borderColor = palette.divider
+    val shape = when {
+        isFirst && isLast -> RoundedCornerShape(16.dp)
+        isFirst -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+        isLast -> RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
+        else -> RoundedCornerShape(0.dp)
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(palette.surface)
+            .drawBehind {
+                val stroke = 1.dp.toPx()
+                val half = stroke / 2f
+                val r = 16.dp.toPx()
+                val innerRadius = CornerRadius((r - half).coerceAtLeast(0f), (r - half).coerceAtLeast(0f))
+                when {
+                    isFirst && isLast -> {
+                        drawRoundRect(
+                            color = borderColor,
+                            topLeft = Offset(half, half),
+                            size = Size(size.width - stroke, size.height - stroke),
+                            cornerRadius = innerRadius,
+                            style = Stroke(width = stroke)
+                        )
+                    }
+                    isFirst -> {
+                        drawRoundRect(
+                            color = borderColor,
+                            topLeft = Offset(half, half),
+                            size = Size(size.width - stroke, size.height + r),
+                            cornerRadius = innerRadius,
+                            style = Stroke(width = stroke)
+                        )
+                    }
+                    isLast -> {
+                        drawRoundRect(
+                            color = borderColor,
+                            topLeft = Offset(half, -r),
+                            size = Size(size.width - stroke, size.height + r - half),
+                            cornerRadius = innerRadius,
+                            style = Stroke(width = stroke)
+                        )
+                    }
+                    else -> {
+                        drawLine(
+                            color = borderColor,
+                            start = Offset(half, 0f),
+                            end = Offset(half, size.height),
+                            strokeWidth = stroke
+                        )
+                        drawLine(
+                            color = borderColor,
+                            start = Offset(size.width - half, 0f),
+                            end = Offset(size.width - half, size.height),
+                            strokeWidth = stroke
+                        )
+                    }
+                }
+            }
+            .padding(
+                start = 12.dp,
+                end = 12.dp,
+                top = if (isFirst) 4.dp else 0.dp,
+                bottom = if (isLast) 4.dp else 0.dp
+            )
+    ) {
+        AeroToolRow(
+            tool = tool,
+            subtitle = subtitle,
+            isFavorite = isFavorite,
+            onToggleFavorite = onToggleFavorite,
+            trailingAction = trailingAction,
+            onClick = onClick,
+            modifier = rowModifier
+        )
+        if (!isLast) {
+            AeroDivider()
+        }
     }
 }
