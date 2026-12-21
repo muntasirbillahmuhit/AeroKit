@@ -81,6 +81,17 @@ enum class AeroCategory(
         darkTint = Color(0xFFFFFFFF),
         vector = AeroVectors.Stopwatch
     ),
+    SENSORS(
+        id = "sensors",
+        title = "Sensors",
+        lightStart = Color(0xFFEBEBEB),
+        lightEnd = Color(0xFFEBEBEB),
+        darkStart = Color(0xFF242424),
+        darkEnd = Color(0xFF242424),
+        lightTint = Color(0xFF111111),
+        darkTint = Color(0xFFFFFFFF),
+        vector = AeroVectors.SensorTester
+    ),
     TEXT(
         id = "text",
         title = "Text Tools",
@@ -182,13 +193,13 @@ enum class AeroTool(
 
     QR_GENERATOR("qr_generator", "QR Generator", AeroCategory.DEVELOPER, AeroVectors.QrGenerator),
     QR_SCANNER("qr_scanner", "QR Scanner & Studio", AeroCategory.DEVELOPER, AeroVectors.QrScanner),
-    COMPASS("compass", "Digital Compass", AeroCategory.PRODUCTIVITY, AeroVectors.Compass),
-    BUBBLE_LEVEL("bubble_level", "Bubble Level", AeroCategory.PRODUCTIVITY, AeroVectors.BubbleLevel),
-    SOUND_METER("sound_meter", "Sound Meter", AeroCategory.PRODUCTIVITY, AeroVectors.SoundMeter),
-    LIGHT_METER("light_meter", "Light Meter", AeroCategory.PRODUCTIVITY, AeroVectors.LightMeter),
-    MAGNETOMETER("magnetometer", "Magnetometer", AeroCategory.PRODUCTIVITY, AeroVectors.Magnetometer),
-    ALTIMETER("altimeter", "Altimeter", AeroCategory.PRODUCTIVITY, AeroVectors.Altimeter),
-    FLASHLIGHT("flashlight", "Flashlight", AeroCategory.PRODUCTIVITY, AeroVectors.Flashlight),
+    COMPASS("compass", "Digital Compass", AeroCategory.SENSORS, AeroVectors.Compass),
+    BUBBLE_LEVEL("bubble_level", "Bubble Level", AeroCategory.SENSORS, AeroVectors.BubbleLevel),
+    SOUND_METER("sound_meter", "Sound Meter", AeroCategory.SENSORS, AeroVectors.SoundMeter),
+    LIGHT_METER("light_meter", "Light Meter", AeroCategory.SENSORS, AeroVectors.LightMeter),
+    MAGNETOMETER("magnetometer", "Magnetometer", AeroCategory.SENSORS, AeroVectors.Magnetometer),
+    ALTIMETER("altimeter", "Altimeter", AeroCategory.SENSORS, AeroVectors.Altimeter),
+    FLASHLIGHT("flashlight", "Flashlight", AeroCategory.SENSORS, AeroVectors.Flashlight),
     HAPTIC_TESTER("haptic_tester", "Haptic & Vibration Tester", AeroCategory.DEVELOPER, AeroVectors.HapticTester),
     PASSWORD_GENERATOR("password_generator", "Password Generator", AeroCategory.DEVELOPER, AeroVectors.PasswordGenerator),
     JSON_FORMATTER("json_formatter", "JSON Formatter", AeroCategory.DEVELOPER, AeroVectors.JsonFormatter),
@@ -282,6 +293,7 @@ enum class AeroTool(
                     "pdf" -> PDF_TOOLS
                     "network" -> NETWORK_TOOLS
                     "productivity" -> STOPWATCH
+                    "sensors" -> COMPASS
                     "system" -> DEVICE_INFO
                     else -> DEVELOPER_TOOLS
                 }

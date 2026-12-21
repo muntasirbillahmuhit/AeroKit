@@ -26,7 +26,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,7 +68,6 @@ fun CompassScreen(onBackClick: () -> Unit) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val palette = AeroThemeTokens.palette
 
-    var isHeld by rememberSaveable { mutableStateOf(false) }
     var lockedHeadingDeg by rememberSaveable { mutableStateOf<Float?>(null) }
 
     var compassAvailable by remember { mutableStateOf(true) }
@@ -80,8 +78,6 @@ fun CompassScreen(onBackClick: () -> Unit) {
     var hasCompassReading by remember { mutableStateOf(false) }
     var magneticFluxUt by remember { mutableFloatStateOf(0f) }
     var hasMagFieldReading by remember { mutableStateOf(false) }
-
-    val heldState by rememberUpdatedState(isHeld)
 
     DisposableEffect(context, lifecycleOwner) {
         val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
@@ -121,7 +117,6 @@ fun CompassScreen(onBackClick: () -> Unit) {
 
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
-                if (heldState) return
                 val surfaceRotation = resolveDisplayRotation(context)
 
                 when (event.sensor.type) {
@@ -265,29 +260,16 @@ fun CompassScreen(onBackClick: () -> Unit) {
         onBackClick = onBackClick
     ) {
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                AeroChip(
-                    label = if (isHeld) "Resume Live" else "Hold Reading",
-                    selected = isHeld,
-                    onClick = { isHeld = !isHeld },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("compass_hold_toggle")
-                )
-                AeroChip(
-                    label = if (lockedHeadingDeg == null) "Lock Bearing" else "Bearing Locked",
-                    selected = lockedHeadingDeg != null,
-                    onClick = {
-                        lockedHeadingDeg = if (lockedHeadingDeg == null) azimuthDeg else null
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("compass_lock_bearing_chip")
-                )
-            }
+            AeroChip(
+                label = if (lockedHeadingDeg == null) "Lock Bearing" else "Bearing Locked",
+                selected = lockedHeadingDeg != null,
+                onClick = {
+                    lockedHeadingDeg = if (lockedHeadingDeg == null) azimuthDeg else null
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("compass_lock_bearing_chip")
+            )
         }
 
         item {
@@ -307,13 +289,13 @@ fun CompassScreen(onBackClick: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (isHeld) "HEADING · HELD" else "MAGNETIC HEADING",
+                            text = "MAGNETIC HEADING",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = AeroMonoFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 1.sp
                             ),
-                            color = if (isHeld) palette.accent else palette.textSecondary
+                            color = palette.textSecondary
                         )
                         Box(
                             modifier = Modifier

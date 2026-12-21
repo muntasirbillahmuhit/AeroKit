@@ -19,11 +19,8 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,14 +37,17 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.aerokit.data.AeroToolItem
 import com.example.aerokit.data.FavoritesRepository
+import com.example.aerokit.data.RecentToolsRepository
 import com.example.aerokit.data.ToolRegistry
 import com.example.aerokit.ui.components.AeroCard
+import com.example.aerokit.ui.components.AeroCatalogToolCard
 import com.example.aerokit.ui.components.AeroSectionHeader
 import com.example.aerokit.ui.components.AeroTopBar
+import com.example.aerokit.ui.components.CATALOG_GRID_COLUMNS
+import com.example.aerokit.ui.components.rememberActiveToolIds
+import com.example.aerokit.ui.components.resolveToolBadge
 import com.example.aerokit.ui.icons.AeroCategory
 import com.example.aerokit.ui.icons.AeroCategoryIcon
-import com.example.aerokit.ui.icons.AeroToolIcon
-import com.example.aerokit.ui.icons.AeroVectors
 import com.example.aerokit.ui.theme.AeroMonoFontFamily
 import com.example.aerokit.ui.theme.AeroThemeTokens
 
@@ -63,8 +63,14 @@ fun DeviceSystemScreen(
 
     LaunchedEffect(context) {
         FavoritesRepository.ensureLoaded(context)
+        RecentToolsRepository.ensureLoaded(context)
     }
     val favoriteIds by FavoritesRepository.favoriteIdsFlow.collectAsStateWithLifecycle()
+    val recentEntries by RecentToolsRepository.entriesFlow.collectAsStateWithLifecycle()
+    val activeToolIds = rememberActiveToolIds()
+    val openCountByToolId = remember(recentEntries) {
+        recentEntries.associate { it.toolId to it.openCount }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         AeroTopBar(
@@ -93,7 +99,7 @@ fun DeviceSystemScreen(
         )
 
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 152.dp),
+            columns = GridCells.Fixed(CATALOG_GRID_COLUMNS),
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 16.dp),
@@ -160,6 +166,7 @@ fun DeviceSystemScreen(
                 AeroSectionHeader(
                     title = "System Utilities",
                     count = "${tools.size}",
+                    leadingIcon = AeroCategory.SYSTEM.vector,
                     showAccentDot = true
                 )
             }
@@ -168,92 +175,23 @@ fun DeviceSystemScreen(
                 items = tools,
                 key = { it.id }
             ) { tool ->
-                DeviceSystemToolCard(
+                val isFav = favoriteIds.contains(tool.id)
+                val isActive = tool.id in activeToolIds
+                val opens = openCountByToolId[tool.id] ?: 0
+                AeroCatalogToolCard(
                     tool = tool,
-                    isFavorite = favoriteIds.contains(tool.id),
+                    isFavorite = isFav,
+                    isActive = isActive,
                     onToggleFavorite = { FavoritesRepository.toggleFavorite(context, tool.id) },
-                    onClick = { onToolClick(tool) }
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun DeviceSystemToolCard(
-    tool: AeroToolItem,
-    isFavorite: Boolean,
-    onToggleFavorite: () -> Unit,
-    onClick: () -> Unit
-) {
-    val palette = AeroThemeTokens.palette
-    AeroCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 152.dp)
-            .testTag("device_system_tool_${tool.id}"),
-        cornerRadius = 16.dp,
-        onClick = onClick,
-        contentPadding = PaddingValues(14.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 124.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                AeroToolIcon(
-                    tool = tool.icon,
-                    size = 42.dp,
-                    cornerRadius = 12.dp
-                )
-                IconButton(
-                    onClick = onToggleFavorite,
-                    modifier = Modifier.minimumInteractiveComponentSize()
-                ) {
-                    Icon(
-                        imageVector = if (isFavorite) AeroVectors.FavoritesFilled else AeroVectors.FavoritesOutlined,
-                        contentDescription = if (isFavorite) "Remove ${tool.name} from favorites" else "Pin ${tool.name} to favorites",
-                        tint = if (isFavorite) palette.accent else palette.textSecondary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Column {
-                Text(
-                    text = tool.name,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = palette.textPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = tool.shortSubtitle.uppercase(),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = AeroMonoFontFamily,
-                        fontSize = 9.5.sp,
-                        letterSpacing = 0.5.sp
+                    badge = resolveToolBadge(
+                        tool = tool,
+                        isFavorite = isFav,
+                        openCount = opens,
+                        isActive = isActive
                     ),
-                    color = palette.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = tool.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.textSecondary,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
+                    cardHeight = 138.dp,
+                    onClick = { onToolClick(tool) },
+                    modifier = Modifier.testTag("device_system_tool_${tool.id}")
                 )
             }
         }

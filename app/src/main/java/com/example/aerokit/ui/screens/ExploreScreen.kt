@@ -13,9 +13,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,12 +34,17 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.aerokit.data.AeroToolItem
 import com.example.aerokit.data.FavoritesRepository
+import com.example.aerokit.data.RecentToolsRepository
 import com.example.aerokit.data.ToolRegistry
+import com.example.aerokit.ui.components.AeroCatalogToolCard
 import com.example.aerokit.ui.components.AeroChip
 import com.example.aerokit.ui.components.AeroEmptyState
-import com.example.aerokit.ui.components.AeroGroupedToolRowItem
 import com.example.aerokit.ui.components.AeroSearchBar
 import com.example.aerokit.ui.components.AeroSectionHeader
+import com.example.aerokit.ui.components.CATALOG_GRID_COLUMNS
+import com.example.aerokit.ui.components.CATALOG_SECTION_PREVIEW_LIMIT
+import com.example.aerokit.ui.components.rememberActiveToolIds
+import com.example.aerokit.ui.components.resolveToolBadge
 import com.example.aerokit.ui.icons.AeroVectors
 import com.example.aerokit.ui.theme.AeroDotMatrixFontFamily
 import com.example.aerokit.ui.theme.AeroMonoFontFamily
@@ -55,13 +61,24 @@ fun ExploreScreen(
 
     LaunchedEffect(context) {
         FavoritesRepository.ensureLoaded(context)
+        RecentToolsRepository.ensureLoaded(context)
     }
     val favoriteIds by FavoritesRepository.favoriteIdsFlow.collectAsStateWithLifecycle()
+    val recentEntries by RecentToolsRepository.entriesFlow.collectAsStateWithLifecycle()
+    val activeToolIds = rememberActiveToolIds()
+    val openCountByToolId = remember(recentEntries) {
+        recentEntries.associate { it.toolId to it.openCount }
+    }
 
     val categories = remember { ToolRegistry.categories }
     val totalToolCount = remember { ToolRegistry.tools.size }
+    val isGroupedBrowse = searchQuery.isBlank() && selectedCategoryId == null
+
     val filteredTools = remember(searchQuery, selectedCategoryId) {
         ToolRegistry.exploreTools(searchQuery, selectedCategoryId)
+    }
+    val filteredRows = remember(filteredTools) {
+        filteredTools.chunked(CATALOG_GRID_COLUMNS)
     }
 
     LazyColumn(
@@ -69,13 +86,11 @@ fun ExploreScreen(
             .fillMaxSize()
             .statusBarsPadding()
             .padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 104.dp)
+        contentPadding = PaddingValues(top = 12.dp, bottom = 104.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item(key = "explore_header") {
-            Column(
-                modifier = Modifier.padding(bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -92,7 +107,7 @@ fun ExploreScreen(
                             color = palette.textPrimary
                         )
                         Text(
-                            text = "$totalToolCount TOOLS · ${categories.size} CATEGORIES",
+                            text = "$totalToolCount TOOLS · ${categories.size} CATEGORIES · 2×3 GRID",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = AeroMonoFontFamily,
                                 letterSpacing = 0.8.sp
@@ -113,7 +128,7 @@ fun ExploreScreen(
 
         item(key = "explore_filters") {
             LazyRow(
-                modifier = Modifier.padding(bottom = 12.dp),
+                modifier = Modifier.padding(top = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 item {
@@ -136,53 +151,178 @@ fun ExploreScreen(
             }
         }
 
-        item(key = "explore_section_title") {
-            val activeName = selectedCategoryId?.let { ToolRegistry.categoryById(it)?.name } ?: "All Tools"
-            AeroSectionHeader(
-                title = activeName,
-                count = "${filteredTools.size}",
-                showAccentDot = selectedCategoryId != null,
-                modifier = Modifier.padding(bottom = 12.dp)
-            )
-        }
+        if (isGroupedBrowse) {
+            categories.forEach { category ->
+                val catTools = ToolRegistry.toolsForCategory(category.id)
+                if (catTools.isNotEmpty()) {
+                    val previewTools = catTools.take(CATALOG_SECTION_PREVIEW_LIMIT)
+                    val hasOverflow = catTools.size > CATALOG_SECTION_PREVIEW_LIMIT
+                    val sectionRows = previewTools.chunked(CATALOG_GRID_COLUMNS)
 
-        if (filteredTools.isEmpty()) {
-            item(key = "explore_empty") {
-                AeroEmptyState(
-                    icon = AeroVectors.Search,
-                    title = "No matching tools",
-                    message = "Try a different keyword or reset your filters.",
-                    actionLabel = "Reset filters",
-                    onAction = {
-                        searchQuery = ""
-                        selectedCategoryId = null
+                    item(key = "explore_cat_header_${category.id}") {
+                        AeroSectionHeader(
+                            title = category.name,
+                            count = if (hasOverflow) {
+                                "${previewTools.size}/${catTools.size}"
+                            } else {
+                                "${catTools.size}"
+                            },
+                            leadingIcon = category.category.vector,
+                            showAccentDot = category.id == ToolRegistry.CATEGORY_SENSORS,
+                            highlightCount = category.id == ToolRegistry.CATEGORY_SENSORS,
+                            modifier = Modifier.padding(top = 10.dp),
+                            trailing = if (hasOverflow) {
+                                {
+                                    TextButton(
+                                        onClick = { selectedCategoryId = category.id },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("explore_see_all_${category.id}")
+                                    ) {
+                                        Text(
+                                            text = "All ${catTools.size}",
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontFamily = AeroMonoFontFamily,
+                                                fontWeight = FontWeight.SemiBold
+                                            ),
+                                            color = palette.accent
+                                        )
+                                    }
+                                }
+                            } else {
+                                null
+                            }
+                        )
+                    }
+
+                    items(
+                        items = sectionRows,
+                        key = { row -> "explore_cat_${category.id}_row_${row.first().id}" }
+                    ) { rowTools ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            rowTools.forEach { tool ->
+                                val isFav = favoriteIds.contains(tool.id)
+                                val isActive = tool.id in activeToolIds
+                                val opens = openCountByToolId[tool.id] ?: 0
+                                AeroCatalogToolCard(
+                                    tool = tool,
+                                    isFavorite = isFav,
+                                    isActive = isActive,
+                                    onToggleFavorite = {
+                                        FavoritesRepository.toggleFavorite(context, tool.id)
+                                    },
+                                    badge = resolveToolBadge(
+                                        tool = tool,
+                                        isFavorite = isFav,
+                                        openCount = opens,
+                                        isActive = isActive
+                                    ),
+                                    cardHeight = 138.dp,
+                                    onClick = { onToolClick(tool) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("explore_tool_${tool.id}")
+                                )
+                            }
+                            repeat(CATALOG_GRID_COLUMNS - rowTools.size) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            item(key = "explore_section_title") {
+                val activeCategory = selectedCategoryId?.let { ToolRegistry.categoryById(it) }
+                AeroSectionHeader(
+                    title = activeCategory?.name ?: "Matching Tools",
+                    count = "${filteredTools.size}",
+                    leadingIcon = activeCategory?.category?.vector,
+                    showAccentDot = selectedCategoryId != null,
+                    highlightCount = selectedCategoryId != null,
+                    modifier = Modifier.padding(top = 6.dp),
+                    trailing = {
+                        TextButton(
+                            onClick = {
+                                searchQuery = ""
+                                selectedCategoryId = null
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        ) {
+                            Text(
+                                text = "Clear",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = AeroMonoFontFamily,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = palette.textSecondary
+                            )
+                        }
                     }
                 )
             }
-        } else {
-            itemsIndexed(
-                items = filteredTools,
-                key = { _, tool -> tool.id }
-            ) { index, tool ->
-                val categoryTitle = remember(tool.categoryId) {
-                    ToolRegistry.categoryById(tool.categoryId)?.name.orEmpty()
+
+            if (filteredTools.isEmpty()) {
+                item(key = "explore_empty") {
+                    AeroEmptyState(
+                        icon = AeroVectors.Search,
+                        title = "No matching tools",
+                        message = "Try a different keyword or reset your filters.",
+                        actionLabel = "Reset filters",
+                        onAction = {
+                            searchQuery = ""
+                            selectedCategoryId = null
+                        }
+                    )
                 }
-                AeroGroupedToolRowItem(
-                    tool = tool,
-                    isFirst = index == 0,
-                    isLast = index == filteredTools.lastIndex,
-                    subtitle = "$categoryTitle · ${tool.shortSubtitle}",
-                    isFavorite = favoriteIds.contains(tool.id),
-                    onToggleFavorite = {
-                        FavoritesRepository.toggleFavorite(context, tool.id)
-                    },
-                    onClick = { onToolClick(tool) },
-                    rowModifier = Modifier.testTag("explore_tool_${tool.id}")
-                )
+            } else {
+                items(
+                    items = filteredRows,
+                    key = { row -> "explore_filtered_row_${row.first().id}" }
+                ) { rowTools ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        rowTools.forEach { tool ->
+                            val isFav = favoriteIds.contains(tool.id)
+                            val isActive = tool.id in activeToolIds
+                            val opens = openCountByToolId[tool.id] ?: 0
+                            AeroCatalogToolCard(
+                                tool = tool,
+                                isFavorite = isFav,
+                                isActive = isActive,
+                                onToggleFavorite = {
+                                    FavoritesRepository.toggleFavorite(context, tool.id)
+                                },
+                                badge = resolveToolBadge(
+                                    tool = tool,
+                                    isFavorite = isFav,
+                                    openCount = opens,
+                                    isActive = isActive
+                                ),
+                                cardHeight = 138.dp,
+                                onClick = { onToolClick(tool) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("explore_tool_${tool.id}")
+                            )
+                        }
+                        repeat(CATALOG_GRID_COLUMNS - rowTools.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
             }
-            item(key = "explore_list_footer") {
-                Spacer(modifier = Modifier.height(16.dp))
-            }
+        }
+
+        item(key = "explore_list_footer") {
+            Spacer(modifier = Modifier.height(12.dp))
         }
     }
 }

@@ -116,7 +116,8 @@ fun HapticTesterScreen(
         subtitle = "Real-time accelerometer vibration monitor",
         tool = AeroTool.HAPTIC_TESTER,
         onBackClick = onBackClick,
-        toolId = "haptic_tester"
+        toolId = "haptic_tester",
+        keepScreenOn = true
     ) {
         if (!uiState.hardwareInfo.isAvailable) {
             item(key = "vibration_sensor_unavailable") {

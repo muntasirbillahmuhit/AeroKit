@@ -27,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,14 +41,16 @@ fun AeroCategoryItem(
     categoryInfo: AeroCategoryInfo,
     toolCount: Int,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    badgeLabel: String? = null
 ) {
     val palette = AeroThemeTokens.palette
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(16.dp)
 
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .height(102.dp)
             .minimumInteractiveComponentSize()
             .clip(shape)
             .background(palette.surface)
@@ -59,50 +60,61 @@ fun AeroCategoryItem(
                 indication = LocalIndication.current,
                 onClick = onClick
             )
-            .padding(horizontal = 8.dp, vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Box(
-            modifier = Modifier
-                .size(42.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(palette.surfaceSecondary)
-                .border(1.dp, palette.divider, RoundedCornerShape(12.dp)),
-            contentAlignment = Alignment.Center
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = categoryInfo.category.vector,
-                contentDescription = categoryInfo.name,
-                tint = palette.textPrimary,
-                modifier = Modifier.size(21.dp)
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(palette.surfaceSecondary)
+                    .border(1.dp, palette.divider, RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = categoryInfo.category.vector,
+                    contentDescription = categoryInfo.name,
+                    tint = palette.textPrimary,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+            AeroBadgePill(
+                label = badgeLabel ?: "$toolCount",
+                highlighted = categoryInfo.id == "sensors"
             )
         }
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = categoryInfo.name,
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontSize = 11.5.sp,
-                lineHeight = 14.5.sp,
-                fontWeight = FontWeight.Medium
-            ),
-            color = palette.textPrimary,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(modifier = Modifier.height(3.dp))
-        Text(
-            text = "[ $toolCount ]",
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = AeroMonoFontFamily,
-                fontSize = 9.5.sp,
-                letterSpacing = 0.5.sp
-            ),
-            color = palette.textSecondary,
-            maxLines = 1
-        )
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = categoryInfo.name,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontSize = 13.5.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                color = palette.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = categoryInfo.description,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp
+                ),
+                color = palette.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 

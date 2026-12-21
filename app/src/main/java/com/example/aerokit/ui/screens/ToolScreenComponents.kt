@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +48,7 @@ import com.example.aerokit.ui.components.AeroDialog
 import com.example.aerokit.ui.components.AeroPrimaryButton
 import com.example.aerokit.ui.components.AeroTopBar
 import com.example.aerokit.ui.icons.AeroActionIcon
+import com.example.aerokit.ui.icons.AeroCategory
 import com.example.aerokit.ui.icons.AeroTool
 import com.example.aerokit.ui.icons.AeroVectors
 import com.example.aerokit.ui.theme.AeroMonoFontFamily
@@ -114,6 +117,23 @@ fun PinWidgetTopBarAction(
     }
 }
 
+/**
+ * Keeps the screen awake while this composable is in composition and [enabled] is true,
+ * restoring the view's previous keepScreenOn flag on dispose.
+ */
+@Composable
+fun KeepScreenOnEffect(enabled: Boolean = true) {
+    val view = LocalView.current
+    DisposableEffect(view, enabled) {
+        if (!enabled) return@DisposableEffect onDispose {}
+        val previous = view.keepScreenOn
+        view.keepScreenOn = true
+        onDispose {
+            view.keepScreenOn = previous
+        }
+    }
+}
+
 @Composable
 fun ToolScreenScaffold(
     title: String,
@@ -122,9 +142,11 @@ fun ToolScreenScaffold(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
     toolId: String? = null,
+    keepScreenOn: Boolean = tool.category == AeroCategory.SENSORS,
     topBarActions: (@Composable RowScope.() -> Unit)? = null,
     content: LazyListScope.() -> Unit
 ) {
+    KeepScreenOnEffect(enabled = keepScreenOn)
     val context = LocalContext.current
     val resolvedToolId = remember(toolId, title, tool) {
         toolId

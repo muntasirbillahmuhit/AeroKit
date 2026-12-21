@@ -14,7 +14,8 @@ import java.util.Locale
 
 data class RecentToolEntry(
     val toolId: String,
-    val timestampMillis: Long
+    val timestampMillis: Long,
+    val openCount: Int = 1
 )
 
 object RecentToolsRepository {
@@ -45,13 +46,58 @@ object RecentToolsRepository {
     fun recordToolOpened(context: Context, toolId: String, timestampMillis: Long = System.currentTimeMillis()) {
         if (ToolRegistry.toolById(toolId) == null) return
         synchronized(lock) {
-            val current = ensureLoaded(context)
+            val loadedEntries = ensureLoaded(context)
+            val previousCount = loadedEntries.firstOrNull { it.toolId == toolId }?.openCount ?: 0
+            val current = loadedEntries
                 .filterNot { it.toolId == toolId }
                 .toMutableList()
-            current.add(0, RecentToolEntry(toolId = toolId, timestampMillis = timestampMillis))
+            current.add(
+                0,
+                RecentToolEntry(
+                    toolId = toolId,
+                    timestampMillis = timestampMillis,
+                    openCount = (previousCount + 1).coerceAtLeast(1)
+                )
+            )
             val trimmed = current.take(MAX_ENTRIES)
             persist(context, trimmed)
         }
+    }
+
+    /**
+     * Builds the Home Quick Access list by prioritizing the user's most-opened valid tools
+     * (ties broken by most recent use) and filling remaining slots from [ToolRegistry.featuredTools].
+     */
+    fun resolveQuickAccessTools(
+        entries: List<RecentToolEntry>,
+        maxCount: Int = 6
+    ): List<AeroToolItem> {
+        if (maxCount <= 0) return emptyList()
+        val result = ArrayList<AeroToolItem>(maxCount)
+        val seenIds = HashSet<String>(maxCount * 2)
+
+        entries
+            .asSequence()
+            .sortedWith(
+                compareByDescending<RecentToolEntry> { it.openCount }
+                    .thenByDescending { it.timestampMillis }
+            )
+            .forEach { entry ->
+                if (result.size >= maxCount) return result
+                val tool = ToolRegistry.toolById(entry.toolId) ?: return@forEach
+                if (seenIds.add(tool.id)) {
+                    result.add(tool)
+                }
+            }
+
+        ToolRegistry.featuredTools.forEach { featured ->
+            if (result.size >= maxCount) return result
+            if (seenIds.add(featured.id)) {
+                result.add(featured)
+            }
+        }
+
+        return result
     }
 
     fun removeEntry(context: Context, toolId: String) {
@@ -108,6 +154,7 @@ object RecentToolsRepository {
                 JSONObject().apply {
                     put("toolId", entry.toolId)
                     put("timestampMillis", entry.timestampMillis)
+                    put("openCount", entry.openCount.coerceAtLeast(1))
                 }
             )
         }
@@ -129,8 +176,9 @@ object RecentToolsRepository {
                     val obj = arr.optJSONObject(i) ?: continue
                     val id = obj.optString("toolId")
                     val ts = obj.optLong("timestampMillis", 0L)
+                    val count = obj.optInt("openCount", 1).coerceAtLeast(1)
                     if (id.isNotBlank() && ts > 0L && ToolRegistry.toolById(id) != null) {
-                        add(RecentToolEntry(toolId = id, timestampMillis = ts))
+                        add(RecentToolEntry(toolId = id, timestampMillis = ts, openCount = count))
                     }
                 }
             }

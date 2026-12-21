@@ -121,6 +121,7 @@ fun SensorTesterScreen(
         subtitle = "Real-time hardware sensor diagnostics",
         tool = AeroTool.SENSOR_TESTER,
         toolId = "sensor_tester",
+        keepScreenOn = true,
         onBackClick = onBackClick
     ) {
         if (!uiState.sensorServiceAvailable || uiState.availableSensors.isEmpty()) {

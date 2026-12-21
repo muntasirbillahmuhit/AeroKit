@@ -39,6 +39,7 @@ object ToolRegistry {
     const val CATEGORY_PDF = "pdf"
     const val CATEGORY_NETWORK = "network"
     const val CATEGORY_PRODUCTIVITY = "productivity"
+    const val CATEGORY_SENSORS = "sensors"
     const val CATEGORY_DEVELOPER = "developer"
     const val CATEGORY_SYSTEM = "system"
 
@@ -84,6 +85,12 @@ object ToolRegistry {
             category = AeroCategory.PRODUCTIVITY,
             name = "Productivity",
             description = "World clock, live weather, stopwatch, timers, Pomodoro focus, calendar, and tasks."
+        ),
+        AeroCategoryInfo(
+            id = CATEGORY_SENSORS,
+            category = AeroCategory.SENSORS,
+            name = "Sensors",
+            description = "Compass, bubble level, sound meter, light meter, magnetometer, altimeter, and flashlight."
         ),
         AeroCategoryInfo(
             id = CATEGORY_DEVELOPER,
@@ -428,11 +435,12 @@ object ToolRegistry {
             route = Screen.DailyTasks.route,
             shortSubtitle = "Daily checklist"
         ),
+        // --- SENSORS ---
         AeroToolItem(
             id = "compass",
             name = "Digital Compass",
             description = "Measure magnetic heading, target bearing lock, and field intensity via device orientation sensors.",
-            categoryId = CATEGORY_PRODUCTIVITY,
+            categoryId = CATEGORY_SENSORS,
             icon = AeroTool.COMPASS,
             route = Screen.Compass.route,
             shortSubtitle = "Heading & bearing"
@@ -441,7 +449,7 @@ object ToolRegistry {
             id = "bubble_level",
             name = "Bubble Level",
             description = "Measure dual-axis pitch, roll, and surface tilt using gravity and accelerometer sensors.",
-            categoryId = CATEGORY_PRODUCTIVITY,
+            categoryId = CATEGORY_SENSORS,
             icon = AeroTool.BUBBLE_LEVEL,
             route = Screen.BubbleLevel.route,
             shortSubtitle = "Pitch, roll & tilt"
@@ -450,7 +458,7 @@ object ToolRegistry {
             id = "sound_meter",
             name = "Sound Meter",
             description = "Measure real-time ambient noise levels in decibels (dB) via the device microphone.",
-            categoryId = CATEGORY_PRODUCTIVITY,
+            categoryId = CATEGORY_SENSORS,
             icon = AeroTool.SOUND_METER,
             route = Screen.SoundMeter.route,
             shortSubtitle = "Decibel (dB) meter"
@@ -459,7 +467,7 @@ object ToolRegistry {
             id = "light_meter",
             name = "Light Meter",
             description = "Measure real-time ambient illuminance in lux using the device light sensor.",
-            categoryId = CATEGORY_PRODUCTIVITY,
+            categoryId = CATEGORY_SENSORS,
             icon = AeroTool.LIGHT_METER,
             route = Screen.LightMeter.route,
             shortSubtitle = "Illuminance (lux)"
@@ -468,7 +476,7 @@ object ToolRegistry {
             id = "magnetometer",
             name = "Magnetometer",
             description = "Measure real-time 3-axis magnetic field strength in µT and mG, detect EMF and magnetic interference, and track peaks.",
-            categoryId = CATEGORY_PRODUCTIVITY,
+            categoryId = CATEGORY_SENSORS,
             icon = AeroTool.MAGNETOMETER,
             route = Screen.Magnetometer.route,
             shortSubtitle = "3-axis µT & EMF"
@@ -477,7 +485,7 @@ object ToolRegistry {
             id = "altimeter",
             name = "Altimeter",
             description = "Measure real-time barometric pressure (hPa, inHg, mmHg) and altitude (m / ft) using the device barometer sensor.",
-            categoryId = CATEGORY_PRODUCTIVITY,
+            categoryId = CATEGORY_SENSORS,
             icon = AeroTool.ALTIMETER,
             route = Screen.Altimeter.route,
             shortSubtitle = "Altitude & hPa"
@@ -486,7 +494,7 @@ object ToolRegistry {
             id = "flashlight",
             name = "Flashlight",
             description = "Camera LED torch utility with steady beam, adjustable strobe flashing, and SOS Morse distress mode.",
-            categoryId = CATEGORY_PRODUCTIVITY,
+            categoryId = CATEGORY_SENSORS,
             icon = AeroTool.FLASHLIGHT,
             route = Screen.Flashlight.route,
             shortSubtitle = "Torch, strobe & SOS"

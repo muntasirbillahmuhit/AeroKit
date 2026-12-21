@@ -27,7 +27,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,7 +65,6 @@ fun BubbleLevelScreen(onBackClick: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     val palette = AeroThemeTokens.palette
 
-    var isHeld by rememberSaveable { mutableStateOf(false) }
     var hapticSnapEnabled by rememberSaveable { mutableStateOf(true) }
 
     var levelAvailable by remember { mutableStateOf(true) }
@@ -76,8 +74,6 @@ fun BubbleLevelScreen(onBackClick: () -> Unit) {
     var rawRollDeg by remember { mutableFloatStateOf(0f) }
     var pitchOffsetDeg by rememberSaveable { mutableFloatStateOf(0f) }
     var rollOffsetDeg by rememberSaveable { mutableFloatStateOf(0f) }
-
-    val heldState by rememberUpdatedState(isHeld)
 
     DisposableEffect(context, lifecycleOwner) {
         val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
@@ -101,7 +97,7 @@ fun BubbleLevelScreen(onBackClick: () -> Unit) {
 
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
-                if (heldState || event.values.size < 3) return
+                if (event.values.size < 3) return
                 val surfaceRotation = resolveDisplayRotation(context)
 
                 when (event.sensor.type) {
@@ -177,8 +173,8 @@ fun BubbleLevelScreen(onBackClick: () -> Unit) {
     val isLevel = levelAvailable && abs(calPitch) <= 1.0f && abs(calRoll) <= 1.0f
 
     var wasLevel by remember { mutableStateOf(false) }
-    LaunchedEffect(isLevel, hapticSnapEnabled, isHeld) {
-        if (isLevel && !wasLevel && hapticSnapEnabled && !isHeld) {
+    LaunchedEffect(isLevel, hapticSnapEnabled) {
+        if (isLevel && !wasLevel && hapticSnapEnabled) {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }
         wasLevel = isLevel
@@ -194,27 +190,14 @@ fun BubbleLevelScreen(onBackClick: () -> Unit) {
         onBackClick = onBackClick
     ) {
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                AeroChip(
-                    label = if (isHeld) "Resume Live" else "Hold Reading",
-                    selected = isHeld,
-                    onClick = { isHeld = !isHeld },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("level_hold_toggle")
-                )
-                AeroChip(
-                    label = if (hapticSnapEnabled) "Level Snap: On" else "Level Snap: Off",
-                    selected = hapticSnapEnabled,
-                    onClick = { hapticSnapEnabled = !hapticSnapEnabled },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("level_haptic_toggle")
-                )
-            }
+            AeroChip(
+                label = if (hapticSnapEnabled) "Level Snap: On" else "Level Snap: Off",
+                selected = hapticSnapEnabled,
+                onClick = { hapticSnapEnabled = !hapticSnapEnabled },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("level_haptic_toggle")
+            )
         }
 
         item {
@@ -235,7 +218,7 @@ fun BubbleLevelScreen(onBackClick: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (isHeld) "SPIRIT LEVEL · HELD" else "2D SPIRIT LEVEL",
+                            text = "2D SPIRIT LEVEL",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = AeroMonoFontFamily,
                                 fontWeight = FontWeight.Bold,

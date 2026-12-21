@@ -79,7 +79,9 @@ class FavoritesAndRecentToolsRepositoryTest {
         assertEquals(2, entries.size)
         assertEquals("word_counter", entries[0].toolId)
         assertEquals(3_000_000L, entries[0].timestampMillis)
+        assertEquals(2, entries[0].openCount)
         assertEquals("json_formatter", entries[1].toolId)
+        assertEquals(1, entries[1].openCount)
 
         // Unknown tool IDs ignored
         RecentToolsRepository.recordToolOpened(context, "unknown_id", timestampMillis = 4_000_000L)
@@ -90,6 +92,7 @@ class FavoritesAndRecentToolsRepositoryTest {
         val reloaded = RecentToolsRepository.ensureLoaded(context)
         assertEquals(2, reloaded.size)
         assertEquals("word_counter", reloaded[0].toolId)
+        assertEquals(2, reloaded[0].openCount)
 
         RecentToolsRepository.removeEntry(context, "word_counter")
         assertEquals(1, RecentToolsRepository.entriesFlow.value.size)
@@ -119,5 +122,29 @@ class FavoritesAndRecentToolsRepositoryTest {
         assertEquals("TODAY", RecentToolsRepository.groupLabel(todayMorning, now))
         assertEquals("YESTERDAY", RecentToolsRepository.groupLabel(yesterday, now))
         assertEquals("EARLIER", RecentToolsRepository.groupLabel(threeDaysAgo, now))
+    }
+
+    @Test
+    fun testResolveQuickAccessToolsPrioritizesMostUsedAndFillsFeatured() {
+        // Empty history falls back cleanly to featuredTools
+        val fallback = RecentToolsRepository.resolveQuickAccessTools(emptyList(), maxCount = 6)
+        assertEquals(6, fallback.size)
+        assertEquals(com.example.aerokit.data.ToolRegistry.featuredTools.map { it.id }, fallback.map { it.id })
+
+        // Most-opened tools appear first (ties broken by most recent), remainder filled without duplicates
+        val entries = listOf(
+            com.example.aerokit.data.RecentToolEntry("compass", timestampMillis = 100L, openCount = 5),
+            com.example.aerokit.data.RecentToolEntry("altimeter", timestampMillis = 300L, openCount = 2),
+            com.example.aerokit.data.RecentToolEntry("flashlight", timestampMillis = 200L, openCount = 2),
+            com.example.aerokit.data.RecentToolEntry("json_formatter", timestampMillis = 400L, openCount = 1),
+            com.example.aerokit.data.RecentToolEntry("unknown_tool", timestampMillis = 999L, openCount = 99)
+        )
+        val resolved = RecentToolsRepository.resolveQuickAccessTools(entries, maxCount = 6)
+        assertEquals(6, resolved.size)
+        assertEquals(resolved.size, resolved.map { it.id }.toSet().size)
+        assertEquals(
+            listOf("compass", "altimeter", "flashlight", "json_formatter"),
+            resolved.take(4).map { it.id }
+        )
     }
 }

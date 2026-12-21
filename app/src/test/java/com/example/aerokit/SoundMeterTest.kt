@@ -61,7 +61,7 @@ class SoundMeterTest {
         val tool = ToolRegistry.toolById("sound_meter")
         assertNotNull(tool)
         assertEquals(Screen.SoundMeter.route, tool!!.route)
-        assertEquals(ToolRegistry.CATEGORY_PRODUCTIVITY, tool.categoryId)
+        assertEquals(ToolRegistry.CATEGORY_SENSORS, tool.categoryId)
         assertEquals(AeroTool.SOUND_METER, AeroTool.resolveForName(tool.name, tool.categoryId))
     }
 }

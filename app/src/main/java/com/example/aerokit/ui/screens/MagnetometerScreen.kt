@@ -31,7 +31,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -113,7 +112,6 @@ fun MagnetometerScreen(onBackClick: () -> Unit) {
     var sensorResolution by remember { mutableFloatStateOf(0f) }
     var accuracyStatus by remember { mutableIntStateOf(SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM) }
 
-    var isHeld by rememberSaveable { mutableStateOf(false) }
     var isBaselineSet by rememberSaveable { mutableStateOf(false) }
     var baseX by rememberSaveable { mutableFloatStateOf(0f) }
     var baseY by rememberSaveable { mutableFloatStateOf(0f) }
@@ -128,8 +126,6 @@ fun MagnetometerScreen(onBackClick: () -> Unit) {
     var sumUt by remember { mutableDoubleStateOf(0.0) }
     var sampleCount by remember { mutableIntStateOf(0) }
     var historyUt by remember { mutableStateOf<List<Float>>(emptyList()) }
-
-    val latestHeld by rememberUpdatedState(isHeld)
 
     DisposableEffect(context, lifecycleOwner) {
         val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
@@ -147,7 +143,7 @@ fun MagnetometerScreen(onBackClick: () -> Unit) {
 
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
-                if (latestHeld || event.values.size < 3) return
+                if (event.values.size < 3) return
                 val x = event.values[0]
                 val y = event.values[1]
                 val z = event.values[2]
@@ -293,22 +289,18 @@ fun MagnetometerScreen(onBackClick: () -> Unit) {
                                     .background(palette.surfaceSecondary)
                                     .border(
                                         1.dp,
-                                        if (isHeld || isInterference) palette.accent else palette.divider,
+                                        if (isInterference) palette.accent else palette.divider,
                                         RoundedCornerShape(8.dp)
                                     )
                                     .padding(horizontal = 10.dp, vertical = 4.dp)
                             ) {
                                 Text(
-                                    text = when {
-                                        isHeld -> "HELD"
-                                        !hasReading -> "WAITING"
-                                        else -> statusTitle.uppercase(Locale.US)
-                                    },
+                                    text = if (!hasReading) "WAITING" else statusTitle.uppercase(Locale.US),
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = AeroMonoFontFamily,
                                         fontWeight = FontWeight.Bold
                                     ),
-                                    color = if (isHeld || isInterference) palette.accent else palette.textPrimary
+                                    color = if (isInterference) palette.accent else palette.textPrimary
                                 )
                             }
                         }
@@ -371,15 +363,6 @@ fun MagnetometerScreen(onBackClick: () -> Unit) {
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             AeroPrimaryButton(
-                                onClick = { isHeld = !isHeld },
-                                useAccent = isHeld,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("magnetometer_hold_button")
-                            ) {
-                                Text(if (isHeld) "Resume" else "Hold")
-                            }
-                            AeroSecondaryButton(
                                 onClick = {
                                     if (isBaselineSet) {
                                         isBaselineSet = false
@@ -391,21 +374,21 @@ fun MagnetometerScreen(onBackClick: () -> Unit) {
                                     }
                                 },
                                 enabled = hasReading || isBaselineSet,
+                                useAccent = isBaselineSet,
                                 modifier = Modifier
                                     .weight(1f)
                                     .testTag("magnetometer_tare_button")
                             ) {
                                 Text(if (isBaselineSet) "Clear Zero" else "Zero Baseline")
                             }
-                        }
-
-                        AeroSecondaryButton(
-                            onClick = { resetSessionStats() },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("magnetometer_reset_button")
-                        ) {
-                            Text("Reset Session Stats")
+                            AeroSecondaryButton(
+                                onClick = { resetSessionStats() },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("magnetometer_reset_button")
+                            ) {
+                                Text("Reset Stats")
+                            }
                         }
                     }
                 }

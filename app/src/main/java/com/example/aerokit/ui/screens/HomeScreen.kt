@@ -7,11 +7,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -53,11 +51,15 @@ import com.example.aerokit.data.AeroToolItem
 import com.example.aerokit.data.FavoritesRepository
 import com.example.aerokit.data.RecentToolsRepository
 import com.example.aerokit.data.ToolRegistry
-import com.example.aerokit.ui.components.AeroCategoryItem
+import com.example.aerokit.ui.components.AeroCatalogToolCard
 import com.example.aerokit.ui.components.AeroEmptyState
 import com.example.aerokit.ui.components.AeroGroupedToolRowItem
 import com.example.aerokit.ui.components.AeroSearchBar
 import com.example.aerokit.ui.components.AeroSectionHeader
+import com.example.aerokit.ui.components.CATALOG_GRID_COLUMNS
+import com.example.aerokit.ui.components.CATALOG_SECTION_PREVIEW_LIMIT
+import com.example.aerokit.ui.components.rememberActiveToolIds
+import com.example.aerokit.ui.components.resolveToolBadge
 import com.example.aerokit.ui.icons.AeroTool
 import com.example.aerokit.ui.icons.AeroToolIcon
 import com.example.aerokit.ui.icons.AeroVectors
@@ -83,6 +85,7 @@ fun HomeScreen(
 
     val persistedFavoriteIds by FavoritesRepository.favoriteIdsFlow.collectAsStateWithLifecycle()
     val persistedRecentEntries by RecentToolsRepository.entriesFlow.collectAsStateWithLifecycle()
+    val activeToolIds = rememberActiveToolIds()
 
     val resolvedFavorites = remember(favoriteTools, persistedFavoriteIds) {
         if (favoriteTools.isNotEmpty()) {
@@ -100,11 +103,17 @@ fun HomeScreen(
     }
 
     val categories = remember { ToolRegistry.categories }
-    val quickTools = remember { ToolRegistry.featuredTools }
-    val totalToolCount = remember { ToolRegistry.tools.size }
-    val categoryToolCounts = remember(categories) {
-        categories.associate { it.id to ToolRegistry.toolCountForCategory(it.id) }
+    val quickTools = remember(persistedRecentEntries) {
+        RecentToolsRepository.resolveQuickAccessTools(
+            persistedRecentEntries,
+            maxCount = CATALOG_SECTION_PREVIEW_LIMIT
+        )
     }
+    val openCountByToolId = remember(persistedRecentEntries) {
+        persistedRecentEntries.associate { it.toolId to it.openCount }
+    }
+    val hasPersonalizedQuickAccess = persistedRecentEntries.isNotEmpty()
+    val totalToolCount = remember { ToolRegistry.tools.size }
     val categoryNamesById = remember(categories) {
         categories.associate { it.id to it.name }
     }
@@ -122,13 +131,8 @@ fun HomeScreen(
             .fillMaxSize()
             .statusBarsPadding()
     ) {
-        val contentWidth = maxWidth - 32.dp
-        val categoryColumns = 3
-        val quickColumns = if (contentWidth < 308.dp) 1 else 2
+        val quickColumns = CATALOG_GRID_COLUMNS
 
-        val categoryRows = remember(categories, categoryColumns) {
-            categories.chunked(categoryColumns)
-        }
         val quickToolRows = remember(quickTools, quickColumns) {
             quickTools.chunked(quickColumns)
         }
@@ -242,6 +246,7 @@ fun HomeScreen(
                             ) { tool ->
                                 CompactToolChipCard(
                                     tool = tool,
+                                    isActive = tool.id in activeToolIds,
                                     testTag = "home_favorite_${tool.id}",
                                     onClick = { onNavigate(tool.route) }
                                 )
@@ -250,48 +255,14 @@ fun HomeScreen(
                     }
                 }
 
-                // D. Categories Grid (3x3 symmetrical layout)
-                item(key = "home_categories_header") {
-                    AeroSectionHeader(
-                        title = "Categories",
-                        count = "${categories.size}/${totalToolCount}",
-                        showAccentDot = true,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
-                }
-
-                items(
-                    items = categoryRows,
-                    key = { row -> "cat_row_${row.first().id}" }
-                ) { rowCategories ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(IntrinsicSize.Max),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        rowCategories.forEach { categoryInfo ->
-                            AeroCategoryItem(
-                                categoryInfo = categoryInfo,
-                                toolCount = categoryToolCounts[categoryInfo.id] ?: 0,
-                                onClick = { onNavigate(categoryInfo.route) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .testTag("category_${categoryInfo.id}")
-                            )
-                        }
-                        repeat(categoryColumns - rowCategories.size) {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
-                    }
-                }
-
-                // E. Quick Access Tools (2-column compact industrial grid)
+                // D. Quick Access Tools (strict 2x3 catalog grid with uniform card heights & badges)
                 item(key = "home_quick_access_header") {
                     AeroSectionHeader(
                         title = "Quick Access",
-                        modifier = Modifier.padding(top = 4.dp),
+                        count = if (hasPersonalizedQuickAccess) "MOST USED" else "2×3",
+                        showAccentDot = true,
+                        highlightCount = hasPersonalizedQuickAccess,
+                        modifier = Modifier.padding(top = 6.dp),
                         trailing = {
                             TextButton(
                                 onClick = { onNavigate(Screen.Explore.route) },
@@ -319,13 +290,30 @@ fun HomeScreen(
                 ) { rowTools ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         rowTools.forEach { tool ->
-                            CompactQuickToolCard(
+                            val isFav = persistedFavoriteIds.contains(tool.id)
+                            val isActive = tool.id in activeToolIds
+                            val opens = openCountByToolId[tool.id] ?: 0
+                            AeroCatalogToolCard(
                                 tool = tool,
-                                modifier = Modifier.weight(1f),
-                                onClick = { onNavigate(tool.route) }
+                                isFavorite = isFav,
+                                isActive = isActive,
+                                onToggleFavorite = {
+                                    FavoritesRepository.toggleFavorite(context, tool.id)
+                                },
+                                badge = resolveToolBadge(
+                                    tool = tool,
+                                    isFavorite = isFav,
+                                    openCount = opens,
+                                    isActive = isActive
+                                ),
+                                cardHeight = 138.dp,
+                                onClick = { onNavigate(tool.route) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("featured_${tool.id}")
                             )
                         }
                         repeat(quickColumns - rowTools.size) {
@@ -334,13 +322,13 @@ fun HomeScreen(
                     }
                 }
 
-                // F. Recent Tools Strip (shown ONLY when real opened tool history exists)
+                // E. Recent Tools Strip (shown ONLY when real opened tool history exists)
                 if (resolvedRecents.isNotEmpty()) {
                     item(key = "home_recent_header") {
                         AeroSectionHeader(
                             title = "Recent",
                             count = "${resolvedRecents.size}",
-                            modifier = Modifier.padding(top = 4.dp),
+                            modifier = Modifier.padding(top = 6.dp),
                             trailing = {
                                 TextButton(
                                     onClick = { onNavigate(Screen.History.route) },
@@ -368,6 +356,7 @@ fun HomeScreen(
                             ) { tool ->
                                 CompactToolChipCard(
                                     tool = tool,
+                                    isActive = tool.id in activeToolIds,
                                     testTag = "home_recent_${tool.id}",
                                     onClick = { onNavigate(tool.route) }
                                 )
@@ -466,74 +455,10 @@ private fun CompactHomeTopBar(
 }
 
 @Composable
-private fun CompactQuickToolCard(
-    tool: AeroToolItem,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    val palette = AeroThemeTokens.palette
-    val shape = RoundedCornerShape(14.dp)
-
-    Row(
-        modifier = modifier
-            .heightIn(min = 58.dp)
-            .clip(shape)
-            .background(palette.surface)
-            .border(width = 1.dp, color = palette.divider, shape = shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 10.dp)
-            .testTag("featured_${tool.id}"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        AeroToolIcon(
-            tool = tool.icon,
-            size = 36.dp,
-            iconSize = 18.dp,
-            cornerRadius = 10.dp
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = tool.name,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold
-                ),
-                color = palette.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(3.5.dp)
-                        .clip(CircleShape)
-                        .background(palette.accent)
-                )
-                Text(
-                    text = tool.shortSubtitle.uppercase(),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = AeroMonoFontFamily,
-                        fontSize = 9.5.sp,
-                        letterSpacing = 0.5.sp
-                    ),
-                    color = palette.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun CompactToolChipCard(
     tool: AeroToolItem,
     testTag: String,
+    isActive: Boolean = false,
     onClick: () -> Unit
 ) {
     val palette = AeroThemeTokens.palette
@@ -544,7 +469,11 @@ private fun CompactToolChipCard(
             .heightIn(min = 48.dp)
             .clip(shape)
             .background(palette.surface)
-            .border(width = 1.dp, color = palette.divider, shape = shape)
+            .border(
+                width = 1.dp,
+                color = if (isActive) palette.accent.copy(alpha = 0.55f) else palette.divider,
+                shape = shape
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp)
             .testTag(testTag),
@@ -555,7 +484,8 @@ private fun CompactToolChipCard(
             tool = tool.icon,
             size = 28.dp,
             iconSize = 15.dp,
-            cornerRadius = 8.dp
+            cornerRadius = 8.dp,
+            selected = isActive
         )
         Text(
             text = tool.name,
@@ -567,5 +497,13 @@ private fun CompactToolChipCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+        if (isActive) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(palette.accent)
+            )
+        }
     }
 }

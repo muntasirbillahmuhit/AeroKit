@@ -31,7 +31,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -150,7 +149,6 @@ fun AltimeterScreen(onBackClick: () -> Unit) {
     var sensorResolution by remember { mutableFloatStateOf(0f) }
 
     var useImperial by rememberSaveable { mutableStateOf(false) }
-    var isHeld by rememberSaveable { mutableStateOf(false) }
     var seaLevelHpa by rememberSaveable { mutableFloatStateOf(STANDARD_SEA_LEVEL_HPA) }
     var isZeroed by rememberSaveable { mutableStateOf(false) }
     var zeroBaselineAltitudeMeters by rememberSaveable { mutableFloatStateOf(0f) }
@@ -162,8 +160,6 @@ fun AltimeterScreen(onBackClick: () -> Unit) {
     var sumPressureHpa by remember { mutableDoubleStateOf(0.0) }
     var sampleCount by remember { mutableIntStateOf(0) }
     var pressureHistory by remember { mutableStateOf<List<Float>>(emptyList()) }
-
-    val latestHeld by rememberUpdatedState(isHeld)
 
     DisposableEffect(context, lifecycleOwner) {
         val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
@@ -181,7 +177,6 @@ fun AltimeterScreen(onBackClick: () -> Unit) {
 
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
-                if (latestHeld) return
                 val pressure = event.values.firstOrNull() ?: return
                 if (!pressure.isFinite() || pressure <= 0f) return
 
@@ -359,22 +354,18 @@ fun AltimeterScreen(onBackClick: () -> Unit) {
                                     .background(palette.surfaceSecondary)
                                     .border(
                                         1.dp,
-                                        if (isHeld || isLowPressureAlert) palette.accent else palette.divider,
+                                        if (isLowPressureAlert) palette.accent else palette.divider,
                                         RoundedCornerShape(8.dp)
                                     )
                                     .padding(horizontal = 10.dp, vertical = 4.dp)
                             ) {
                                 Text(
-                                    text = when {
-                                        isHeld -> "HELD"
-                                        !hasReading -> "WAITING"
-                                        else -> conditionTitle.uppercase(Locale.US)
-                                    },
+                                    text = if (!hasReading) "WAITING" else conditionTitle.uppercase(Locale.US),
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = AeroMonoFontFamily,
                                         fontWeight = FontWeight.Bold
                                     ),
-                                    color = if (isHeld || isLowPressureAlert) palette.accent else palette.textPrimary
+                                    color = if (isLowPressureAlert) palette.accent else palette.textPrimary
                                 )
                             }
                         }
@@ -444,15 +435,6 @@ fun AltimeterScreen(onBackClick: () -> Unit) {
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             AeroPrimaryButton(
-                                onClick = { isHeld = !isHeld },
-                                useAccent = isHeld,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("altimeter_hold_button")
-                            ) {
-                                Text(if (isHeld) "Resume" else "Hold")
-                            }
-                            AeroSecondaryButton(
                                 onClick = {
                                     if (isZeroed) {
                                         isZeroed = false
@@ -462,21 +444,21 @@ fun AltimeterScreen(onBackClick: () -> Unit) {
                                     }
                                 },
                                 enabled = hasReading || isZeroed,
+                                useAccent = isZeroed,
                                 modifier = Modifier
                                     .weight(1f)
                                     .testTag("altimeter_zero_button")
                             ) {
                                 Text(if (isZeroed) "Clear Zero" else "Zero Height")
                             }
-                        }
-
-                        AeroSecondaryButton(
-                            onClick = { resetSessionStats() },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("altimeter_reset_button")
-                        ) {
-                            Text("Reset Session Stats")
+                            AeroSecondaryButton(
+                                onClick = { resetSessionStats() },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("altimeter_reset_button")
+                            ) {
+                                Text("Reset Stats")
+                            }
                         }
                     }
                 }

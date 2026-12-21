@@ -47,6 +47,7 @@ import com.example.aerokit.data.RecentToolsRepository
 import com.example.aerokit.data.SpeedTestHistoryRepository
 import com.example.aerokit.data.ToolRegistry
 import com.example.aerokit.ui.components.AeroCard
+import com.example.aerokit.ui.components.AeroCatalogToolCard
 import com.example.aerokit.ui.components.AeroChip
 import com.example.aerokit.ui.components.AeroDialog
 import com.example.aerokit.ui.components.AeroDivider
@@ -57,6 +58,9 @@ import com.example.aerokit.ui.components.AeroSectionHeader
 import com.example.aerokit.ui.components.AeroToolCard
 import com.example.aerokit.ui.components.AeroToolRow
 import com.example.aerokit.ui.components.AeroTopBar
+import com.example.aerokit.ui.components.CATALOG_GRID_COLUMNS
+import com.example.aerokit.ui.components.rememberActiveToolIds
+import com.example.aerokit.ui.components.resolveToolBadge
 import com.example.aerokit.ui.icons.AeroActionIcon
 import com.example.aerokit.ui.icons.AeroTool
 import com.example.aerokit.ui.icons.AeroToolIcon
@@ -77,14 +81,20 @@ fun FavoritesScreen(
 
     LaunchedEffect(context) {
         FavoritesRepository.ensureLoaded(context)
+        RecentToolsRepository.ensureLoaded(context)
     }
 
     val favoriteIds by FavoritesRepository.favoriteIdsFlow.collectAsStateWithLifecycle()
+    val recentEntries by RecentToolsRepository.entriesFlow.collectAsStateWithLifecycle()
+    val activeToolIds = rememberActiveToolIds()
+    val openCountByToolId = remember(recentEntries) {
+        recentEntries.associate { it.toolId to it.openCount }
+    }
     val favoriteTools = remember(favoriteIds) {
         favoriteIds.mapNotNull { ToolRegistry.toolById(it) }
     }
-    val categoryNamesById = remember {
-        ToolRegistry.categories.associate { it.id to it.name }
+    val favoriteRows = remember(favoriteTools) {
+        favoriteTools.chunked(CATALOG_GRID_COLUMNS)
     }
 
     if (showClearConfirm) {
@@ -175,19 +185,48 @@ fun FavoritesScreen(
                 )
             }
         } else {
-            items(
-                items = favoriteTools,
-                key = { "fav_card_${it.id}" }
-            ) { tool ->
-                val catName = categoryNamesById[tool.categoryId].orEmpty()
-                AeroToolCard(
-                    tool = tool,
-                    subtitle = if (catName.isNotBlank()) "$catName · ${tool.shortSubtitle}" else tool.shortSubtitle,
-                    isFavorite = true,
-                    onToggleFavorite = { FavoritesRepository.toggleFavorite(context, tool.id) },
-                    onClick = { onToolClick(tool) },
-                    modifier = Modifier.testTag("favorite_item_${tool.id}")
+            item(key = "favorites_section_header") {
+                AeroSectionHeader(
+                    title = "Pinned Tools",
+                    count = "${favoriteTools.size}",
+                    leadingIcon = AeroVectors.FavoritesFilled,
+                    showAccentDot = true,
+                    highlightCount = true
                 )
+            }
+            items(
+                items = favoriteRows,
+                key = { row -> "fav_row_${row.joinToString("_") { it.id }}" }
+            ) { rowTools ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    rowTools.forEach { tool ->
+                        val isActive = tool.id in activeToolIds
+                        val badge = resolveToolBadge(
+                            tool = tool,
+                            isFavorite = true,
+                            openCount = openCountByToolId[tool.id] ?: 0,
+                            isActive = isActive
+                        )
+                        AeroCatalogToolCard(
+                            tool = tool,
+                            isFavorite = true,
+                            isActive = isActive,
+                            onToggleFavorite = { FavoritesRepository.toggleFavorite(context, tool.id) },
+                            badge = badge,
+                            cardHeight = 138.dp,
+                            onClick = { onToolClick(tool) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("favorite_item_${tool.id}")
+                        )
+                    }
+                    repeat(CATALOG_GRID_COLUMNS - rowTools.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
             }
         }
     }

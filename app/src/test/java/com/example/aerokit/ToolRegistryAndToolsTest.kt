@@ -20,10 +20,11 @@ class ToolRegistryAndToolsTest {
             ToolRegistry.CATEGORY_PDF,
             ToolRegistry.CATEGORY_NETWORK,
             ToolRegistry.CATEGORY_PRODUCTIVITY,
+            ToolRegistry.CATEGORY_SENSORS,
             ToolRegistry.CATEGORY_DEVELOPER,
             ToolRegistry.CATEGORY_SYSTEM
         )
-        assertEquals(9, ToolRegistry.categories.size)
+        assertEquals(10, ToolRegistry.categories.size)
         expectedCategoryIds.forEach { id ->
             val cat = ToolRegistry.categoryById(id)
             assertNotNull("Category $id should exist", cat)
@@ -52,6 +53,16 @@ class ToolRegistryAndToolsTest {
         val productivityTools = ToolRegistry.toolsForCategory(ToolRegistry.CATEGORY_PRODUCTIVITY)
         assertTrue(productivityTools.any { it.id == "weather" })
         assertEquals(ToolRegistry.CATEGORY_PRODUCTIVITY, ToolRegistry.toolById("weather")?.categoryId)
+        assertEquals(
+            setOf("clock", "weather", "stopwatch", "countdown_timer", "pomodoro_timer", "calendar", "daily_tasks"),
+            productivityTools.map { it.id }.toSet()
+        )
+
+        val sensorTools = ToolRegistry.toolsForCategory(ToolRegistry.CATEGORY_SENSORS)
+        assertEquals(
+            setOf("compass", "bubble_level", "sound_meter", "light_meter", "magnetometer", "altimeter", "flashlight"),
+            sensorTools.map { it.id }.toSet()
+        )
 
         val systemTools = ToolRegistry.toolsForCategory(ToolRegistry.CATEGORY_SYSTEM)
         assertEquals(5, systemTools.size)
@@ -145,5 +156,61 @@ class ToolRegistryAndToolsTest {
         val queryExplore = ToolRegistry.exploreTools(query = "converter")
         val queryNames = queryExplore.map { it.name }
         assertEquals(queryNames.sortedBy { it.lowercase() }, queryNames)
+    }
+
+    @Test
+    fun testCatalogGridConstantsAndBadgeResolution() {
+        assertEquals(2, com.example.aerokit.ui.components.CATALOG_GRID_COLUMNS)
+        assertEquals(3, com.example.aerokit.ui.components.CATALOG_SECTION_PREVIEW_ROWS)
+        assertEquals(6, com.example.aerokit.ui.components.CATALOG_SECTION_PREVIEW_LIMIT)
+
+        val compass = ToolRegistry.toolById("compass")!!
+        val soundMeter = ToolRegistry.toolById("sound_meter")!!
+        val flashlight = ToolRegistry.toolById("flashlight")!!
+        val calc = ToolRegistry.toolById("basic_calculator")!!
+        val speedTest = ToolRegistry.toolById("speed_test")!!
+
+        // Active/running badge takes highest priority ahead of favorite, usage, and static capability badges
+        val activeBadge = com.example.aerokit.ui.components.resolveToolBadge(
+            tool = calc,
+            isFavorite = true,
+            openCount = 5,
+            isActive = true
+        )
+        assertEquals("ACTIVE", activeBadge.label)
+        assertTrue(activeBadge.highlighted)
+
+        val activeOverLiveBadge = com.example.aerokit.ui.components.resolveToolBadge(
+            tool = compass,
+            isFavorite = false,
+            openCount = 0,
+            isActive = true
+        )
+        assertEquals("ACTIVE", activeOverLiveBadge.label)
+        assertTrue(activeOverLiveBadge.highlighted)
+
+        // Favorite badge takes next priority
+        val pinnedBadge = com.example.aerokit.ui.components.resolveToolBadge(calc, isFavorite = true, openCount = 5)
+        assertEquals("PINNED", pinnedBadge.label)
+        assertTrue(pinnedBadge.highlighted)
+
+        // Repeat usage badge beats static capability/category badge
+        val usedBadge = com.example.aerokit.ui.components.resolveToolBadge(calc, isFavorite = false, openCount = 4)
+        assertEquals("4×", usedBadge.label)
+        assertTrue(usedBadge.highlighted)
+
+        // Hardware / live capability badges
+        assertEquals("LIVE", com.example.aerokit.ui.components.resolveToolBadge(compass).label)
+        assertEquals("MIC", com.example.aerokit.ui.components.resolveToolBadge(soundMeter).label)
+        assertEquals("CAM", com.example.aerokit.ui.components.resolveToolBadge(flashlight).label)
+
+        // Calm neutral category/network badges
+        val netBadge = com.example.aerokit.ui.components.resolveToolBadge(speedTest)
+        assertEquals("NET", netBadge.label)
+        assertFalse(netBadge.highlighted)
+
+        val calcBadge = com.example.aerokit.ui.components.resolveToolBadge(calc)
+        assertEquals("CALC", calcBadge.label)
+        assertFalse(calcBadge.highlighted)
     }
 }

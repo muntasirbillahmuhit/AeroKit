@@ -31,7 +31,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,7 +52,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.example.aerokit.ui.components.AeroCard
 import com.example.aerokit.ui.components.AeroDivider
-import com.example.aerokit.ui.components.AeroPrimaryButton
 import com.example.aerokit.ui.components.AeroSecondaryButton
 import com.example.aerokit.ui.components.AeroSlider
 import com.example.aerokit.ui.icons.AeroTool
@@ -119,7 +117,6 @@ fun LightMeterScreen(onBackClick: () -> Unit) {
     var sensorName by remember { mutableStateOf("Ambient Light Sensor") }
     var sensorMaxRange by remember { mutableFloatStateOf(0f) }
 
-    var isHeld by rememberSaveable { mutableStateOf(false) }
     var calibrationFactor by rememberSaveable { mutableFloatStateOf(1.0f) }
 
     var rawLux by remember { mutableFloatStateOf(0f) }
@@ -129,8 +126,6 @@ fun LightMeterScreen(onBackClick: () -> Unit) {
     var rawSumLux by remember { mutableDoubleStateOf(0.0) }
     var sampleCount by remember { mutableIntStateOf(0) }
     var rawHistory by remember { mutableStateOf<List<Float>>(emptyList()) }
-
-    val latestHeld by rememberUpdatedState(isHeld)
 
     DisposableEffect(context, lifecycleOwner) {
         val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
@@ -147,7 +142,6 @@ fun LightMeterScreen(onBackClick: () -> Unit) {
 
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
-                if (latestHeld) return
                 val reading = event.values.firstOrNull()?.coerceAtLeast(0f) ?: return
                 rawLux = reading
                 hasReading = true
@@ -267,16 +261,16 @@ fun LightMeterScreen(onBackClick: () -> Unit) {
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(palette.surfaceSecondary)
-                                    .border(1.dp, if (isHeld) palette.accent else palette.divider, RoundedCornerShape(8.dp))
+                                    .border(1.dp, if (isHighSunlight) palette.accent else palette.divider, RoundedCornerShape(8.dp))
                                     .padding(horizontal = 10.dp, vertical = 4.dp)
                             ) {
                                 Text(
-                                    text = if (isHeld) "HELD" else classification.label.uppercase(),
+                                    text = classification.label.uppercase(),
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = AeroMonoFontFamily,
                                         fontWeight = FontWeight.Bold
                                     ),
-                                    color = if (isHeld || isHighSunlight) palette.accent else palette.textPrimary
+                                    color = if (isHighSunlight) palette.accent else palette.textPrimary
                                 )
                             }
                         }
@@ -317,27 +311,13 @@ fun LightMeterScreen(onBackClick: () -> Unit) {
                             color = palette.textSecondary
                         )
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        AeroSecondaryButton(
+                            onClick = { resetSessionStats() },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("light_meter_reset_button")
                         ) {
-                            AeroPrimaryButton(
-                                onClick = { isHeld = !isHeld },
-                                useAccent = isHeld,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("light_meter_hold_button")
-                            ) {
-                                Text(if (isHeld) "Resume" else "Hold Reading")
-                            }
-                            AeroSecondaryButton(
-                                onClick = { resetSessionStats() },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("light_meter_reset_button")
-                            ) {
-                                Text("Reset Stats")
-                            }
+                            Text("Reset Stats")
                         }
                     }
                 }

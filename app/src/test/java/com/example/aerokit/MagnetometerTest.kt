@@ -19,11 +19,11 @@ class MagnetometerTest {
         val tool = ToolRegistry.toolById("magnetometer")
         assertNotNull(tool)
         assertEquals("Magnetometer", tool?.name)
-        assertEquals(ToolRegistry.CATEGORY_PRODUCTIVITY, tool?.categoryId)
+        assertEquals(ToolRegistry.CATEGORY_SENSORS, tool?.categoryId)
         assertEquals(AeroTool.MAGNETOMETER, tool?.icon)
         assertEquals(Screen.Magnetometer.route, tool?.route)
         assertEquals(Screen.Magnetometer.route, MainActivity.resolveSafeNavigationRoute(Screen.Magnetometer.route))
-        assertEquals(AeroTool.MAGNETOMETER, AeroTool.resolveForName("Magnetometer", ToolRegistry.CATEGORY_PRODUCTIVITY))
+        assertEquals(AeroTool.MAGNETOMETER, AeroTool.resolveForName("Magnetometer", ToolRegistry.CATEGORY_SENSORS))
 
         assertTrue(ToolRegistry.searchTools("magnet").any { it.id == "magnetometer" })
         assertTrue(ToolRegistry.searchTools("emf").any { it.id == "magnetometer" })
