@@ -132,6 +132,13 @@ fun QrScannerScreen(onBackClick: () -> Unit) {
 
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     val activity = remember(context) { context.findActivity() }
+    val permissionNavigator = com.example.aerokit.ui.components.LocalPermissionNavigator.current
+    val hasCameraHardware = remember(context) {
+        com.example.aerokit.permissions.SmartPermissionManager.isHardwareAvailable(
+            context,
+            com.example.aerokit.permissions.SmartPermissionManager.qrScannerRequirement
+        )
+    }
 
     var cameraSnapshot by remember {
         mutableStateOf(
@@ -317,7 +324,26 @@ fun QrScannerScreen(onBackClick: () -> Unit) {
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        if (!hasCameraPermission) {
+                        if (!hasCameraHardware) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "Camera Hardware Unavailable",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.textPrimary
+                                )
+                                Text(
+                                    text = "This device has no available camera. Use 'Scan from Photo' below to decode QR or barcode images.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.textSecondary
+                                )
+                            }
+                        } else if (!hasCameraPermission) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -331,14 +357,22 @@ fun QrScannerScreen(onBackClick: () -> Unit) {
                                     color = palette.textPrimary
                                 )
                                 Text(
-                                    text = "Grant camera permission to scan QR codes and 1D/2D barcodes in real time, or pick an image from your gallery.",
+                                    text = "Allow camera access to scan QR codes and 1D/2D barcodes in real time, or pick an image from your gallery.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.textSecondary
                                 )
                                 val openSettingsInstead = cameraSnapshot.isPermanentlyDenied
                                 AeroPrimaryButton(
                                     onClick = {
-                                        if (openSettingsInstead) {
+                                        if (permissionNavigator != null) {
+                                            permissionNavigator.requestRequirement(
+                                                com.example.aerokit.permissions.SmartPermissionManager.qrScannerRequirement
+                                            ) {
+                                                cameraError = null
+                                                statusNotice = null
+                                                hasCameraPermission = true
+                                            }
+                                        } else if (openSettingsInstead) {
                                             com.example.aerokit.permissions.SmartPermissionManager.openAppSettings(context)
                                         } else {
                                             cameraPermissionLauncher.launch(Manifest.permission.CAMERA)

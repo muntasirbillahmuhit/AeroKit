@@ -156,6 +156,13 @@ fun SoundMeterScreen(onBackClick: () -> Unit) {
     var retryCounter by remember { mutableIntStateOf(0) }
 
     val activity = remember(context) { context.findHostActivity() }
+    val permissionNavigator = com.example.aerokit.ui.components.LocalPermissionNavigator.current
+    val hasMicHardware = remember(context) {
+        com.example.aerokit.permissions.SmartPermissionManager.isHardwareAvailable(
+            context,
+            com.example.aerokit.permissions.SmartPermissionManager.soundMeterRequirement
+        )
+    }
     var micSnapshot by remember {
         mutableStateOf(
             com.example.aerokit.permissions.SmartPermissionManager.evaluateSnapshot(
@@ -341,7 +348,32 @@ fun SoundMeterScreen(onBackClick: () -> Unit) {
         tool = AeroTool.SOUND_METER,
         onBackClick = onBackClick
     ) {
-        if (!hasMicPermission) {
+        if (!hasMicHardware) {
+            item {
+                AeroCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 18.dp,
+                    contentPadding = PaddingValues(20.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "Microphone Unavailable",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = palette.textPrimary
+                        )
+                        Text(
+                            text = "This device does not report an available microphone for live decibel measurements.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.textSecondary
+                        )
+                    }
+                }
+            }
+        } else if (!hasMicPermission) {
             item {
                 AeroCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -366,7 +398,15 @@ fun SoundMeterScreen(onBackClick: () -> Unit) {
                         val openSettingsInstead = micSnapshot.isPermanentlyDenied
                         AeroPrimaryButton(
                             onClick = {
-                                if (openSettingsInstead) {
+                                if (permissionNavigator != null) {
+                                    permissionNavigator.requestRequirement(
+                                        com.example.aerokit.permissions.SmartPermissionManager.soundMeterRequirement
+                                    ) {
+                                        audioError = null
+                                        hasMicPermission = true
+                                        isListening = true
+                                    }
+                                } else if (openSettingsInstead) {
                                     com.example.aerokit.permissions.SmartPermissionManager.openAppSettings(context)
                                 } else {
                                     micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)

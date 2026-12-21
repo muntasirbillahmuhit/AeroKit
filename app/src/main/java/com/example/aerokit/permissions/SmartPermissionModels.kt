@@ -1,15 +1,13 @@
 package com.example.aerokit.permissions
 
 import androidx.compose.runtime.Immutable
-import com.example.aerokit.data.AeroToolItem
 
 /**
- * Persisted user decision state for a permission group.
+ * Persisted user decision state for a runtime permission group.
  */
 enum class PermissionDecision(val storageKey: String) {
     NOT_ASKED("not_asked"),
     ALLOWED("allowed"),
-    NOT_NOW("not_now"),
     DENIED("denied"),
     PERMANENTLY_DENIED("permanently_denied");
 
@@ -57,11 +55,8 @@ data class AeroPermissionRequirement(
     val title: String,
     val toolDisplayName: String,
     val iconType: PermissionIconType,
-    val reasonSummary: String,
-    val privacyNote: String,
     val permissionLabels: List<String>,
     val isOptional: Boolean = false,
-    val optionalFallbackLabel: String? = null,
     val minSdkForRuntime: Int = 23,
     val resolvePermissions: (sdkInt: Int) -> List<String>,
     val isSatisfiedBy: (grantedPermissions: Set<String>, sdkInt: Int) -> Boolean = { granted, sdkInt ->
@@ -96,30 +91,4 @@ data class PermissionSnapshot(
             AeroPermissionStatus.DENIED_RETRYABLE -> "DENIED"
             AeroPermissionStatus.PERMANENTLY_DENIED -> "SETTINGS"
         }
-}
-
-sealed interface PermissionDialogState {
-    data object Hidden : PermissionDialogState
-
-    data class NotificationIntro(
-        val snapshot: PermissionSnapshot
-    ) : PermissionDialogState
-
-    data class NotificationDeniedNotice(
-        val snapshot: PermissionSnapshot,
-        val isPermanentlyDenied: Boolean
-    ) : PermissionDialogState
-
-    data class ToolRationale(
-        val tool: AeroToolItem,
-        val targetRoute: String,
-        val snapshot: PermissionSnapshot
-    ) : PermissionDialogState
-
-    data class ToolDenied(
-        val tool: AeroToolItem,
-        val targetRoute: String,
-        val snapshot: PermissionSnapshot,
-        val isPermanentlyDenied: Boolean
-    ) : PermissionDialogState
 }

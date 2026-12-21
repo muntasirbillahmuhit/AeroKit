@@ -375,6 +375,29 @@ private fun CountdownTimerContent(
         canScheduleExactAlarms = TimerAlarmNotifier.canScheduleExactAlarms(context)
     }
 
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            com.example.aerokit.permissions.SmartPermissionManager.shouldAutoRequestOnFirstUse(
+                context = context,
+                requirement = com.example.aerokit.permissions.SmartPermissionManager.notificationRequirement,
+                activity = activity
+            )
+        ) {
+            if (com.example.aerokit.permissions.SmartPermissionManager.tryBeginRequest(
+                    com.example.aerokit.permissions.SmartPermissionManager.KEY_NOTIFICATIONS
+                )
+            ) {
+                runCatching {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }.onFailure {
+                    com.example.aerokit.permissions.SmartPermissionManager.endRequest(
+                        com.example.aerokit.permissions.SmartPermissionManager.KEY_NOTIFICATIONS
+                    )
+                }
+            }
+        }
+    }
+
     LaunchedEffect(countdownState.isRunning) {
         while (countdownState.isRunning) {
             val now = SystemClock.elapsedRealtime()

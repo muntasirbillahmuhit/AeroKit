@@ -40,18 +40,47 @@ class SmartPermissionManagerTest {
     }
 
     @Test
-    fun scenario01_freshInstallShowsNotificationIntroOnlyOnApi33Plus() {
-        // API 34 (Android 14) with POST_NOTIFICATIONS denied -> should show intro
-        assertTrue(SmartPermissionManager.shouldShowNotificationIntro(context, sdkInt = 34))
-        // API 33 (Android 13) -> should show intro
-        assertTrue(SmartPermissionManager.shouldShowNotificationIntro(context, sdkInt = 33))
-        // API 32 (Android 12L) and below -> must NEVER prompt runtime notification permission
-        assertFalse(SmartPermissionManager.shouldShowNotificationIntro(context, sdkInt = 32))
-        assertFalse(SmartPermissionManager.shouldShowNotificationIntro(context, sdkInt = 24))
+    fun firstUseNotificationAutoRequestRunsOnlyOnApi33Plus() {
+        assertTrue(
+            SmartPermissionManager.shouldAutoRequestOnFirstUse(
+                context = context,
+                requirement = SmartPermissionManager.notificationRequirement,
+                sdkInt = 34,
+                hardwareAvailableOverride = true,
+                rationaleProvider = { false }
+            )
+        )
+        assertTrue(
+            SmartPermissionManager.shouldAutoRequestOnFirstUse(
+                context = context,
+                requirement = SmartPermissionManager.notificationRequirement,
+                sdkInt = 33,
+                hardwareAvailableOverride = true,
+                rationaleProvider = { false }
+            )
+        )
+        assertFalse(
+            SmartPermissionManager.shouldAutoRequestOnFirstUse(
+                context = context,
+                requirement = SmartPermissionManager.notificationRequirement,
+                sdkInt = 32,
+                hardwareAvailableOverride = true,
+                rationaleProvider = { false }
+            )
+        )
+        assertFalse(
+            SmartPermissionManager.shouldAutoRequestOnFirstUse(
+                context = context,
+                requirement = SmartPermissionManager.notificationRequirement,
+                sdkInt = 24,
+                hardwareAvailableOverride = true,
+                rationaleProvider = { false }
+            )
+        )
     }
 
     @Test
-    fun scenario02_notificationGrantedMarksHandledAndNeverPromptsAgain() {
+    fun notificationGrantedNeverAutoRequestsAgain() {
         val result = SmartPermissionManager.recordPermissionResult(
             context = context,
             requirement = SmartPermissionManager.notificationRequirement,
@@ -61,24 +90,75 @@ class SmartPermissionManagerTest {
         )
         assertEquals(AeroPermissionStatus.GRANTED, result.status)
         assertTrue(result.isGrantedOrNotRequired)
-        assertTrue(SmartPermissionManager.hasCompletedNotificationIntro(context))
-        assertFalse(SmartPermissionManager.shouldShowNotificationIntro(context, sdkInt = 34))
+        assertFalse(
+            SmartPermissionManager.shouldAutoRequestOnFirstUse(
+                context = context,
+                requirement = SmartPermissionManager.notificationRequirement,
+                sdkInt = 34,
+                hardwareAvailableOverride = true,
+                rationaleProvider = { false }
+            )
+        )
     }
 
     @Test
-    fun scenario03_notificationNotNowOrDeniedDoesNotRepeatIntro() {
-        SmartPermissionManager.markNotificationIntroHandled(context, PermissionDecision.NOT_NOW)
-        assertTrue(SmartPermissionManager.hasCompletedNotificationIntro(context))
-        assertFalse(SmartPermissionManager.shouldShowNotificationIntro(context, sdkInt = 34))
+    fun deniedPermissionIsRespectedAcrossRestartAndNeverRePromptsAutomatically() {
+        val qrReq = SmartPermissionManager.qrScannerRequirement
+        val denied = SmartPermissionManager.recordPermissionResult(
+            context = context,
+            requirement = qrReq,
+            results = mapOf(Manifest.permission.CAMERA to false),
+            sdkInt = 34,
+            rationaleProvider = { true }
+        )
+        assertEquals(AeroPermissionStatus.DENIED_RETRYABLE, denied.status)
+        assertFalse(
+            SmartPermissionManager.shouldAutoRequestOnFirstUse(
+                context = context,
+                requirement = qrReq,
+                sdkInt = 34,
+                hardwareAvailableOverride = true,
+                rationaleProvider = { true }
+            )
+        )
 
-        // Verify persistence across simulated process restart
+        // Simulate app process restart
         SmartPermissionManager.resetForTest(context = null)
-        assertTrue(SmartPermissionManager.hasCompletedNotificationIntro(context))
-        assertFalse(SmartPermissionManager.shouldShowNotificationIntro(context, sdkInt = 34))
+        assertFalse(
+            SmartPermissionManager.shouldAutoRequestOnFirstUse(
+                context = context,
+                requirement = qrReq,
+                sdkInt = 34,
+                hardwareAvailableOverride = true,
+                rationaleProvider = { true }
+            )
+        )
     }
 
     @Test
-    fun scenario04_firstTimeCameraToolRequiresCameraWhileFlashlightAndCompassDoNot() {
+    fun unavailableHardwareSkipsPermissionAutoRequest() {
+        assertFalse(
+            SmartPermissionManager.shouldAutoRequestOnFirstUse(
+                context = context,
+                requirement = SmartPermissionManager.qrScannerRequirement,
+                sdkInt = 34,
+                hardwareAvailableOverride = false,
+                rationaleProvider = { false }
+            )
+        )
+        assertFalse(
+            SmartPermissionManager.shouldAutoRequestOnFirstUse(
+                context = context,
+                requirement = SmartPermissionManager.soundMeterRequirement,
+                sdkInt = 34,
+                hardwareAvailableOverride = false,
+                rationaleProvider = { false }
+            )
+        )
+    }
+
+    @Test
+    fun cameraToolRequiresCameraWhileFlashlightAndCompassDoNot() {
         val qrReq = SmartPermissionManager.requirementForTool("qr_scanner")
         assertNotNull(qrReq)
         assertEquals(listOf(Manifest.permission.CAMERA), qrReq!!.resolvePermissions(34))
@@ -97,7 +177,7 @@ class SmartPermissionManagerTest {
     }
 
     @Test
-    fun scenario05_and_11_multiPermissionWifiAnalyzerResolvesPerAndroidVersion() {
+    fun multiPermissionWifiAnalyzerResolvesPerAndroidVersion() {
         val wifiReq = SmartPermissionManager.requirementForTool("wifi_analyzer")
         assertNotNull(wifiReq)
 
@@ -152,7 +232,7 @@ class SmartPermissionManagerTest {
     }
 
     @Test
-    fun scenario06_and_10_grantedToolOpensImmediatelyOnReopen() {
+    fun grantedToolOpensImmediatelyWithoutPrompting() {
         shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
         val micReq = SmartPermissionManager.soundMeterRequirement
 
@@ -160,13 +240,21 @@ class SmartPermissionManagerTest {
         assertEquals(AeroPermissionStatus.GRANTED, snap.status)
         assertTrue(snap.isGrantedOrNotRequired)
         assertTrue(snap.missingPermissions.isEmpty())
+        assertFalse(
+            SmartPermissionManager.shouldAutoRequestOnFirstUse(
+                context = context,
+                requirement = micReq,
+                sdkInt = 34,
+                hardwareAvailableOverride = true,
+                rationaleProvider = { false }
+            )
+        )
     }
 
     @Test
-    fun scenario07_and_08_firstDenialIsRetryableAndRepeatedDenialBecomesPermanent() {
+    fun firstDenialIsRetryableAndRepeatedDenialBecomesPermanent() {
         val micReq = SmartPermissionManager.soundMeterRequirement
 
-        // First denial where Android still shows rationale
         val firstDenial = SmartPermissionManager.recordPermissionResult(
             context = context,
             requirement = micReq,
@@ -178,7 +266,6 @@ class SmartPermissionManagerTest {
         assertFalse(firstDenial.isPermanentlyDenied)
         assertEquals(1, firstDenial.denialCount)
 
-        // Second denial where Android suppresses dialog (shouldShowRationale == false)
         val permanent = SmartPermissionManager.recordPermissionResult(
             context = context,
             requirement = micReq,
@@ -190,14 +277,13 @@ class SmartPermissionManagerTest {
         assertTrue(permanent.isPermanentlyDenied)
         assertEquals(2, permanent.denialCount)
 
-        // App settings intent points directly to AeroKit's package
         val settingsIntent = SmartPermissionManager.createAppSettingsIntent(context)
         assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, settingsIntent.action)
         assertEquals("package:${context.packageName}", settingsIntent.dataString)
     }
 
     @Test
-    fun scenario09_externallyRevokedPermissionIsDetectedGracefully() {
+    fun externallyRevokedPermissionIsDetectedGracefully() {
         val qrReq = SmartPermissionManager.qrScannerRequirement
         shadowOf(app).grantPermissions(Manifest.permission.CAMERA)
         SmartPermissionManager.recordPermissionResult(
@@ -209,7 +295,6 @@ class SmartPermissionManagerTest {
         )
         assertEquals(AeroPermissionStatus.GRANTED, SmartPermissionManager.evaluateSnapshot(context, qrReq, sdkInt = 34).status)
 
-        // Simulate user revoking Camera in Android Settings
         shadowOf(app).denyPermissions(Manifest.permission.CAMERA)
         val revokedSnap = SmartPermissionManager.evaluateSnapshot(
             context = context,
@@ -223,7 +308,7 @@ class SmartPermissionManagerTest {
     }
 
     @Test
-    fun scenario12_belowApi33NotificationIsNotRequiredAndDuplicateRequestsAreBlocked() {
+    fun belowApi33NotificationIsNotRequiredAndDuplicateRequestsAreBlocked() {
         val api32Snap = SmartPermissionManager.evaluateSnapshot(
             context = context,
             requirement = SmartPermissionManager.notificationRequirement,
@@ -233,10 +318,18 @@ class SmartPermissionManagerTest {
         assertTrue(api32Snap.isGrantedOrNotRequired)
         assertEquals("SYSTEM", api32Snap.statusBadgeLabel)
 
-        // Duplicate request guard prevents overlapping native system dialogs
         assertTrue(SmartPermissionManager.tryBeginRequest("qr_scanner"))
         assertFalse(SmartPermissionManager.tryBeginRequest("sound_meter"))
         assertTrue(SmartPermissionManager.isRequestInFlight())
+        assertFalse(
+            SmartPermissionManager.shouldAutoRequestOnFirstUse(
+                context = context,
+                requirement = SmartPermissionManager.qrScannerRequirement,
+                sdkInt = 34,
+                hardwareAvailableOverride = true,
+                rationaleProvider = { false }
+            )
+        )
         SmartPermissionManager.endRequest("qr_scanner")
         assertFalse(SmartPermissionManager.isRequestInFlight())
         assertTrue(SmartPermissionManager.tryBeginRequest("sound_meter"))

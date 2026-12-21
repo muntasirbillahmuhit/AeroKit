@@ -1,10 +1,8 @@
 package com.example.aerokit.permissions
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -21,16 +19,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONObject
 
 /**
- * Centralized, persistent, Android-version-aware permission manager for AeroKit.
+ * Centralized runtime permission manager for AeroKit.
  *
- * Maps tools to only the runtime permissions they genuinely require, stores first-time
- * prompt/decision state in SharedPreferences, detects external revocations dynamically,
- * and prevents duplicate in-flight native permission requests.
+ * Uses official Android runtime permission APIs directly with zero custom pre-permission popups.
+ * - Maps permission-dependent tools to their genuinely required, version-aware permissions.
+ * - Checks hardware availability before prompting so unsupported devices fail gracefully.
+ * - Tracks granted, denied-retryable, permanently denied, and externally revoked states.
+ * - Guards against duplicate overlapping native system permission dialogs.
  */
 object SmartPermissionManager {
-
     private const val PREFS_NAME = "aerokit_permission_prefs"
-    private const val KEY_NOTIFICATION_INTRO_HANDLED = "notification_intro_handled"
     private const val KEY_RECORDS_JSON = "permission_records_json"
 
     const val KEY_NOTIFICATIONS = "notifications"
@@ -38,17 +36,13 @@ object SmartPermissionManager {
     const val TOOL_ID_SOUND_METER = "sound_meter"
     const val TOOL_ID_WIFI_ANALYZER = "wifi_analyzer"
 
-    @SuppressLint("InlinedApi")
     val notificationRequirement = AeroPermissionRequirement(
         id = KEY_NOTIFICATIONS,
-        title = "Stay Informed with Timer Alerts",
-        toolDisplayName = "Notifications",
+        title = "Notifications",
+        toolDisplayName = "Timer & Focus Alerts",
         iconType = PermissionIconType.NOTIFICATIONS,
-        reasonSummary = "AeroKit uses notifications to alert you when countdown timers finish in the background. We never send marketing or promotional alerts.",
-        privacyNote = "Optional · All alerts are generated locally on your device.",
         permissionLabels = listOf("POST_NOTIFICATIONS"),
         isOptional = true,
-        optionalFallbackLabel = "Not Now",
         minSdkForRuntime = Build.VERSION_CODES.TIRAMISU,
         resolvePermissions = { sdkInt ->
             if (sdkInt >= Build.VERSION_CODES.TIRAMISU) {
@@ -61,24 +55,19 @@ object SmartPermissionManager {
 
     val qrScannerRequirement = AeroPermissionRequirement(
         id = TOOL_ID_QR_SCANNER,
-        title = "Camera Access",
-        toolDisplayName = "QR Scanner & Studio",
+        title = "Camera",
+        toolDisplayName = "QR Scanner",
         iconType = PermissionIconType.CAMERA,
-        reasonSummary = "QR Scanner needs camera access to scan QR codes and barcodes in real time. Camera frames are decoded locally on your device.",
-        privacyNote = "Photos are never uploaded. You can also scan from gallery images or generate codes without camera access.",
         permissionLabels = listOf("CAMERA"),
         isOptional = true,
-        optionalFallbackLabel = "Use Without Camera",
         resolvePermissions = { listOf(Manifest.permission.CAMERA) }
     )
 
     val soundMeterRequirement = AeroPermissionRequirement(
         id = TOOL_ID_SOUND_METER,
-        title = "Microphone Access",
+        title = "Microphone",
         toolDisplayName = "Sound Meter",
         iconType = PermissionIconType.MICROPHONE,
-        reasonSummary = "Sound Meter needs microphone access to measure live ambient noise levels in decibels (dB).",
-        privacyNote = "Audio is processed in real time in memory and is never recorded, saved, or transmitted.",
         permissionLabels = listOf("RECORD_AUDIO"),
         isOptional = false,
         resolvePermissions = { listOf(Manifest.permission.RECORD_AUDIO) }
@@ -86,19 +75,15 @@ object SmartPermissionManager {
 
     val wifiAnalyzerRequirement = AeroPermissionRequirement(
         id = TOOL_ID_WIFI_ANALYZER,
-        title = "Wi-Fi & Location Access",
+        title = "Wi-Fi & Location",
         toolDisplayName = "Wi-Fi Analyzer",
         iconType = PermissionIconType.WIFI_LOCATION,
-        reasonSummary = "Android requires Nearby Wi-Fi and Location permissions to scan nearby access points and display your connected SSID, BSSID, and channel details.",
-        privacyNote = "AeroKit never tracks, logs, or uploads your physical location.",
         permissionLabels = listOf("NEARBY WI-FI (13+)", "FINE LOCATION", "COARSE LOCATION"),
         isOptional = true,
-        optionalFallbackLabel = "Open Limited View",
         resolvePermissions = { sdkInt ->
             NetworkDiagnosticsRepository.requiredWifiPermissions(sdkInt).toList()
         },
         isSatisfiedBy = { granted, sdkInt ->
-            // Require Fine Location + Nearby Wi-Fi (on 13+) for full SSID/BSSID & scanning telemetry.
             if (sdkInt >= Build.VERSION_CODES.TIRAMISU) {
                 Manifest.permission.NEARBY_WIFI_DEVICES in granted &&
                     Manifest.permission.ACCESS_FINE_LOCATION in granted
@@ -110,9 +95,8 @@ object SmartPermissionManager {
 
     /**
      * Authoritative mapping from tool IDs to their genuinely required runtime permissions.
-     * Tools not present here (e.g., Compass, Flashlight via CameraManager.setTorchMode,
-     * Vibration Meter, Device Info, Image/PDF tools using Photo Picker / SAF) require zero
-     * runtime permissions.
+     * Tools not listed here (Flashlight via CameraManager.setTorchMode, Compass, Vibration Meter,
+     * Device Info, Image/PDF pickers via Photo Picker/SAF, etc.) require zero runtime permissions.
      */
     private val toolRequirementsMap: Map<String, AeroPermissionRequirement> = mapOf(
         TOOL_ID_QR_SCANNER to qrScannerRequirement,
@@ -125,9 +109,6 @@ object SmartPermissionManager {
     private var loaded = false
     @Volatile
     private var inFlightRequestKey: String? = null
-
-    private val _notificationIntroHandledFlow = MutableStateFlow(false)
-    val notificationIntroHandledFlow: StateFlow<Boolean> = _notificationIntroHandledFlow.asStateFlow()
 
     private val _recordsFlow = MutableStateFlow<Map<String, PersistedPermissionRecord>>(emptyMap())
     val recordsFlow: StateFlow<Map<String, PersistedPermissionRecord>> = _recordsFlow.asStateFlow()
@@ -152,54 +133,32 @@ object SmartPermissionManager {
         return tool to req
     }
 
+    /**
+     * Checks whether the device has the underlying hardware required for a permission-gated tool.
+     * Prevents unnecessary system prompts on devices without a camera, microphone, or Wi-Fi radio.
+     */
+    fun isHardwareAvailable(
+        context: Context,
+        requirement: AeroPermissionRequirement
+    ): Boolean {
+        val pm = context.packageManager ?: return false
+        return when (requirement.id) {
+            TOOL_ID_QR_SCANNER -> pm.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
+            TOOL_ID_SOUND_METER -> pm.hasSystemFeature(PackageManager.FEATURE_MICROPHONE)
+            TOOL_ID_WIFI_ANALYZER -> pm.hasSystemFeature(PackageManager.FEATURE_WIFI)
+            else -> true
+        }
+    }
+
     fun ensureLoaded(context: Context) {
         if (loaded) return
         synchronized(lock) {
             if (loaded) return
             val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            val introHandled = prefs.getBoolean(KEY_NOTIFICATION_INTRO_HANDLED, false)
             val records = parseRecords(prefs.getString(KEY_RECORDS_JSON, null))
-            _notificationIntroHandledFlow.value = introHandled
             _recordsFlow.value = records
             loaded = true
         }
-    }
-
-    fun hasCompletedNotificationIntro(context: Context): Boolean {
-        ensureLoaded(context)
-        return _notificationIntroHandledFlow.value
-    }
-
-    fun markNotificationIntroHandled(
-        context: Context,
-        decision: PermissionDecision = PermissionDecision.NOT_NOW
-    ) {
-        ensureLoaded(context)
-        synchronized(lock) {
-            _notificationIntroHandledFlow.value = true
-            val current = _recordsFlow.value.toMutableMap()
-            val prev = current[KEY_NOTIFICATIONS] ?: PersistedPermissionRecord(KEY_NOTIFICATIONS)
-            current[KEY_NOTIFICATIONS] = prev.copy(
-                hasBeenPrompted = prev.hasBeenPrompted || decision != PermissionDecision.NOT_NOW,
-                lastDecision = decision,
-                lastUpdatedMillis = System.currentTimeMillis()
-            )
-            _recordsFlow.value = current
-            persistLocked(context, introHandled = true, records = current)
-            _refreshVersionFlow.value = _refreshVersionFlow.value + 1L
-        }
-    }
-
-    fun shouldShowNotificationIntro(
-        context: Context,
-        sdkInt: Int = Build.VERSION.SDK_INT
-    ): Boolean {
-        ensureLoaded(context)
-        // Never prompt runtime notification permission below Android 13 (API 33).
-        if (sdkInt < Build.VERSION_CODES.TIRAMISU) return false
-        if (_notificationIntroHandledFlow.value) return false
-        val granted = isPermissionGranted(context, Manifest.permission.POST_NOTIFICATIONS)
-        return !granted
     }
 
     fun getRecord(context: Context, key: String): PersistedPermissionRecord {
@@ -209,6 +168,35 @@ object SmartPermissionManager {
 
     fun isPermissionGranted(context: Context, permission: String): Boolean =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+
+    /**
+     * Returns true ONLY when AeroKit should automatically launch the native Android permission
+     * dialog directly as the user opens/uses a feature for the first time:
+     * - Hardware is available on this device.
+     * - Permission is required on this Android SDK version and not yet granted.
+     * - User has never been prompted for it before (respects prior denials without nagging).
+     * - No other permission dialog is currently in flight.
+     */
+    fun shouldAutoRequestOnFirstUse(
+        context: Context,
+        requirement: AeroPermissionRequirement,
+        activity: Activity? = context.findActivity(),
+        sdkInt: Int = Build.VERSION.SDK_INT,
+        hardwareAvailableOverride: Boolean? = null,
+        rationaleProvider: ((String) -> Boolean)? = null
+    ): Boolean {
+        val hwAvailable = hardwareAvailableOverride ?: isHardwareAvailable(context, requirement)
+        if (!hwAvailable) return false
+        if (isRequestInFlight()) return false
+        val snapshot = evaluateSnapshot(
+            context = context,
+            requirement = requirement,
+            activity = activity,
+            sdkInt = sdkInt,
+            rationaleProvider = rationaleProvider
+        )
+        return snapshot.status == AeroPermissionStatus.NOT_REQUESTED
+    }
 
     fun evaluateSnapshot(
         context: Context,
@@ -306,8 +294,7 @@ object SmartPermissionManager {
     }
 
     /**
-     * Prevents duplicate native permission dialogs from stacking on rapid double-taps.
-     * Returns true if the caller acquired the lock to launch the system request.
+     * Prevents duplicate native permission dialogs from stacking on rapid taps.
      */
     fun tryBeginRequest(key: String): Boolean {
         synchronized(lock) {
@@ -383,10 +370,8 @@ object SmartPermissionManager {
                 lastUpdatedMillis = System.currentTimeMillis()
             )
             current[requirement.id] = next
-            val introHandled = _notificationIntroHandledFlow.value || requirement.id == KEY_NOTIFICATIONS
-            _notificationIntroHandledFlow.value = introHandled
             _recordsFlow.value = current
-            persistLocked(context, introHandled = introHandled, records = current)
+            persistLocked(context, records = current)
             _refreshVersionFlow.value = _refreshVersionFlow.value + 1L
             next
         }
@@ -413,7 +398,6 @@ object SmartPermissionManager {
 
     /**
      * Synchronizes persisted records when returning from Android Settings or on app resume.
-     * Detects both external grants and external revocations.
      */
     fun refreshSnapshots(
         context: Context,
@@ -441,7 +425,7 @@ object SmartPermissionManager {
             }
             if (changed) {
                 _recordsFlow.value = current
-                persistLocked(context, _notificationIntroHandledFlow.value, current)
+                persistLocked(context, current)
             }
             _refreshVersionFlow.value = _refreshVersionFlow.value + 1L
         }
@@ -469,7 +453,6 @@ object SmartPermissionManager {
 
     private fun persistLocked(
         context: Context,
-        introHandled: Boolean,
         records: Map<String, PersistedPermissionRecord>
     ) {
         val root = JSONObject()
@@ -487,7 +470,6 @@ object SmartPermissionManager {
         context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putBoolean(KEY_NOTIFICATION_INTRO_HANDLED, introHandled)
             .putString(KEY_RECORDS_JSON, root.toString())
             .apply()
     }
@@ -520,7 +502,6 @@ object SmartPermissionManager {
         synchronized(lock) {
             loaded = false
             inFlightRequestKey = null
-            _notificationIntroHandledFlow.value = false
             _recordsFlow.value = emptyMap()
             _refreshVersionFlow.value = 0L
             context?.applicationContext

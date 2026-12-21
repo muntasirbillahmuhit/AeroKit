@@ -74,6 +74,7 @@ fun WifiAnalyzerScreen(onBackClick: () -> Unit) {
     var scanNoticeIsError by remember { mutableStateOf(false) }
 
     val activity = remember(context) { context.findHostActivity() }
+    val permissionNavigator = com.example.aerokit.ui.components.LocalPermissionNavigator.current
     var wifiPermSnapshot by remember {
         mutableStateOf(
             com.example.aerokit.permissions.SmartPermissionManager.evaluateSnapshot(
@@ -194,7 +195,15 @@ fun WifiAnalyzerScreen(onBackClick: () -> Unit) {
                 scanNoticeIsError = scanNoticeIsError,
                 openSettingsInstead = wifiPermSnapshot.isPermanentlyDenied,
                 onRequestPermissions = {
-                    if (wifiPermSnapshot.isPermanentlyDenied) {
+                    if (permissionNavigator != null) {
+                        permissionNavigator.requestRequirement(
+                            com.example.aerokit.permissions.SmartPermissionManager.wifiAnalyzerRequirement
+                        ) {
+                            snapshot = NetworkDiagnosticsRepository.readWifiAnalyzerSnapshot(context, lastScanTime)
+                            scanNotice = null
+                            scanNoticeIsError = false
+                        }
+                    } else if (wifiPermSnapshot.isPermanentlyDenied) {
                         com.example.aerokit.permissions.SmartPermissionManager.openAppSettings(context)
                     } else {
                         permissionLauncher.launch(NetworkDiagnosticsRepository.requiredWifiPermissions())

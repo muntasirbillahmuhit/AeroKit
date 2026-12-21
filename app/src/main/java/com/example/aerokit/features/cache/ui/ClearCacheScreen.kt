@@ -142,48 +142,6 @@ fun ClearCacheScreen(
         }
     }
 
-    if (uiState.showOverlayDisclosure) {
-        AeroDialog(onDismissRequest = { viewModel.setShowOverlayDisclosure(false) }) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Display Over Other Apps",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = palette.textPrimary
-                )
-                Text(
-                    text = "The optional Floating Dock requires Android's overlay permission solely to display a small draggable CACHE shortcut pill. You can disable it anytime from this screen.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.textSecondary
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    AeroSecondaryButton(
-                        onClick = { viewModel.setShowOverlayDisclosure(false) },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Cancel")
-                    }
-                    AeroPrimaryButton(
-                        onClick = {
-                            viewModel.setShowOverlayDisclosure(false)
-                            launchSettingsSafely(
-                                CacheAnalysisRepository.buildOverlayPermissionIntent(context),
-                                "Unable to open Overlay Permission settings on this device."
-                            )
-                        },
-                        useAccent = true,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Allow Overlay")
-                    }
-                }
-            }
-        }
-    }
-
     if (showClearHistoryConfirm) {
         AeroDialog(onDismissRequest = { showClearHistoryConfirm = false }) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -52,8 +52,7 @@ data class ClearCacheUiState(
     val progress: CleaningProgressState = CleaningProgressState(),
     val noticeMessage: String? = null,
     val noticeIsError: Boolean = false,
-    val showAccessibilityDisclosure: Boolean = false,
-    val showOverlayDisclosure: Boolean = false
+    val showAccessibilityDisclosure: Boolean = false
 ) {
     val selectedApps: List<AppCacheItem> get() = apps.filter { it.isSelected }
     val selectedCount: Int get() = apps.count { it.isSelected }
@@ -118,10 +117,6 @@ class ClearCacheViewModel(application: Application) : AndroidViewModel(applicati
 
     fun setShowAccessibilityDisclosure(visible: Boolean) {
         _uiState.update { it.copy(showAccessibilityDisclosure = visible) }
-    }
-
-    fun setShowOverlayDisclosure(visible: Boolean) {
-        _uiState.update { it.copy(showOverlayDisclosure = visible) }
     }
 
     fun analyzeCache(context: Context) {
@@ -206,7 +201,15 @@ class ClearCacheViewModel(application: Application) : AndroidViewModel(applicati
         if (enable) {
             val perms = CacheAnalysisRepository.checkPermissions(appCtx)
             if (!perms.hasOverlayPermission) {
-                _uiState.update { it.copy(showOverlayDisclosure = true) }
+                val opened = runCatching {
+                    val intent = CacheAnalysisRepository.buildOverlayPermissionIntent(appCtx).apply {
+                        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    appCtx.startActivity(intent)
+                }.isSuccess
+                if (!opened) {
+                    showErrorNotice("Unable to open Overlay Permission settings on this device.")
+                }
                 return
             }
             val started = FloatingDockService.setEnabled(appCtx, true)

@@ -54,17 +54,5 @@
     <!-- Clear Cache Manager -->
     <string name="clear_cache_accessibility_label">AeroKit Clear Cache Assistant</string>
     <string name="clear_cache_accessibility_description">Helps navigate supported Android App Info and Storage settings to locate and press Clear Cache when you explicitly start a cleaning session. AeroKit never presses Clear Data, never reads personal app content, and never sends data off your device.</string>
-
-    <!-- Smart Permission Management -->
-    <string name="permission_eyebrow_notifications">FIRST LAUNCH · ALERTS</string>
-    <string name="permission_action_allow_notifications">Allow Notifications</string>
-    <string name="permission_action_not_now">Not Now</string>
-    <string name="permission_action_allow_permission">Allow Permission</string>
-    <string name="permission_action_cancel">Cancel</string>
-    <string name="permission_action_open_settings">Open Settings</string>
-    <string name="permission_action_continue_app">Continue to AeroKit</string>
-    <string name="permission_notifications_off_title">Notifications Are Off</string>
-    <string name="permission_notifications_denied_body">AeroKit will continue working normally. Timer completion alerts won\'t appear in the background unless you allow notifications later.</string>
-    <string name="permission_notifications_permanently_denied_body">Notifications are disabled in Android Settings. You can turn them on anytime under Settings → Permissions → Notifications.</string>
 </resources>
 

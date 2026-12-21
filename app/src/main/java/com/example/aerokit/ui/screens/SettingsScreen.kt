@@ -40,6 +40,7 @@ import com.example.aerokit.data.RecentToolsRepository
 import com.example.aerokit.data.SpeedTestHistoryRepository
 import com.example.aerokit.data.ToolRegistry
 import com.example.aerokit.permissions.AeroPermissionStatus
+import com.example.aerokit.permissions.PermissionIconType
 import com.example.aerokit.permissions.SmartPermissionManager
 import com.example.aerokit.ui.components.AeroBadgePill
 import com.example.aerokit.ui.components.AeroCard
@@ -50,7 +51,6 @@ import com.example.aerokit.ui.components.AeroSecondaryButton
 import com.example.aerokit.ui.components.AeroSectionHeader
 import com.example.aerokit.ui.components.AeroTabHeader
 import com.example.aerokit.ui.components.LocalPermissionNavigator
-import com.example.aerokit.ui.components.permissionIconFor
 import com.example.aerokit.ui.icons.AeroTool
 import com.example.aerokit.ui.icons.AeroToolIcon
 import com.example.aerokit.ui.icons.AeroVectors
@@ -514,3 +514,11 @@ fun SettingsScreen(
         }
     }
 }
+
+private fun permissionIconFor(type: PermissionIconType): androidx.compose.ui.graphics.vector.ImageVector = when (type) {
+    PermissionIconType.NOTIFICATIONS -> AeroVectors.Bell
+    PermissionIconType.CAMERA -> AeroVectors.Camera
+    PermissionIconType.MICROPHONE -> AeroVectors.Mic
+    PermissionIconType.WIFI_LOCATION -> AeroVectors.WifiAnalyzer
+}
+
