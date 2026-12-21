@@ -624,7 +624,7 @@ object ToolRegistry {
 
     private val featuredIds = listOf(
         "scientific_calculator",
-        "length_converter",
+        "flashlight",
         "currency_converter",
         "pomodoro_timer",
         "speed_test",

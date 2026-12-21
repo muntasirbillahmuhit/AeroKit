@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -58,6 +57,7 @@ import com.example.aerokit.ui.components.AeroSearchBar
 import com.example.aerokit.ui.components.AeroSectionHeader
 import com.example.aerokit.ui.components.CATALOG_GRID_COLUMNS
 import com.example.aerokit.ui.components.CATALOG_SECTION_PREVIEW_LIMIT
+import com.example.aerokit.ui.components.DashboardSpotlightSection
 import com.example.aerokit.ui.components.rememberActiveToolIds
 import com.example.aerokit.ui.components.resolveToolBadge
 import com.example.aerokit.ui.icons.AeroTool
@@ -103,6 +103,9 @@ fun HomeScreen(
     }
 
     val categories = remember { ToolRegistry.categories }
+    val spotlightQrScanner = remember { ToolRegistry.toolById("qr_scanner") }
+    val spotlightConverter = remember { ToolRegistry.toolById("length_converter") }
+    val spotlightCompass = remember { ToolRegistry.toolById("compass") }
     val quickTools = remember(persistedRecentEntries) {
         RecentToolsRepository.resolveQuickAccessTools(
             persistedRecentEntries,
@@ -126,7 +129,7 @@ fun HomeScreen(
         }
     }
 
-    BoxWithConstraints(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
@@ -210,13 +213,35 @@ fun HomeScreen(
                     }
                 }
             } else {
-                // C. Favorites Strip (shown ONLY when real persisted favorites exist)
+                // C. Material 3 Essential Tools Spotlight (QR Scanner, Unit Converter, Compass)
+                item(key = "home_spotlight_header") {
+                    AeroSectionHeader(
+                        title = "Essential Tools",
+                        count = "3",
+                        showAccentDot = true,
+                        highlightCount = true
+                    )
+                }
+
+                item(key = "home_spotlight_bento") {
+                    DashboardSpotlightSection(
+                        primaryTool = spotlightQrScanner,
+                        secondaryLeftTool = spotlightConverter,
+                        secondaryRightTool = spotlightCompass,
+                        activeToolIds = activeToolIds,
+                        favoriteIds = remember(persistedFavoriteIds) { persistedFavoriteIds.toSet() },
+                        onToolClick = { tool -> onNavigate(tool.route) }
+                    )
+                }
+
+                // D. Favorites Strip (shown ONLY when real persisted favorites exist)
                 if (resolvedFavorites.isNotEmpty()) {
                     item(key = "home_favorites_header") {
                         AeroSectionHeader(
                             title = "Favorites",
                             count = "${resolvedFavorites.size}",
                             showAccentDot = true,
+                            modifier = Modifier.padding(top = 6.dp),
                             trailing = {
                                 TextButton(
                                     onClick = { onNavigate(Screen.Favorites.route) },

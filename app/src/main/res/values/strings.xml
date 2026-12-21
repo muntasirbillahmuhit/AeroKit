@@ -10,10 +10,6 @@
     <string name="shortcut_stopwatch_long">Precision Stopwatch</string>
     <string name="shortcut_timer_short">Timer</string>
     <string name="shortcut_timer_long">Countdown Timer</string>
-    <string name="shortcut_todo_short">To-Do</string>
-    <string name="shortcut_todo_long">Daily Tasks</string>
-    <string name="shortcut_dev_short">DevTools</string>
-    <string name="shortcut_dev_long">Developer Studio</string>
 
     <!-- Widgets -->
     <string name="widget_calc_label">AeroKit: Calculator</string>
