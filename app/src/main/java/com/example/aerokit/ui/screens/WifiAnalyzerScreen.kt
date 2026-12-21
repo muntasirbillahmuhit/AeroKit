@@ -1,5 +1,10 @@
 package com.example.aerokit.ui.screens
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.wifi.WifiManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -12,8 +17,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.core.content.ContextCompat
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -68,11 +74,10 @@ fun WifiAnalyzerScreen(onBackClick: () -> Unit) {
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { grants ->
+    ) {
         snapshot = NetworkDiagnosticsRepository.readWifiAnalyzerSnapshot(context, lastScanTime)
-        val anyGranted = grants.values.any { it }
-        if (!anyGranted) {
-            scanNotice = "Wi-Fi / Location permission denied. Android restricts SSID, BSSID, and nearby access point scanning until permission is allowed in App Settings."
+        if (!snapshot.hasPermission) {
+            scanNotice = "Wi-Fi / Location permission denied or limited to approximate location. Android restricts SSID, BSSID, and nearby access point scanning until Nearby Wi-Fi or Fine Location permission is allowed."
             scanNoticeIsError = true
         } else if (!snapshot.hasFineLocationPermission) {
             scanNotice = "Nearby Wi-Fi granted, but Fine Location is still needed on Android to reveal your connected SSID/BSSID."
@@ -90,8 +95,40 @@ fun WifiAnalyzerScreen(onBackClick: () -> Unit) {
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
+
+        val scanReceiver = object : BroadcastReceiver() {
+            override fun onReceive(recvContext: Context?, intent: Intent?) {
+                if (intent?.action != WifiManager.SCAN_RESULTS_AVAILABLE_ACTION) return
+                val updated = intent.getBooleanExtra(WifiManager.EXTRA_RESULTS_UPDATED, false)
+                val now = System.currentTimeMillis()
+                if (updated) {
+                    lastScanTime = now
+                }
+                snapshot = NetworkDiagnosticsRepository.readWifiAnalyzerSnapshot(context, lastScanTime)
+                scanNotice = if (updated) {
+                    "Wi-Fi scan completed (${snapshot.nearbyNetworks.size} access points found)."
+                } else {
+                    "Showing cached Wi-Fi results (new scan throttled or incomplete)."
+                }
+                scanNoticeIsError = !updated
+            }
+        }
+        val filter = IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION)
+        val receiverRegistered = runCatching {
+            ContextCompat.registerReceiver(
+                context,
+                scanReceiver,
+                filter,
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            true
+        }.getOrDefault(false)
+
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
+            if (receiverRegistered) {
+                runCatching { context.unregisterReceiver(scanReceiver) }
+            }
         }
     }
 
@@ -296,7 +333,10 @@ fun WifiAnalyzerScreen(onBackClick: () -> Unit) {
                 AeroInfoNoticeCard(text = snapshot.statusMessage)
             }
         } else {
-            items(snapshot.nearbyNetworks, key = { "${it.bssid}_${it.frequencyMhz}" }) { ap ->
+            itemsIndexed(
+                items = snapshot.nearbyNetworks,
+                key = { idx, ap -> "${idx}_${ap.bssid}_${ap.frequencyMhz}" }
+            ) { _, ap ->
                 WifiScanApCard(ap = ap)
             }
         }

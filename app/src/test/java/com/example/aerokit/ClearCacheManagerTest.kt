@@ -13,6 +13,7 @@ import com.example.aerokit.features.cache.data.CleaningOutcomeStatus
 import com.example.aerokit.features.cache.data.CleaningProgressState
 import com.example.aerokit.features.cache.data.db.AeroCacheDatabase
 import com.example.aerokit.features.cache.service.CacheCleanerAccessibilityService
+import com.example.aerokit.features.cache.service.FloatingDockService
 import com.example.aerokit.ui.navigation.Screen
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -140,5 +141,13 @@ class ClearCacheManagerTest {
 
         repository.deleteSession(sessionId)
         assertTrue(repository.sessionsWithResults.first().isEmpty())
+    }
+
+    @Test
+    fun floatingDockDoesNotPersistEnabledWhenOverlayPermissionMissing() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val started = FloatingDockService.setEnabled(context, true)
+        assertFalse(started)
+        assertFalse(FloatingDockService.isEnabledPref(context))
     }
 }

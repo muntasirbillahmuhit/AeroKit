@@ -56,6 +56,9 @@ sealed class Screen(val route: String) {
     object BubbleLevel : Screen("tool/bubble_level")
     object SoundMeter : Screen("tool/sound_meter")
     object LightMeter : Screen("tool/light_meter")
+    object Magnetometer : Screen("tool/magnetometer")
+    object Altimeter : Screen("tool/altimeter")
+    object Flashlight : Screen("tool/flashlight")
 
     object JsonFormatter : Screen("tool/json_formatter")
     object QrGenerator : Screen("tool/qr_generator")

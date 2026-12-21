@@ -454,6 +454,15 @@ class MainActivity : ComponentActivity() {
                         composable(Screen.LightMeter.route) {
                             LightMeterScreen(onBackClick = { navController.popBackStack() })
                         }
+                        composable(Screen.Magnetometer.route) {
+                            MagnetometerScreen(onBackClick = { navController.popBackStack() })
+                        }
+                        composable(Screen.Altimeter.route) {
+                            AltimeterScreen(onBackClick = { navController.popBackStack() })
+                        }
+                        composable(Screen.Flashlight.route) {
+                            FlashlightScreen(onBackClick = { navController.popBackStack() })
+                        }
 
                         // Developer Tools
                         composable(Screen.JsonFormatter.route) {
@@ -602,6 +611,9 @@ class MainActivity : ComponentActivity() {
                 Screen.BubbleLevel.route,
                 Screen.SoundMeter.route,
                 Screen.LightMeter.route,
+                Screen.Magnetometer.route,
+                Screen.Altimeter.route,
+                Screen.Flashlight.route,
                 Screen.JsonFormatter.route,
                 Screen.QrGenerator.route,
                 Screen.QrScanner.route,

@@ -37,35 +37,44 @@ class CacheCleanerAccessibilityService : AccessibilityService() {
         Log.i(TAG, "CacheCleanerAccessibilityService connected")
     }
 
+    private sealed interface ResolvedControl {
+        data class Clickable(val node: AccessibilityNodeInfo) : ResolvedControl
+        data class Disabled(val node: AccessibilityNodeInfo) : ResolvedControl
+        data object Blocked : ResolvedControl
+        data object NotClickable : ResolvedControl
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        val target = armedTargetPackage ?: return
+        val target = getArmedTargetPackage() ?: return
         val root = rootInActiveWindow ?: return
         val activePkg = root.packageName?.toString().orEmpty()
         if (activePkg !in SUPPORTED_SETTINGS_PACKAGES) return
 
         try {
             val now = System.currentTimeMillis()
-            // Step 1: Look for safe "Clear cache" control FIRST
-            val clearCacheNode = findSafeClearCacheNode(root)
-            if (clearCacheNode != null) {
-                if (!clearCacheNode.isEnabled) {
+            // Step 1: Look for safe, actually clickable/disabled "Clear cache" control FIRST
+            when (val clearControl = findSafeClearCacheControl(root)) {
+                is ResolvedControl.Disabled -> {
                     // Already 0 B / disabled on Android Settings
                     completeCurrentTarget(target, AutomationResult.CLEAR_CACHE_CLICKED)
                     return
                 }
-                val clicked = performSafeClick(clearCacheNode)
-                if (clicked) {
-                    Log.i(TAG, "Clicked Clear Cache control for $target")
-                    completeCurrentTarget(target, AutomationResult.CLEAR_CACHE_CLICKED)
+                is ResolvedControl.Clickable -> {
+                    val clicked = clearControl.node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                    if (clicked) {
+                        Log.i(TAG, "Clicked Clear Cache control for $target")
+                        completeCurrentTarget(target, AutomationResult.CLEAR_CACHE_CLICKED)
+                    }
+                    return
                 }
-                return
+                ResolvedControl.Blocked, ResolvedControl.NotClickable, null -> Unit
             }
 
             // Step 2: If on App Info page, try tapping "Storage & cache" / "Storage" (rate-limited)
             if (now - lastStorageClickAtMs > 1200L) {
-                val storageNode = findStorageEntryNode(root)
-                if (storageNode != null) {
-                    if (performSafeClick(storageNode)) {
+                val storageControl = findStorageEntryControl(root)
+                if (storageControl is ResolvedControl.Clickable) {
+                    if (storageControl.node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
                         lastStorageClickAtMs = now
                         Log.i(TAG, "Opened Storage section for $target")
                     }
@@ -91,11 +100,11 @@ class CacheCleanerAccessibilityService : AccessibilityService() {
         clearArm()
     }
 
-    private fun performSafeClick(node: AccessibilityNodeInfo): Boolean {
+    private fun resolveControlNode(node: AccessibilityNodeInfo): ResolvedControl {
         val label = extractNodeLabel(node)
         if (isBlockedDestructiveLabel(label)) {
-            Log.w(TAG, "SAFETY BLOCK: Refused to click destructive control \"$label\"")
-            return false
+            Log.w(TAG, "SAFETY BLOCK: Refused destructive control \"$label\"")
+            return ResolvedControl.Blocked
         }
         var current: AccessibilityNodeInfo? = node
         var depth = 0
@@ -103,39 +112,51 @@ class CacheCleanerAccessibilityService : AccessibilityService() {
             val currentLabel = extractNodeLabel(current)
             if (isBlockedDestructiveLabel(currentLabel)) {
                 Log.w(TAG, "SAFETY BLOCK: Ancestor node matched destructive label \"$currentLabel\"")
-                return false
+                return ResolvedControl.Blocked
             }
-            if (current.isClickable && current.isEnabled) {
-                return current.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            if (current.isClickable) {
+                return if (current.isEnabled) {
+                    ResolvedControl.Clickable(current)
+                } else {
+                    ResolvedControl.Disabled(current)
+                }
             }
             current = current.parent
             depth++
         }
-        return false
+        return ResolvedControl.NotClickable
     }
 
-    private fun findSafeClearCacheNode(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-        val matches = mutableListOf<AccessibilityNodeInfo>()
+    private fun findSafeClearCacheControl(root: AccessibilityNodeInfo): ResolvedControl? {
+        var firstDisabled: ResolvedControl.Disabled? = null
         for (keyword in CLEAR_CACHE_LABELS) {
-            val found = root.findAccessibilityNodeInfosByText(keyword)
-            if (!found.isNullOrEmpty()) {
-                matches.addAll(found)
+            val found = root.findAccessibilityNodeInfosByText(keyword) ?: continue
+            for (node in found) {
+                val label = extractNodeLabel(node)
+                if (!isSafeClearCacheLabel(label)) continue
+                when (val resolved = resolveControlNode(node)) {
+                    is ResolvedControl.Clickable -> return resolved
+                    is ResolvedControl.Disabled -> if (firstDisabled == null) firstDisabled = resolved
+                    ResolvedControl.Blocked, ResolvedControl.NotClickable -> Unit
+                }
             }
         }
-        return matches.firstOrNull { node ->
-            val label = extractNodeLabel(node)
-            isSafeClearCacheLabel(label)
-        }
+        return firstDisabled
     }
 
-    private fun findStorageEntryNode(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+    private fun findStorageEntryControl(root: AccessibilityNodeInfo): ResolvedControl? {
         for (keyword in STORAGE_ENTRY_LABELS) {
             val found = root.findAccessibilityNodeInfosByText(keyword) ?: continue
-            val match = found.firstOrNull { node ->
+            for (node in found) {
                 val label = extractNodeLabel(node)
-                !isBlockedDestructiveLabel(label) && STORAGE_ENTRY_LABELS.any { label.contains(it) }
+                if (isBlockedDestructiveLabel(label) || STORAGE_ENTRY_LABELS.none { label.contains(it) }) {
+                    continue
+                }
+                val resolved = resolveControlNode(node)
+                if (resolved is ResolvedControl.Clickable) {
+                    return resolved
+                }
             }
-            if (match != null) return match
         }
         return null
     }
@@ -189,6 +210,8 @@ class CacheCleanerAccessibilityService : AccessibilityService() {
         private val _isConnectedFlow = MutableStateFlow(false)
         val isConnectedFlow: StateFlow<Boolean> = _isConnectedFlow.asStateFlow()
 
+        private val armLock = Any()
+
         @Volatile
         private var activeInstance: CacheCleanerAccessibilityService? = null
 
@@ -200,15 +223,21 @@ class CacheCleanerAccessibilityService : AccessibilityService() {
 
         fun isServiceActive(): Boolean = activeInstance != null
 
+        private fun getArmedTargetPackage(): String? = synchronized(armLock) { armedTargetPackage }
+
         fun armTarget(packageName: String, onResult: (String, AutomationResult) -> Unit) {
-            armedTargetPackage = packageName
-            onResultCallback = onResult
+            synchronized(armLock) {
+                armedTargetPackage = packageName
+                onResultCallback = onResult
+            }
             activeInstance?.lastStorageClickAtMs = 0L
         }
 
         fun clearArm() {
-            armedTargetPackage = null
-            onResultCallback = null
+            synchronized(armLock) {
+                armedTargetPackage = null
+                onResultCallback = null
+            }
         }
 
         fun requestNavigateBack(): Boolean {
@@ -216,9 +245,12 @@ class CacheCleanerAccessibilityService : AccessibilityService() {
         }
 
         private fun completeCurrentTarget(packageName: String, result: AutomationResult) {
-            val cb = onResultCallback
-            armedTargetPackage = null
-            onResultCallback = null
+            val cb = synchronized(armLock) {
+                val callback = onResultCallback
+                armedTargetPackage = null
+                onResultCallback = null
+                callback
+            }
             cb?.invoke(packageName, result)
         }
 

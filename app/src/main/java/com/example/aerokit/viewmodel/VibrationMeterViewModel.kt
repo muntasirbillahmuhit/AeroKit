@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.aerokit.data.AccelerometerHardwareInfo
 import com.example.aerokit.data.AccelerometerSignalProcessor
-import com.example.aerokit.data.VibrationMeterMode
 import com.example.aerokit.data.VibrationSensorController
 import com.example.aerokit.data.VibrationZone
 import kotlinx.coroutines.Job
@@ -17,7 +16,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class VibrationMeterUiState(
-    val mode: VibrationMeterMode = VibrationMeterMode.SENSOR_METER,
     val hardwareInfo: AccelerometerHardwareInfo = AccelerometerHardwareInfo(isAvailable = false),
     val isInitialized: Boolean = false,
     val isMeasuring: Boolean = false,
@@ -69,12 +67,6 @@ class VibrationMeterViewModel : ViewModel() {
         }
     }
 
-    fun selectMode(context: Context, newMode: VibrationMeterMode) {
-        if (_uiState.value.mode == newMode) return
-        _uiState.update { it.copy(mode = newMode) }
-        syncListenerWithState(context)
-    }
-
     fun startMeasurement(context: Context) {
         val current = _uiState.value
         if (!current.hardwareInfo.isAvailable) return
@@ -92,9 +84,7 @@ class VibrationMeterViewModel : ViewModel() {
         processor.reset()
         accumulatedDurationMs = 0L
         val now = System.currentTimeMillis()
-        activeSegmentStartMs = if (_uiState.value.isMeasuring && _uiState.value.isResumed &&
-            _uiState.value.mode == VibrationMeterMode.SENSOR_METER
-        ) {
+        activeSegmentStartMs = if (_uiState.value.isMeasuring && _uiState.value.isResumed) {
             now
         } else {
             null
@@ -179,8 +169,7 @@ class VibrationMeterViewModel : ViewModel() {
         val state = _uiState.value
         val shouldListen = state.isResumed &&
             state.isMeasuring &&
-            state.hardwareInfo.isAvailable &&
-            state.mode == VibrationMeterMode.SENSOR_METER
+            state.hardwareInfo.isAvailable
 
         if (!shouldListen) {
             pauseDurationTracking()

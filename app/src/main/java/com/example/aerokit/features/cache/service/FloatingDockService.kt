@@ -41,28 +41,40 @@ class FloatingDockService : Service() {
         super.onCreate()
         if (!Settings.canDrawOverlays(this)) {
             Log.w(TAG, "Overlay permission not granted; stopping FloatingDockService")
+            setEnabledPref(this, false)
             stopSelf()
             return
         }
-        attachFloatingPill()
-        _isRunningFlow.value = true
+        if (attachFloatingPill()) {
+            _isRunningFlow.value = true
+        } else {
+            setEnabledPref(this, false)
+            stopSelf()
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (!Settings.canDrawOverlays(this)) {
+            setEnabledPref(this, false)
             stopSelf()
             return START_NOT_STICKY
         }
         if (dockView == null) {
-            attachFloatingPill()
+            if (attachFloatingPill()) {
+                _isRunningFlow.value = true
+            } else {
+                setEnabledPref(this, false)
+                stopSelf()
+                return START_NOT_STICKY
+            }
         }
         return START_STICKY
     }
 
     @SuppressLint("ClickableViewAccessibility")
-    private fun attachFloatingPill() {
-        try {
-            val wm = getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
+    private fun attachFloatingPill(): Boolean {
+        return try {
+            val wm = getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return false
             windowManager = wm
 
             val layoutType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -161,9 +173,10 @@ class FloatingDockService : Service() {
 
             wm.addView(container, params)
             dockView = container
+            true
         } catch (e: Exception) {
             Log.w(TAG, "Unable to attach floating dock overlay", e)
-            stopSelf()
+            false
         }
     }
 
@@ -213,25 +226,31 @@ class FloatingDockService : Service() {
                 .getBoolean(KEY_ENABLED, false)
         }
 
-        fun setEnabled(context: Context, enabled: Boolean): Boolean {
+        private fun setEnabledPref(context: Context, enabled: Boolean) {
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit()
                 .putBoolean(KEY_ENABLED, enabled)
                 .apply()
+        }
 
+        fun setEnabled(context: Context, enabled: Boolean): Boolean {
             return if (enabled) {
                 if (!Settings.canDrawOverlays(context)) {
+                    setEnabledPref(context, false)
                     false
                 } else {
                     try {
                         context.startService(Intent(context, FloatingDockService::class.java))
+                        setEnabledPref(context, true)
                         true
                     } catch (e: Exception) {
                         Log.w(TAG, "Unable to start FloatingDockService", e)
+                        setEnabledPref(context, false)
                         false
                     }
                 }
             } else {
+                setEnabledPref(context, false)
                 try {
                     context.stopService(Intent(context, FloatingDockService::class.java))
                 } catch (e: Exception) {

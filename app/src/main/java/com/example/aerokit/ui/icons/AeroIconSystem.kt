@@ -186,6 +186,9 @@ enum class AeroTool(
     BUBBLE_LEVEL("bubble_level", "Bubble Level", AeroCategory.PRODUCTIVITY, AeroVectors.BubbleLevel),
     SOUND_METER("sound_meter", "Sound Meter", AeroCategory.PRODUCTIVITY, AeroVectors.SoundMeter),
     LIGHT_METER("light_meter", "Light Meter", AeroCategory.PRODUCTIVITY, AeroVectors.LightMeter),
+    MAGNETOMETER("magnetometer", "Magnetometer", AeroCategory.PRODUCTIVITY, AeroVectors.Magnetometer),
+    ALTIMETER("altimeter", "Altimeter", AeroCategory.PRODUCTIVITY, AeroVectors.Altimeter),
+    FLASHLIGHT("flashlight", "Flashlight", AeroCategory.PRODUCTIVITY, AeroVectors.Flashlight),
     HAPTIC_TESTER("haptic_tester", "Haptic & Vibration Tester", AeroCategory.DEVELOPER, AeroVectors.HapticTester),
     PASSWORD_GENERATOR("password_generator", "Password Generator", AeroCategory.DEVELOPER, AeroVectors.PasswordGenerator),
     JSON_FORMATTER("json_formatter", "JSON Formatter", AeroCategory.DEVELOPER, AeroVectors.JsonFormatter),
@@ -242,7 +245,10 @@ enum class AeroTool(
                 "compass" in lower || "heading" in lower -> COMPASS
                 "bubble" in lower || "level" in lower || "tilt" in lower -> BUBBLE_LEVEL
                 "decibel" in lower || "sound" in lower || "noise" in lower -> SOUND_METER
+                "flashlight" in lower || "torch" in lower || "strobe" in lower || "sos" in lower -> FLASHLIGHT
                 "light" in lower || "lux" in lower || "illuminance" in lower -> LIGHT_METER
+                "magnet" in lower || "gauss" in lower || "tesla" in lower || "emf" in lower -> MAGNETOMETER
+                "altim" in lower || "altitude" in lower || "elevat" in lower || "barom" in lower -> ALTIMETER
                 "haptic" in lower || "vibrat" in lower || "motor" in lower -> HAPTIC_TESTER
                 "password" in lower -> PASSWORD_GENERATOR
                 "json" in lower -> JSON_FORMATTER

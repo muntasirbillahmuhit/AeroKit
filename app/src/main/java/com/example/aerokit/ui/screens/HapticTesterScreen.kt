@@ -41,7 +41,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.aerokit.data.AccelerometerSignalProcessor
-import com.example.aerokit.data.VibrationMeterMode
 import com.example.aerokit.data.VibrationZone
 import com.example.aerokit.ui.components.AeroCard
 import com.example.aerokit.ui.components.AeroChip
@@ -114,38 +113,12 @@ fun HapticTesterScreen(
 
     ToolScreenScaffold(
         title = "Vibration Meter",
-        subtitle = if (uiState.mode == VibrationMeterMode.SENSOR_METER) {
-            "Real-time accelerometer vibration monitor"
-        } else {
-            "Built-in vibration motor diagnostics"
-        },
+        subtitle = "Real-time accelerometer vibration monitor",
         tool = AeroTool.HAPTIC_TESTER,
         onBackClick = onBackClick,
         toolId = "haptic_tester"
     ) {
-        item(key = "vibration_mode_selector") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                VibrationMeterMode.entries.forEach { mode ->
-                    AeroChip(
-                        label = mode.label,
-                        selected = uiState.mode == mode,
-                        onClick = { viewModel.selectMode(context, mode) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("vibration_mode_${mode.name.lowercase()}")
-                    )
-                }
-            }
-        }
-
-        if (uiState.mode == VibrationMeterMode.MOTOR_TESTER) {
-            item(key = "motor_tester_body") {
-                MotorTesterContent()
-            }
-        } else if (!uiState.hardwareInfo.isAvailable) {
+        if (!uiState.hardwareInfo.isAvailable) {
             item(key = "vibration_sensor_unavailable") {
                 AeroCard(
                     modifier = Modifier
@@ -167,17 +140,10 @@ fun HapticTesterScreen(
                         )
                         Text(
                             text = uiState.errorMessage
-                                ?: "This device does not expose a hardware accelerometer. Switch to Motor Tester to test the built-in vibration motor.",
+                                ?: "This device does not expose a hardware accelerometer required to measure vibration levels.",
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.textSecondary
                         )
-                        AeroPrimaryButton(
-                            onClick = { viewModel.selectMode(context, VibrationMeterMode.MOTOR_TESTER) },
-                            useAccent = true,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Open Motor Tester")
-                        }
                     }
                 }
             }

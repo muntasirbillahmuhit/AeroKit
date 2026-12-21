@@ -156,6 +156,22 @@ object NetworkDiagnosticsRepository {
         return cleaned
     }
 
+    /**
+     * Deduplicates scan results that share the same (BSSID, frequencyMhz) pair,
+     * keeping the strongest RSSI entry and ordering strongest-first.
+     */
+    fun deduplicateNearbyNetworks(items: List<WifiScanAp>): List<WifiScanAp> {
+        val bestByKey = LinkedHashMap<String, WifiScanAp>(items.size)
+        for (item in items) {
+            val key = "${item.bssid.lowercase()}_${item.frequencyMhz}"
+            val existing = bestByKey[key]
+            if (existing == null || item.rssiDbm > existing.rssiDbm) {
+                bestByKey[key] = item
+            }
+        }
+        return bestByKey.values.sortedByDescending { it.rssiDbm }
+    }
+
     fun readNetworkInterfaces(): List<NetworkInterfaceSummary> {
         return try {
             val ifaces = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
@@ -454,7 +470,7 @@ object NetworkDiagnosticsRepository {
                             normalizedLevel = rssiToNormalizedLevel(rssi)
                         )
                     }
-                    .sortedByDescending { it.rssiDbm }
+                    .let(::deduplicateNearbyNetworks)
             }.getOrDefault(emptyList())
         } else {
             emptyList()
@@ -463,7 +479,7 @@ object NetworkDiagnosticsRepository {
         val message = when {
             !wifiEnabled -> "Wi-Fi radio is turned off. Enable Wi-Fi to inspect channel and signal telemetry."
             !hasPerm -> "Grant Wi-Fi / Location permission to read SSID, BSSID, and nearby access points."
-            !locationEnabled && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ->
+            !locationEnabled ->
                 "Turn on system Location services so Android can return Wi-Fi SSID and scan results."
             nearby.isEmpty() ->
                 "No nearby Wi-Fi scan results cached yet. Tap Scan Nearby (Android throttles scans to 4 per 2 min)."

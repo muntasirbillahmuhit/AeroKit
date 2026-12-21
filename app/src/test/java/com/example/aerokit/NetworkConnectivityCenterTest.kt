@@ -23,6 +23,7 @@ import com.example.aerokit.data.PingSample
 import com.example.aerokit.data.SpeedTestHistoryRepository
 import com.example.aerokit.data.SpeedTestRecord
 import com.example.aerokit.data.WifiConnectionSummary
+import com.example.aerokit.data.WifiScanAp
 import com.example.aerokit.ui.screens.DnsLookupViewModel
 import com.example.aerokit.ui.screens.PingTestViewModel
 import kotlinx.coroutines.flow.toList
@@ -152,6 +153,22 @@ class NetworkConnectivityCenterTest {
         val grantedSnap = NetworkDiagnosticsRepository.readWifiAnalyzerSnapshot(context)
         assertTrue(grantedSnap.hasPermission)
         assertTrue(grantedSnap.hasFineLocationPermission)
+    }
+
+    @Test
+    fun wifiAnalyzer_deduplicatesDuplicateBssidAndFrequencyKeepingStrongest() {
+        val raw = listOf(
+            WifiScanAp("HomeWiFi", "AA:BB:CC:DD:EE:01", -70, 2437, 6, "2.4 GHz", "WPA2", "Fair", 0.5f),
+            WifiScanAp("HomeWiFi", "aa:bb:cc:dd:ee:01", -52, 2437, 6, "2.4 GHz", "WPA2", "Very Good", 0.8f),
+            WifiScanAp("HomeWiFi_5G", "AA:BB:CC:DD:EE:01", -60, 5180, 36, "5 GHz", "WPA3", "Very Good", 0.67f),
+            WifiScanAp("Neighbor", "11:22:33:44:55:66", -48, 2412, 1, "2.4 GHz", "WPA2", "Excellent", 0.87f)
+        )
+        val deduped = NetworkDiagnosticsRepository.deduplicateNearbyNetworks(raw)
+        assertEquals(3, deduped.size)
+        assertEquals("Neighbor", deduped[0].ssid)
+        assertEquals(-52, deduped[1].rssiDbm)
+        assertEquals(2437, deduped[1].frequencyMhz)
+        assertEquals(5180, deduped[2].frequencyMhz)
     }
 
     @Test

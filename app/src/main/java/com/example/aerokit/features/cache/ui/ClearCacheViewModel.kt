@@ -81,17 +81,26 @@ class ClearCacheViewModel(application: Application) : AndroidViewModel(applicati
                 initialValue = emptyList()
             )
 
+    private var analyzeJob: Job? = null
     private var cleaningJob: Job? = null
+    private var activeSessionId: Long = 0L
 
     fun refreshPermissionsAndDock(context: Context) {
         val appCtx = context.applicationContext
+        val previousUsageAccess = _uiState.value.permissions.hasUsageAccess
         val perms = CacheAnalysisRepository.checkPermissions(appCtx)
         val dockEnabled = FloatingDockService.isEnabledPref(appCtx) && perms.hasOverlayPermission
+        if (FloatingDockService.isEnabledPref(appCtx) && !perms.hasOverlayPermission) {
+            FloatingDockService.setEnabled(appCtx, false)
+        }
         _uiState.update {
             it.copy(
                 permissions = perms,
                 floatingDockEnabled = dockEnabled
             )
+        }
+        if (!previousUsageAccess && perms.hasUsageAccess && !_uiState.value.progress.isRunning) {
+            analyzeCache(appCtx)
         }
     }
 
@@ -117,7 +126,8 @@ class ClearCacheViewModel(application: Application) : AndroidViewModel(applicati
 
     fun analyzeCache(context: Context) {
         val appCtx = context.applicationContext
-        viewModelScope.launch {
+        analyzeJob?.cancel()
+        analyzeJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(
                     isAnalyzing = true,
@@ -262,6 +272,7 @@ class ClearCacheViewModel(application: Application) : AndroidViewModel(applicati
         preferAssisted: Boolean
     ) {
         cleaningJob?.cancel()
+        val sessionId = ++activeSessionId
         val appCtx = context.applicationContext
         val a11yReady = preferAssisted &&
             CacheAnalysisRepository.isAccessibilityServiceEnabled(appCtx) &&
@@ -360,7 +371,9 @@ class ClearCacheViewModel(application: Application) : AndroidViewModel(applicati
                                 }
                                 succeeded++
                                 recoveredBytes += estimated
-                                CacheCleanerAccessibilityService.requestNavigateBack()
+                                if (index == targets.lastIndex) {
+                                    CacheCleanerAccessibilityService.requestNavigateBack()
+                                }
                                 CleaningAppOutcome(
                                     packageName = app.packageName,
                                     appName = app.appName,
@@ -463,7 +476,9 @@ class ClearCacheViewModel(application: Application) : AndroidViewModel(applicati
                     mode = mode
                 )
 
-                _uiState.update { st -> st.copy(progress = finalState) }
+                if (sessionId == activeSessionId) {
+                    _uiState.update { st -> st.copy(progress = finalState) }
+                }
 
                 try {
                     withContext(NonCancellable + Dispatchers.IO) {
@@ -473,18 +488,22 @@ class ClearCacheViewModel(application: Application) : AndroidViewModel(applicati
                     Log.w(TAG, "Unable to save cleaning session to Room database", e)
                 }
 
-                // Refresh analysis counts silently after cleaning
-                if (!wasCancelled) {
+                // Refresh analysis counts silently after cleaning if still the active session
+                if (!wasCancelled && sessionId == activeSessionId) {
                     val refreshed = withContext(Dispatchers.IO) {
                         CacheAnalysisRepository.analyzeInstalledApps(appCtx)
                     }
-                    _uiState.update { current ->
-                        current.copy(
-                            apps = refreshed.apps,
-                            filteredApps = applySearchFilter(refreshed.apps, current.searchQuery),
-                            totalKnownCacheBytes = refreshed.totalKnownCacheBytes,
-                            measuredAppCount = refreshed.measuredAppCount
-                        )
+                    val perms = CacheAnalysisRepository.checkPermissions(appCtx)
+                    if (sessionId == activeSessionId) {
+                        _uiState.update { current ->
+                            current.copy(
+                                apps = refreshed.apps,
+                                filteredApps = applySearchFilter(refreshed.apps, current.searchQuery),
+                                totalKnownCacheBytes = refreshed.totalKnownCacheBytes,
+                                measuredAppCount = refreshed.measuredAppCount,
+                                permissions = perms
+                            )
+                        }
                     }
                 }
             }

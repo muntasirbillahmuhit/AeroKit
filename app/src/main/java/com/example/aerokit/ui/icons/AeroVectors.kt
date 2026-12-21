@@ -769,6 +769,51 @@ object AeroVectors {
         }
     }
 
+    val Magnetometer: ImageVector by lazy {
+        strokeIcon("AeroMagnetometer") {
+            // Minimalist U-shaped horseshoe magnet with pole dividers
+            moveTo(6f, 4f)
+            lineTo(6f, 13f)
+            arcTo(6f, 6f, 0f, isMoreThanHalf = false, isPositiveArc = false, 18f, 13f)
+            lineTo(18f, 4f)
+            lineTo(14.5f, 4f)
+            lineTo(14.5f, 13f)
+            arcTo(2.5f, 2.5f, 0f, isMoreThanHalf = false, isPositiveArc = true, 9.5f, 13f)
+            lineTo(9.5f, 4f)
+            close()
+            moveTo(6f, 8f); lineTo(9.5f, 8f)
+            moveTo(14.5f, 8f); lineTo(18f, 8f)
+        }
+    }
+
+    val Altimeter: ImageVector by lazy {
+        strokeIcon("AeroAltimeter") {
+            // Minimalist twin peaks with altitude baseline and peak elevation tick
+            moveTo(3f, 19f)
+            lineTo(9.5f, 7f)
+            lineTo(14f, 15f)
+            lineTo(16.5f, 11f)
+            lineTo(21f, 19f)
+            close()
+            moveTo(16f, 5f); lineTo(21f, 5f)
+            moveTo(18.5f, 3f); lineTo(18.5f, 8.5f)
+        }
+    }
+
+    val Flashlight: ImageVector by lazy {
+        strokeIcon("AeroFlashlight") {
+            // Vertical handheld torch body + flared bezel + subtle beam rays
+            moveTo(8f, 6f); lineTo(16f, 6f); lineTo(15f, 9.5f); lineTo(9f, 9.5f); close()
+            moveTo(9f, 9.5f); lineTo(9f, 19.5f); quadTo(9f, 21f, 10.5f, 21f)
+            lineTo(13.5f, 21f); quadTo(15f, 21f, 15f, 19.5f); lineTo(15f, 9.5f)
+            moveTo(12f, 13f); lineTo(12f, 15.5f)
+            // Beam ticks above bezel
+            moveTo(12f, 2f); lineTo(12f, 3.8f)
+            moveTo(7.2f, 2.8f); lineTo(8.3f, 4.1f)
+            moveTo(16.8f, 2.8f); lineTo(15.7f, 4.1f)
+        }
+    }
+
     val HapticTester: ImageVector by lazy {
         strokeIcon("AeroHapticTester") {
             roundedRect(8.5f, 4.5f, 7f, 15f, 1.8f)

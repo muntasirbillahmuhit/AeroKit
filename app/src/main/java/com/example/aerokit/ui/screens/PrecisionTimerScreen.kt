@@ -35,11 +35,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,40 +84,27 @@ fun PrecisionTimerScreen(
     initialTab: Int = 0,
     onBackClick: () -> Unit
 ) {
+    if (initialTab == 0) {
+        PrecisionStopwatchContent(onBackClick = onBackClick)
+    } else {
+        CountdownTimerContent(onBackClick = onBackClick)
+    }
+}
+
+@Composable
+private fun PrecisionStopwatchContent(
+    onBackClick: () -> Unit
+) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val palette = AeroThemeTokens.palette
 
-    var activeTab by rememberSaveable { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
     var showLapExportDialog by remember { mutableStateOf(false) }
-
     val stopwatchState by PrecisionTimerEngine.stopwatchState.collectAsStateWithLifecycle()
-    val countdownState by PrecisionTimerEngine.countdownState.collectAsStateWithLifecycle()
-
     var nowRealtimeMs by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    var hasNotificationPermission by remember {
-        mutableStateOf(TimerAlarmNotifier.hasNotificationPermission(context))
-    }
-    var canScheduleExactAlarms by remember {
-        mutableStateOf(TimerAlarmNotifier.canScheduleExactAlarms(context))
-    }
 
     LaunchedEffect(context) {
         PrecisionTimerEngine.ensureLoaded(context)
-        canScheduleExactAlarms = TimerAlarmNotifier.canScheduleExactAlarms(context)
-        hasNotificationPermission = TimerAlarmNotifier.hasNotificationPermission(context)
-    }
-
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        hasNotificationPermission = granted
-    }
-
-    val exactAlarmSettingsLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) {
-        canScheduleExactAlarms = TimerAlarmNotifier.canScheduleExactAlarms(context)
     }
 
     LaunchedEffect(stopwatchState.isRunning) {
@@ -128,24 +113,6 @@ fun PrecisionTimerScreen(
             delay(33L)
         }
         nowRealtimeMs = SystemClock.elapsedRealtime()
-    }
-
-    LaunchedEffect(countdownState.isRunning) {
-        while (countdownState.isRunning) {
-            val now = SystemClock.elapsedRealtime()
-            nowRealtimeMs = now
-            PrecisionTimerEngine.syncCountdownTick(context, now)
-            delay(100L)
-        }
-        nowRealtimeMs = SystemClock.elapsedRealtime()
-    }
-
-    val activeTool = if (activeTab == 0) AeroTool.STOPWATCH else AeroTool.TIMER
-    val screenTitle = if (activeTab == 0) "Precision Stopwatch" else "Countdown Timer"
-    val screenSubtitle = if (activeTab == 0) {
-        "Millisecond splits & lap analytics"
-    } else {
-        "Custom timer & notification alarms"
     }
 
     val lapStats = remember(stopwatchState.laps) { computeLapStatistics(stopwatchState.laps) }
@@ -167,36 +134,12 @@ fun PrecisionTimerScreen(
     }
 
     ToolScreenScaffold(
-        title = screenTitle,
-        subtitle = screenSubtitle,
-        tool = activeTool,
+        title = "Precision Stopwatch",
+        subtitle = "Millisecond splits & lap analytics",
+        tool = AeroTool.STOPWATCH,
         onBackClick = onBackClick
     ) {
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                AeroChip(
-                    label = "Stopwatch",
-                    selected = activeTab == 0,
-                    onClick = { activeTab = 0 },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("timer_tab_stopwatch")
-                )
-                AeroChip(
-                    label = "Countdown",
-                    selected = activeTab == 1,
-                    onClick = { activeTab = 1 },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("timer_tab_countdown")
-                )
-            }
-        }
-
-        if (activeTab == 0) {
+        run {
             val totalElapsed = stopwatchState.currentElapsedMs(nowRealtimeMs)
             val currentLapElapsed = stopwatchState.currentLapElapsedMs(nowRealtimeMs)
 
@@ -358,7 +301,62 @@ fun PrecisionTimerScreen(
                     LapRowCard(lap = lap, isBest = isBest, isSlowest = isSlowest)
                 }
             }
-        } else {
+        }
+    }
+}
+
+@Composable
+private fun CountdownTimerContent(
+    onBackClick: () -> Unit
+) {
+    val context = LocalContext.current
+    val palette = AeroThemeTokens.palette
+
+    val countdownState by PrecisionTimerEngine.countdownState.collectAsStateWithLifecycle()
+
+    var nowRealtimeMs by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    var hasNotificationPermission by remember {
+        mutableStateOf(TimerAlarmNotifier.hasNotificationPermission(context))
+    }
+    var canScheduleExactAlarms by remember {
+        mutableStateOf(TimerAlarmNotifier.canScheduleExactAlarms(context))
+    }
+
+    LaunchedEffect(context) {
+        PrecisionTimerEngine.ensureLoaded(context)
+        canScheduleExactAlarms = TimerAlarmNotifier.canScheduleExactAlarms(context)
+        hasNotificationPermission = TimerAlarmNotifier.hasNotificationPermission(context)
+    }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasNotificationPermission = granted
+    }
+
+    val exactAlarmSettingsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) {
+        canScheduleExactAlarms = TimerAlarmNotifier.canScheduleExactAlarms(context)
+    }
+
+    LaunchedEffect(countdownState.isRunning) {
+        while (countdownState.isRunning) {
+            val now = SystemClock.elapsedRealtime()
+            nowRealtimeMs = now
+            PrecisionTimerEngine.syncCountdownTick(context, now)
+            delay(100L)
+        }
+        nowRealtimeMs = SystemClock.elapsedRealtime()
+    }
+
+    ToolScreenScaffold(
+        title = "Countdown Timer",
+        subtitle = "Custom timer & notification alarms",
+        tool = AeroTool.TIMER,
+        onBackClick = onBackClick
+    ) {
+        run {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPermission) {
                 item {
                     AeroCard(

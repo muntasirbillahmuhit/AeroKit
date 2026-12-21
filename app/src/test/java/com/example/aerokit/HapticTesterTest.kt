@@ -6,17 +6,10 @@ import android.hardware.SensorManager
 import androidx.test.core.app.ApplicationProvider
 import com.example.aerokit.data.AccelerometerSignalProcessor
 import com.example.aerokit.data.ToolRegistry
-import com.example.aerokit.data.VibrationMeterMode
 import com.example.aerokit.data.VibrationSensorController
 import com.example.aerokit.data.VibrationZone
 import com.example.aerokit.ui.icons.AeroTool
 import com.example.aerokit.ui.navigation.Screen
-import com.example.aerokit.ui.screens.DIAGNOSTIC_PATTERNS
-import com.example.aerokit.ui.screens.MotorPulsePreset
-import com.example.aerokit.ui.screens.buildCustomSequenceWaveform
-import com.example.aerokit.ui.screens.formatWaveformSummary
-import com.example.aerokit.ui.screens.inspectVibratorCapabilities
-import com.example.aerokit.ui.screens.resolveVibrator
 import com.example.aerokit.viewmodel.VibrationMeterViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -35,47 +28,6 @@ class HapticTesterTest {
 
     private val context: Context
         get() = ApplicationProvider.getApplicationContext()
-
-    @Test
-    fun testCustomSequenceWaveformGeneration() {
-        val steps = listOf(true, false, true, true, false, false, true, false)
-        val (timings, amplitudes) = buildCustomSequenceWaveform(
-            steps = steps,
-            stepDurationMs = 80L,
-            amplitude = 200
-        )
-
-        assertEquals(steps.size + 1, timings.size)
-        assertEquals(timings.size, amplitudes.size)
-        assertEquals(0L, timings[0])
-        assertEquals(0, amplitudes[0])
-
-        assertEquals(80L, timings[1])
-        assertEquals(200, amplitudes[1])
-        assertEquals(0, amplitudes[2])
-        assertEquals(200, amplitudes[3])
-        assertEquals(200, amplitudes[4])
-        assertEquals(0, amplitudes[5])
-
-        val (emptyT, emptyA) = buildCustomSequenceWaveform(emptyList(), 80L, 200)
-        assertEquals(1, emptyT.size)
-        assertEquals(0, emptyA[0])
-    }
-
-    @Test
-    fun testDiagnosticPatternsAndPulsePresetsValid() {
-        assertTrue(DIAGNOSTIC_PATTERNS.size >= 4)
-        DIAGNOSTIC_PATTERNS.forEach { preset ->
-            assertEquals("Preset ${preset.id} timings and amplitudes must match", preset.timings.size, preset.amplitudes.size)
-            assertTrue(preset.timings.sum() > 0L)
-            assertTrue(preset.amplitudes.all { it in 0..255 })
-            assertTrue(formatWaveformSummary(preset.timings).contains("ms"))
-        }
-
-        assertEquals(60L, MotorPulsePreset.SHORT.durationMs)
-        assertEquals(220L, MotorPulsePreset.MEDIUM.durationMs)
-        assertEquals(600L, MotorPulsePreset.LONG.durationMs)
-    }
 
     @Test
     fun testVibrationMeterRegisteredInRegistryAndIcons() {
@@ -193,23 +145,14 @@ class HapticTesterTest {
         viewModel.setScaleMax(24f)
         assertEquals(24f, viewModel.uiState.value.scaleMaxMs2, 0.001f)
 
-        viewModel.selectMode(context, VibrationMeterMode.MOTOR_TESTER)
-        assertEquals(VibrationMeterMode.MOTOR_TESTER, viewModel.uiState.value.mode)
-
         viewModel.onLifecyclePaused()
         assertFalse(viewModel.uiState.value.isResumed)
     }
 
     @Test
     @Config(sdk = [24])
-    fun testApi24CompatibilitySensorAndVibratorInspection() {
+    fun testApi24CompatibilitySensorDetection() {
         val detected = VibrationSensorController.detectAccelerometer(context)
         assertNotNull(detected)
-
-        val (vibrator, count) = resolveVibrator(context)
-        val caps = inspectVibratorCapabilities(vibrator, count)
-        assertNotNull(caps)
-        assertFalse(caps.hasAmplitudeControl)
-        assertTrue(caps.supportedPrimitives.isEmpty())
     }
 }

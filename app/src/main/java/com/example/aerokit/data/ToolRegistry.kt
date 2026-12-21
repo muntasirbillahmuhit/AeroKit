@@ -464,6 +464,33 @@ object ToolRegistry {
             route = Screen.LightMeter.route,
             shortSubtitle = "Illuminance (lux)"
         ),
+        AeroToolItem(
+            id = "magnetometer",
+            name = "Magnetometer",
+            description = "Measure real-time 3-axis magnetic field strength in µT and mG, detect EMF and magnetic interference, and track peaks.",
+            categoryId = CATEGORY_PRODUCTIVITY,
+            icon = AeroTool.MAGNETOMETER,
+            route = Screen.Magnetometer.route,
+            shortSubtitle = "3-axis µT & EMF"
+        ),
+        AeroToolItem(
+            id = "altimeter",
+            name = "Altimeter",
+            description = "Measure real-time barometric pressure (hPa, inHg, mmHg) and altitude (m / ft) using the device barometer sensor.",
+            categoryId = CATEGORY_PRODUCTIVITY,
+            icon = AeroTool.ALTIMETER,
+            route = Screen.Altimeter.route,
+            shortSubtitle = "Altitude & hPa"
+        ),
+        AeroToolItem(
+            id = "flashlight",
+            name = "Flashlight",
+            description = "Camera LED torch utility with steady beam, adjustable strobe flashing, and SOS Morse distress mode.",
+            categoryId = CATEGORY_PRODUCTIVITY,
+            icon = AeroTool.FLASHLIGHT,
+            route = Screen.Flashlight.route,
+            shortSubtitle = "Torch, strobe & SOS"
+        ),
 
         // --- DEVELOPER TOOLS ---
         AeroToolItem(
@@ -532,11 +559,11 @@ object ToolRegistry {
         AeroToolItem(
             id = "haptic_tester",
             name = "Vibration Meter",
-            description = "Measure relative device acceleration on an analog gauge and test built-in vibration motor patterns.",
+            description = "Measure relative device acceleration and live vibration levels on an analog gauge.",
             categoryId = CATEGORY_DEVELOPER,
             icon = AeroTool.HAPTIC_TESTER,
             route = Screen.HapticTester.route,
-            shortSubtitle = "Meter & motor test"
+            shortSubtitle = "Accelerometer gauge"
         ),
 
         // --- DEVICE & SYSTEM ---

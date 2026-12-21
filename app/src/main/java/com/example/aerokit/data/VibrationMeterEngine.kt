@@ -8,11 +8,6 @@ import android.hardware.SensorManager
 import java.util.Locale
 import kotlin.math.sqrt
 
-enum class VibrationMeterMode(val label: String) {
-    SENSOR_METER("Sensor Meter"),
-    MOTOR_TESTER("Motor Tester")
-}
-
 enum class VibrationZone(val label: String) {
     LOW("Low"),
     MEDIUM("Medium"),
