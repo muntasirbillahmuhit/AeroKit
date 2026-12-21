@@ -4,10 +4,12 @@
         <exclude domain="sharedpref" path="aerokit_stopwatch_prefs.xml" />
         <exclude domain="sharedpref" path="aerokit_timer_prefs.xml" />
         <exclude domain="sharedpref" path="aerokit_currency_cache.xml" />
+        <exclude domain="sharedpref" path="aerokit_permission_prefs.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="aerokit_stopwatch_prefs.xml" />
         <exclude domain="sharedpref" path="aerokit_timer_prefs.xml" />
         <exclude domain="sharedpref" path="aerokit_currency_cache.xml" />
+        <exclude domain="sharedpref" path="aerokit_permission_prefs.xml" />
     </device-transfer>
 </data-extraction-rules>

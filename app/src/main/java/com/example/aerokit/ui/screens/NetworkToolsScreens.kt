@@ -354,6 +354,10 @@ fun SpeedTestScreen(onBackClick: () -> Unit) {
                                 domStorageEnabled = true
                                 allowFileAccess = false
                                 allowContentAccess = false
+                                @Suppress("DEPRECATION")
+                                allowFileAccessFromFileURLs = false
+                                @Suppress("DEPRECATION")
+                                allowUniversalAccessFromFileURLs = false
                                 useWideViewPort = true
                                 loadWithOverviewMode = true
                                 setSupportZoom(false)
@@ -397,7 +401,7 @@ fun SpeedTestScreen(onBackClick: () -> Unit) {
                                             "UTF-8",
                                             200,
                                             "OK",
-                                            mapOf("Access-Control-Allow-Origin" to "*"),
+                                            mapOf("Access-Control-Allow-Origin" to "https://$SPEEDTEST_HOST"),
                                             stream
                                         )
                                     } catch (_: Exception) {

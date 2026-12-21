@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import com.example.aerokit.permissions.findActivity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -129,16 +130,59 @@ fun QrScannerScreen(onBackClick: () -> Unit) {
         ErrorCorrectionLevel.entries.firstOrNull { it.name == selectedErrorCorrectionName } ?: ErrorCorrectionLevel.M
     }
 
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    val activity = remember(context) { context.findActivity() }
+
+    var cameraSnapshot by remember {
+        mutableStateOf(
+            com.example.aerokit.permissions.SmartPermissionManager.evaluateSnapshot(
+                context = context,
+                requirement = com.example.aerokit.permissions.SmartPermissionManager.qrScannerRequirement,
+                activity = activity
+            )
+        )
+    }
+
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        hasCameraPermission = granted
+        val updated = com.example.aerokit.permissions.SmartPermissionManager.recordPermissionResult(
+            context = context,
+            requirement = com.example.aerokit.permissions.SmartPermissionManager.qrScannerRequirement,
+            results = mapOf(Manifest.permission.CAMERA to granted),
+            activity = activity
+        )
+        cameraSnapshot = updated
+        hasCameraPermission = updated.isGrantedOrNotRequired
         if (!granted) {
-            statusNotice = "Camera permission denied. You can still scan QR codes and barcodes from gallery photos."
+            statusNotice = if (updated.isPermanentlyDenied) {
+                "Camera permission is disabled in Android Settings. Enable it there or scan from gallery photos below."
+            } else {
+                "Camera permission denied. You can still scan QR codes and barcodes from gallery photos."
+            }
         } else {
             cameraError = null
             statusNotice = null
         }
+    }
+
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner, context) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                val updated = com.example.aerokit.permissions.SmartPermissionManager.evaluateSnapshot(
+                    context = context,
+                    requirement = com.example.aerokit.permissions.SmartPermissionManager.qrScannerRequirement,
+                    activity = activity
+                )
+                cameraSnapshot = updated
+                hasCameraPermission = updated.isGrantedOrNotRequired
+                if (!updated.isGrantedOrNotRequired) {
+                    torchEnabled = false
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
@@ -211,9 +255,16 @@ fun QrScannerScreen(onBackClick: () -> Unit) {
     }
 
     fun openActionUri(uriString: String) {
-        try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uriString.trim())))
-        } catch (_: Exception) {}
+        val opened = com.example.aerokit.util.isSafeExternalUri(uriString)
+        if (opened) {
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uriString.trim())))
+            } catch (_: Exception) {
+                statusNotice = "No app found to open this link."
+            }
+        } else {
+            statusNotice = "Blocked unsupported link scheme for safety."
+        }
     }
 
     fun sendToGenerator(entry: QrScanEntry) {
@@ -284,14 +335,21 @@ fun QrScannerScreen(onBackClick: () -> Unit) {
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.textSecondary
                                 )
+                                val openSettingsInstead = cameraSnapshot.isPermanentlyDenied
                                 AeroPrimaryButton(
-                                    onClick = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) },
+                                    onClick = {
+                                        if (openSettingsInstead) {
+                                            com.example.aerokit.permissions.SmartPermissionManager.openAppSettings(context)
+                                        } else {
+                                            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                                        }
+                                    },
                                     useAccent = true,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .testTag("grant_camera_permission_button")
                                 ) {
-                                    Text("Enable Camera Scanner")
+                                    Text(if (openSettingsInstead) "Open Camera Settings" else "Enable Camera Scanner")
                                 }
                             }
                         } else if (cameraError != null) {

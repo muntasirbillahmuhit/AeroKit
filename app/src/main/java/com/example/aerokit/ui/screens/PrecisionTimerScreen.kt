@@ -63,6 +63,7 @@ import com.example.aerokit.data.formatCountdownTime
 import com.example.aerokit.data.formatStopwatchTime
 import com.example.aerokit.notifications.TimerAlarmNotifier
 import com.example.aerokit.ui.components.AeroCard
+import com.example.aerokit.util.findHostActivity
 import com.example.aerokit.ui.components.AeroChip
 import com.example.aerokit.ui.components.AeroDivider
 import com.example.aerokit.ui.components.AeroPrimaryButton
@@ -328,9 +329,43 @@ private fun CountdownTimerContent(
         hasNotificationPermission = TimerAlarmNotifier.hasNotificationPermission(context)
     }
 
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    val activity = remember(context) { context.findHostActivity() }
+    var notifSnapshot by remember {
+        mutableStateOf(
+            com.example.aerokit.permissions.SmartPermissionManager.evaluateSnapshot(
+                context = context,
+                requirement = com.example.aerokit.permissions.SmartPermissionManager.notificationRequirement,
+                activity = activity
+            )
+        )
+    }
+
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner, context) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                notifSnapshot = com.example.aerokit.permissions.SmartPermissionManager.evaluateSnapshot(
+                    context = context,
+                    requirement = com.example.aerokit.permissions.SmartPermissionManager.notificationRequirement,
+                    activity = activity
+                )
+                hasNotificationPermission = TimerAlarmNotifier.hasNotificationPermission(context)
+                canScheduleExactAlarms = TimerAlarmNotifier.canScheduleExactAlarms(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
+        notifSnapshot = com.example.aerokit.permissions.SmartPermissionManager.recordPermissionResult(
+            context = context,
+            requirement = com.example.aerokit.permissions.SmartPermissionManager.notificationRequirement,
+            results = mapOf(Manifest.permission.POST_NOTIFICATIONS to granted),
+            activity = activity
+        )
         hasNotificationPermission = granted
     }
 
@@ -359,6 +394,7 @@ private fun CountdownTimerContent(
         run {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPermission) {
                 item {
+                    val openSettingsInstead = notifSnapshot.isPermanentlyDenied
                     AeroCard(
                         modifier = Modifier.fillMaxWidth(),
                         cornerRadius = 16.dp,
@@ -371,20 +407,28 @@ private fun CountdownTimerContent(
                                 color = palette.textPrimary
                             )
                             Text(
-                                text = "Grant notification permission so AeroKit can alert you when your countdown reaches zero.",
+                                text = if (openSettingsInstead) {
+                                    "Notifications are disabled in Android Settings. Open Settings to receive alerts when your countdown reaches zero."
+                                } else {
+                                    "Grant notification permission so AeroKit can alert you when your countdown reaches zero."
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = palette.textSecondary
                             )
                             AeroPrimaryButton(
                                 onClick = {
-                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    if (openSettingsInstead) {
+                                        com.example.aerokit.permissions.SmartPermissionManager.openAppSettings(context)
+                                    } else {
+                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    }
                                 },
                                 useAccent = true,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("grant_notification_permission_button")
                             ) {
-                                Text("Enable Notifications")
+                                Text(if (openSettingsInstead) "Open Settings" else "Enable Notifications")
                             }
                         }
                     }

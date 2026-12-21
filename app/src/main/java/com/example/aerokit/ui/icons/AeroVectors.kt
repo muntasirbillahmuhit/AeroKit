@@ -879,4 +879,59 @@ object AeroVectors {
             lineTo(18.5f, 21f); quadTo(20f, 21f, 20f, 19.5f); lineTo(20f, 17.5f)
         }
     }
+
+    val Bell: ImageVector by lazy {
+        strokeIcon("AeroBell") {
+            moveTo(6f, 8.5f)
+            arcTo(6f, 6f, 0f, isMoreThanHalf = false, isPositiveArc = true, 18f, 8.5f)
+            curveTo(18f, 15f, 20.5f, 16.5f, 20.5f, 16.5f)
+            lineTo(3.5f, 16.5f)
+            curveTo(3.5f, 16.5f, 6f, 15f, 6f, 8.5f)
+            moveTo(10f, 20f)
+            arcTo(2.2f, 2.2f, 0f, isMoreThanHalf = false, isPositiveArc = false, 14f, 20f)
+        }
+    }
+
+    val Camera: ImageVector by lazy {
+        strokeIcon("AeroCamera") {
+            moveTo(4f, 7.5f)
+            lineTo(7.5f, 7.5f)
+            lineTo(9.2f, 4.8f)
+            lineTo(14.8f, 4.8f)
+            lineTo(16.5f, 7.5f)
+            lineTo(20f, 7.5f)
+            quadTo(21.5f, 7.5f, 21.5f, 9f)
+            lineTo(21.5f, 18f)
+            quadTo(21.5f, 19.5f, 20f, 19.5f)
+            lineTo(4f, 19.5f)
+            quadTo(2.5f, 19.5f, 2.5f, 18f)
+            lineTo(2.5f, 9f)
+            quadTo(2.5f, 7.5f, 4f, 7.5f)
+            close()
+            circle(12f, 13.5f, 3.3f)
+        }
+    }
+
+    val Mic: ImageVector by lazy {
+        strokeIcon("AeroMic") {
+            roundedRect(9f, 3f, 6f, 11f, 3f)
+            moveTo(5.5f, 11f)
+            arcTo(6.5f, 6.5f, 0f, isMoreThanHalf = false, isPositiveArc = false, 18.5f, 11f)
+            moveTo(12f, 17.5f); lineTo(12f, 21f)
+            moveTo(8.5f, 21f); lineTo(15.5f, 21f)
+        }
+    }
+
+    val Shield: ImageVector by lazy {
+        strokeIcon("AeroShield") {
+            moveTo(12f, 3f)
+            lineTo(19.5f, 6f)
+            lineTo(19.5f, 11.8f)
+            curveTo(19.5f, 16.4f, 16.2f, 19.8f, 12f, 21f)
+            curveTo(7.8f, 19.8f, 4.5f, 16.4f, 4.5f, 11.8f)
+            lineTo(4.5f, 6f)
+            close()
+            moveTo(9.2f, 12.2f); lineTo(11.2f, 14.2f); lineTo(15f, 10.2f)
+        }
+    }
 }

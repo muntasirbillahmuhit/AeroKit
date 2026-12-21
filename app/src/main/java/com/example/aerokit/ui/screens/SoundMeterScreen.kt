@@ -57,6 +57,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.example.aerokit.ui.components.AeroCard
+import com.example.aerokit.util.findHostActivity
 import com.example.aerokit.ui.components.AeroDivider
 import com.example.aerokit.ui.components.AeroPrimaryButton
 import com.example.aerokit.ui.components.AeroSecondaryButton
@@ -154,20 +155,47 @@ fun SoundMeterScreen(onBackClick: () -> Unit) {
     var rawHistory by remember { mutableStateOf<List<Float>>(emptyList()) }
     var retryCounter by remember { mutableIntStateOf(0) }
 
+    val activity = remember(context) { context.findHostActivity() }
+    var micSnapshot by remember {
+        mutableStateOf(
+            com.example.aerokit.permissions.SmartPermissionManager.evaluateSnapshot(
+                context = context,
+                requirement = com.example.aerokit.permissions.SmartPermissionManager.soundMeterRequirement,
+                activity = activity
+            )
+        )
+    }
+
     val micPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        hasMicPermission = granted
+        val updated = com.example.aerokit.permissions.SmartPermissionManager.recordPermissionResult(
+            context = context,
+            requirement = com.example.aerokit.permissions.SmartPermissionManager.soundMeterRequirement,
+            results = mapOf(Manifest.permission.RECORD_AUDIO to granted),
+            activity = activity
+        )
+        micSnapshot = updated
+        hasMicPermission = updated.isGrantedOrNotRequired
         if (granted) {
             audioError = null
             isListening = true
         }
     }
 
-    DisposableEffect(lifecycleOwner) {
+    DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_RESUME -> isLifecycleResumed = true
+                Lifecycle.Event.ON_RESUME -> {
+                    val updated = com.example.aerokit.permissions.SmartPermissionManager.evaluateSnapshot(
+                        context = context,
+                        requirement = com.example.aerokit.permissions.SmartPermissionManager.soundMeterRequirement,
+                        activity = activity
+                    )
+                    micSnapshot = updated
+                    hasMicPermission = updated.isGrantedOrNotRequired
+                    isLifecycleResumed = true
+                }
                 Lifecycle.Event.ON_PAUSE -> isLifecycleResumed = false
                 else -> {}
             }
@@ -335,14 +363,21 @@ fun SoundMeterScreen(onBackClick: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.textSecondary
                         )
+                        val openSettingsInstead = micSnapshot.isPermanentlyDenied
                         AeroPrimaryButton(
-                            onClick = { micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                            onClick = {
+                                if (openSettingsInstead) {
+                                    com.example.aerokit.permissions.SmartPermissionManager.openAppSettings(context)
+                                } else {
+                                    micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                }
+                            },
                             useAccent = true,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("grant_mic_permission_button")
                         ) {
-                            Text("Enable Microphone")
+                            Text(if (openSettingsInstead) "Open Microphone Settings" else "Enable Microphone")
                         }
                     }
                 }

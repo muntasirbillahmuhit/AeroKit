@@ -47,6 +47,7 @@ import com.example.aerokit.data.NetworkDiagnosticsRepository
 import com.example.aerokit.data.WifiAnalyzerSnapshot
 import com.example.aerokit.data.WifiScanAp
 import com.example.aerokit.ui.components.AeroCard
+import com.example.aerokit.util.findHostActivity
 import com.example.aerokit.ui.components.AeroDivider
 import com.example.aerokit.ui.components.AeroEmptyState
 import com.example.aerokit.ui.components.AeroPrimaryButton
@@ -72,12 +73,33 @@ fun WifiAnalyzerScreen(onBackClick: () -> Unit) {
     var scanNotice by remember { mutableStateOf<String?>(null) }
     var scanNoticeIsError by remember { mutableStateOf(false) }
 
+    val activity = remember(context) { context.findHostActivity() }
+    var wifiPermSnapshot by remember {
+        mutableStateOf(
+            com.example.aerokit.permissions.SmartPermissionManager.evaluateSnapshot(
+                context = context,
+                requirement = com.example.aerokit.permissions.SmartPermissionManager.wifiAnalyzerRequirement,
+                activity = activity
+            )
+        )
+    }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) {
+    ) { resultMap ->
+        wifiPermSnapshot = com.example.aerokit.permissions.SmartPermissionManager.recordPermissionResult(
+            context = context,
+            requirement = com.example.aerokit.permissions.SmartPermissionManager.wifiAnalyzerRequirement,
+            results = resultMap,
+            activity = activity
+        )
         snapshot = NetworkDiagnosticsRepository.readWifiAnalyzerSnapshot(context, lastScanTime)
         if (!snapshot.hasPermission) {
-            scanNotice = "Wi-Fi / Location permission denied or limited to approximate location. Android restricts SSID, BSSID, and nearby access point scanning until Nearby Wi-Fi or Fine Location permission is allowed."
+            scanNotice = if (wifiPermSnapshot.isPermanentlyDenied) {
+                "Wi-Fi / Location permission is disabled in Android Settings. Open Settings to allow SSID, BSSID, and nearby access point scanning."
+            } else {
+                "Wi-Fi / Location permission denied or limited to approximate location. Android restricts SSID, BSSID, and nearby access point scanning until Nearby Wi-Fi or Fine Location permission is allowed."
+            }
             scanNoticeIsError = true
         } else if (!snapshot.hasFineLocationPermission) {
             scanNotice = "Nearby Wi-Fi granted, but Fine Location is still needed on Android to reveal your connected SSID/BSSID."
@@ -91,6 +113,11 @@ fun WifiAnalyzerScreen(onBackClick: () -> Unit) {
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                wifiPermSnapshot = com.example.aerokit.permissions.SmartPermissionManager.evaluateSnapshot(
+                    context = context,
+                    requirement = com.example.aerokit.permissions.SmartPermissionManager.wifiAnalyzerRequirement,
+                    activity = activity
+                )
                 snapshot = NetworkDiagnosticsRepository.readWifiAnalyzerSnapshot(context, lastScanTime)
             }
         }
@@ -165,8 +192,13 @@ fun WifiAnalyzerScreen(onBackClick: () -> Unit) {
                 rationale = stringResource(R.string.network_wifi_permission_rationale),
                 scanNotice = scanNotice,
                 scanNoticeIsError = scanNoticeIsError,
+                openSettingsInstead = wifiPermSnapshot.isPermanentlyDenied,
                 onRequestPermissions = {
-                    permissionLauncher.launch(NetworkDiagnosticsRepository.requiredWifiPermissions())
+                    if (wifiPermSnapshot.isPermanentlyDenied) {
+                        com.example.aerokit.permissions.SmartPermissionManager.openAppSettings(context)
+                    } else {
+                        permissionLauncher.launch(NetworkDiagnosticsRepository.requiredWifiPermissions())
+                    }
                 },
                 onScanClick = {
                     if (!snapshot.wifiEnabled) {
@@ -349,6 +381,7 @@ private fun WifiPermissionAndControlCard(
     rationale: String,
     scanNotice: String?,
     scanNoticeIsError: Boolean,
+    openSettingsInstead: Boolean = false,
     onRequestPermissions: () -> Unit,
     onScanClick: () -> Unit,
     onRefreshClick: () -> Unit
@@ -393,7 +426,13 @@ private fun WifiPermissionAndControlCard(
                         .fillMaxWidth()
                         .testTag("wifi_grant_permission_button")
                 ) {
-                    Text(if (snapshot.hasPermission) "Grant Location for SSID" else "Grant Wi-Fi & Location Access")
+                    Text(
+                        when {
+                            openSettingsInstead -> "Open Wi-Fi Settings"
+                            snapshot.hasPermission -> "Grant Location for SSID"
+                            else -> "Grant Wi-Fi & Location Access"
+                        }
+                    )
                 }
             }
 
