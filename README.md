@@ -42,7 +42,7 @@ app/src/main/java/com/example/aerokit/
 ## Configuration & Specs
 
 - **Namespace**: `com.example.aerokit`
-- **Application ID**: `com.aistudio.aerokit.kxmpzq`
+- **Application ID**: `com.tools.aerokit`
 - **Min / Target / Compile SDK**: `24` / `34` / `34`
 - **Tech Stack**: Kotlin `1.9.22`, AGP `8.3.0`, KSP `1.9.22-1.0.17`, Jetpack Compose (M3), Navigation Compose, Room `2.6.1`, Retrofit `2.9.0`, Robolectric `4.11.1`
 

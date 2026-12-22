@@ -9,7 +9,7 @@
         android:shortcutLongLabel="@string/shortcut_calc_long">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="com.aistudio.aerokit.kxmpzq"
+            android:targetPackage="com.tools.aerokit"
             android:targetClass="com.example.aerokit.MainActivity">
             <extra android:name="route" android:value="calculator" />
         </intent>
@@ -23,7 +23,7 @@
         android:shortcutLongLabel="@string/shortcut_stopwatch_long">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="com.aistudio.aerokit.kxmpzq"
+            android:targetPackage="com.tools.aerokit"
             android:targetClass="com.example.aerokit.MainActivity">
             <extra android:name="route" android:value="tool/stopwatch" />
         </intent>
@@ -37,7 +37,7 @@
         android:shortcutLongLabel="@string/shortcut_timer_long">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="com.aistudio.aerokit.kxmpzq"
+            android:targetPackage="com.tools.aerokit"
             android:targetClass="com.example.aerokit.MainActivity">
             <extra android:name="route" android:value="tool/countdown_timer" />
         </intent>
@@ -51,7 +51,7 @@
         android:shortcutLongLabel="@string/shortcut_widgets_long">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="com.aistudio.aerokit.kxmpzq"
+            android:targetPackage="com.tools.aerokit"
             android:targetClass="com.example.aerokit.widgets.helper.WidgetHelperActivity" />
     </shortcut>
 
