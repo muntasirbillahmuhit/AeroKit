@@ -15,7 +15,7 @@ AeroKit is a fast, offline-first, all-in-one utility toolbox built natively for 
 - **Developer Tools**: JSON formatter, QR generator & scanner, password generator, UUID generator, timestamp converter, and Base64 encoder.
 - **Device & System**: Device info, battery monitor, haptic tester, storage analyzer, sensor tester, and Clear Cache utility (Room database).
 - **Home-Screen Widgets**: 16 configurable Glance/AppWidget receivers refreshed via `WorkManager`.
-- **Smart First-Time Permission Manager**: One-time Android 13+ notification introduction, tool-specific rationale dialogs before launching runtime permission prompts, external revocation recovery, auto-resume after returning from App Settings, and a live permissions overview inside Settings.
+- **Smart Permission Manager**: Requests permissions contextually on first tool use via direct native Android permission dialogs (no custom pre-permission popups), checks hardware availability and version-specific requirements, respects denials, routes permanently denied permissions to App Settings when needed, and displays a live permissions overview inside Settings.
 - **Catalog & Theme Polish**: Uniform 2-column catalog grids with section headers, truthful active-tool badges, Favorites & History tracking, Material You dynamic color, Light/Dark/System theme modes, and reduced-motion support.
 
 ## Project Structure

@@ -80,4 +80,20 @@ class ThemePreferencesRepositoryTest {
         assertEquals(ThemeMode.DARK, ThemeMode.fromStorageKey("dark"))
         assertEquals(ThemeMode.SYSTEM, ThemeMode.fromStorageKey("system"))
     }
+
+    @Test
+    fun resetToDefaults_restoresDefaultsAndPersists() {
+        ThemePreferencesRepository.setThemeMode(context, ThemeMode.DARK)
+        ThemePreferencesRepository.setDynamicColor(context, true)
+        ThemePreferencesRepository.setHapticFeedbackEnabled(context, false)
+
+        ThemePreferencesRepository.resetToDefaults(context)
+
+        // Reload from SharedPreferences to verify persistence
+        ThemePreferencesRepository.resetForTest(null)
+        val reloaded = ThemePreferencesRepository.ensureLoaded(context)
+        assertEquals(ThemeMode.LIGHT, reloaded.themeMode)
+        assertFalse(reloaded.dynamicColor)
+        assertTrue(reloaded.hapticFeedback)
+    }
 }

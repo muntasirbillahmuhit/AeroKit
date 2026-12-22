@@ -114,6 +114,10 @@ object ThemePreferencesRepository {
         persist(context, updated)
     }
 
+    fun resetToDefaults(context: Context) {
+        persist(context, ThemePreferences())
+    }
+
     fun resolveDarkTheme(mode: ThemeMode, systemInDarkTheme: Boolean): Boolean =
         when (mode) {
             ThemeMode.SYSTEM -> systemInDarkTheme

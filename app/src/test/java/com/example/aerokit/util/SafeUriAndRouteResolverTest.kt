@@ -36,6 +36,11 @@ class SafeUriAndRouteResolverTest {
     @Test
     fun resolveSafeNavigationRoute_acceptsValidStaticCategoryAndConverterRoutes() {
         assertEquals(Screen.Settings.route, AeroRouteResolver.resolveSafeNavigationRoute("settings"))
+        assertEquals(Screen.SettingsAppearance.route, AeroRouteResolver.resolveSafeNavigationRoute("settings/appearance"))
+        assertEquals(Screen.SettingsGeneral.route, AeroRouteResolver.resolveSafeNavigationRoute("settings/general"))
+        assertEquals(Screen.SettingsTools.route, AeroRouteResolver.resolveSafeNavigationRoute("settings/tools"))
+        assertEquals(Screen.SettingsStorage.route, AeroRouteResolver.resolveSafeNavigationRoute("settings/storage"))
+        assertEquals(Screen.SettingsAbout.route, AeroRouteResolver.resolveSafeNavigationRoute("settings/about"))
         assertEquals(Screen.Flashlight.route, AeroRouteResolver.resolveSafeNavigationRoute("  ${Screen.Flashlight.route}  "))
         assertEquals(Screen.CategoryTools.createRoute("sensors"), AeroRouteResolver.resolveSafeNavigationRoute("category/sensors"))
         assertEquals("converter?tab=temperature", AeroRouteResolver.resolveSafeNavigationRoute("converter?tab=TEMPERATURE"))

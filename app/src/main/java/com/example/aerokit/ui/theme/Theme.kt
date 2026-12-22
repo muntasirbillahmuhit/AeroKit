@@ -1,7 +1,6 @@
 package com.example.aerokit.ui.theme
 
 import android.animation.ValueAnimator
-import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +21,7 @@ import androidx.core.view.WindowCompat
 import com.example.aerokit.data.ThemeMode
 import com.example.aerokit.data.ThemePreferences
 import com.example.aerokit.data.ThemePreferencesRepository
+import com.example.aerokit.util.findHostActivity
 
 private val LightColorScheme = lightColorScheme(
     primary = AeroLightTextPrimary,
@@ -132,7 +132,7 @@ fun AeroKitTheme(
             } else {
                 false
             }
-        } catch (_: Throwable) {
+        } catch (_: Exception) {
             false
         }
     }
@@ -140,7 +140,7 @@ fun AeroKitTheme(
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
-            val window = (view.context as? Activity)?.window
+            val window = view.context.findHostActivity()?.window
             if (window != null) {
                 val insetsController = WindowCompat.getInsetsController(window, view)
                 insetsController.isAppearanceLightStatusBars = !darkTheme

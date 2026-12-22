@@ -53,7 +53,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.aerokit.device.StorageRepository
 import com.example.aerokit.features.cache.data.AppCacheItem
-import com.example.aerokit.features.cache.data.CacheScreenTab
 import com.example.aerokit.ui.components.AeroCard
 import com.example.aerokit.ui.components.AeroDivider
 import com.example.aerokit.ui.components.AeroEmptyState

@@ -81,4 +81,9 @@ sealed class Screen(val route: String) {
     object Favorites : Screen("favorites")
     object History : Screen("history")
     object Settings : Screen("settings")
+    object SettingsAppearance : Screen("settings/appearance")
+    object SettingsGeneral : Screen("settings/general")
+    object SettingsTools : Screen("settings/tools")
+    object SettingsStorage : Screen("settings/storage")
+    object SettingsAbout : Screen("settings/about")
 }

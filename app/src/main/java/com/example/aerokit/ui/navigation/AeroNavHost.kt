@@ -20,6 +20,7 @@ import com.example.aerokit.data.ToolRegistry
 import com.example.aerokit.features.cache.ui.ClearCacheScreen
 import com.example.aerokit.ui.components.AeroPermissionNavigator
 import com.example.aerokit.ui.screens.*
+import com.example.aerokit.ui.screens.settings.*
 
 /**
  * Main navigation graph housing all AeroKit top-level tabs, category views, and 55+ utility routes.
@@ -262,8 +263,38 @@ fun AeroNavHost(
         }
         composable(Screen.Settings.route) {
             SettingsScreen(
-                onOpenHistory = { navController.navigate(Screen.History.route) }
+                onOpenCategory = { route ->
+                    navController.navigate(route) {
+                        launchSingleTop = true
+                    }
+                }
             )
+        }
+        composable(Screen.SettingsAppearance.route) {
+            SettingsAppearanceScreen(onBackClick = popBack)
+        }
+        composable(Screen.SettingsGeneral.route) {
+            SettingsGeneralScreen(onBackClick = popBack)
+        }
+        composable(Screen.SettingsTools.route) {
+            SettingsToolsScreen(
+                onBackClick = popBack,
+                onOpenRoute = openTool
+            )
+        }
+        composable(Screen.SettingsStorage.route) {
+            SettingsStorageScreen(
+                onBackClick = popBack,
+                onOpenHistory = {
+                    navController.navigate(Screen.History.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenRoute = openTool
+            )
+        }
+        composable(Screen.SettingsAbout.route) {
+            SettingsAboutScreen(onBackClick = popBack)
         }
     }
 }

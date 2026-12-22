@@ -4,7 +4,6 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.res.Configuration
-import android.graphics.Color
 import android.widget.RemoteViews
 import com.example.aerokit.R
 import com.example.aerokit.data.WidgetDataRepository

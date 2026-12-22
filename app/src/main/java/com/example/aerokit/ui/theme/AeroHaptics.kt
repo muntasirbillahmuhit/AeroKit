@@ -33,20 +33,25 @@ object AeroHaptics {
         if (identity == cachedCtxIdentity) {
             return if (cachedHasVibrator) cachedVibrator else null
         }
-        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            (appCtx.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
-        } else {
-            appCtx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        return synchronized(this) {
+            if (identity == cachedCtxIdentity) {
+                return@synchronized if (cachedHasVibrator) cachedVibrator else null
+            }
+            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                (appCtx.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
+            } else {
+                appCtx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            }
+            val has = try {
+                vibrator?.hasVibrator() == true
+            } catch (_: Exception) {
+                false
+            }
+            cachedVibrator = vibrator
+            cachedHasVibrator = has
+            cachedCtxIdentity = identity
+            if (has) vibrator else null
         }
-        val has = try {
-            vibrator?.hasVibrator() == true
-        } catch (_: Throwable) {
-            false
-        }
-        cachedVibrator = vibrator
-        cachedHasVibrator = has
-        cachedCtxIdentity = identity
-        return if (has) vibrator else null
     }
 
     internal fun isEnabled(context: Context?): Boolean {
@@ -56,7 +61,7 @@ object AeroHaptics {
             } else {
                 ThemePreferencesRepository.preferencesFlow.value.hapticFeedback
             }
-        } catch (_: Throwable) {
+        } catch (_: Exception) {
             true
         }
     }
@@ -102,7 +107,7 @@ object AeroHaptics {
                 @Suppress("DEPRECATION")
                 vibrator.vibrate(8L)
             }
-        } catch (_: Throwable) {}
+        } catch (_: Exception) {}
     }
 
     /**
@@ -121,7 +126,7 @@ object AeroHaptics {
                 @Suppress("DEPRECATION")
                 vibrator.vibrate(14L)
             }
-        } catch (_: Throwable) {}
+        } catch (_: Exception) {}
     }
 
     /**
@@ -131,7 +136,7 @@ object AeroHaptics {
         if (!isEnabled(view.context)) return
         try {
             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-        } catch (_: Throwable) {}
+        } catch (_: Exception) {}
     }
 
     /**
@@ -145,6 +150,6 @@ object AeroHaptics {
             } else {
                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             }
-        } catch (_: Throwable) {}
+        } catch (_: Exception) {}
     }
 }

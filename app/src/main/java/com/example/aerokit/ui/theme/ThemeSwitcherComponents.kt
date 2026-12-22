@@ -6,7 +6,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -36,7 +35,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.aerokit.data.ThemeMode
-import com.example.aerokit.ui.components.AeroCard
 import com.example.aerokit.ui.components.AeroChip
 import com.example.aerokit.ui.components.AeroDialog
 import com.example.aerokit.ui.components.AeroDivider
@@ -171,120 +169,6 @@ fun QuickThemeSwitcherDialog(
             ) {
                 Text("Done")
             }
-        }
-    }
-}
-
-@Composable
-fun AeroThemeSwitcherCard(
-    modifier: Modifier = Modifier
-) {
-    val context = LocalContext.current
-    val palette = AeroThemeTokens.palette
-    val controller = LocalAeroThemeController.current
-    val prefs = controller.preferences
-    val supportsDynamic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-
-    AeroCard(
-        modifier = modifier.fillMaxWidth(),
-        cornerRadius = 18.dp,
-        contentPadding = PaddingValues(18.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Appearance & Theme",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = palette.textPrimary
-                    )
-                    Text(
-                        text = prefs.themeMode.description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.textSecondary
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(palette.surfaceSecondary)
-                        .border(1.dp, palette.divider, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                ) {
-                    Text(
-                        text = activeThemeSummary(prefs.themeMode, controller.isDarkTheme),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = AeroMonoFontFamily,
-                            fontWeight = FontWeight.SemiBold
-                        ),
-                        color = palette.accent,
-                        modifier = Modifier.testTag("settings_theme_status_badge")
-                    )
-                }
-            }
-
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(ThemeMode.entries) { mode ->
-                    AeroChip(
-                        label = mode.label,
-                        selected = prefs.themeMode == mode,
-                        onClick = { controller.onSetThemeMode(mode) },
-                        modifier = Modifier.testTag("theme_mode_${mode.storageKey}")
-                    )
-                }
-            }
-
-            AeroDivider()
-
-            ThemeToggleRow(
-                title = "Follow System Theme",
-                subtitle = if (controller.isSystemDark) {
-                    "System is currently Dark"
-                } else {
-                    "System is currently Light"
-                },
-                checked = prefs.themeMode == ThemeMode.SYSTEM,
-                testTag = "settings_follow_system_switch",
-                onCheckedChange = controller.onSetFollowSystem
-            )
-
-            ThemeToggleRow(
-                title = "Dark Mode",
-                subtitle = "Switch between light and dark monochrome surfaces",
-                checked = controller.isDarkTheme,
-                testTag = "settings_dark_mode_switch",
-                onCheckedChange = controller.onSetDarkModeEnabled
-            )
-
-            ThemeToggleRow(
-                title = "Material You Dynamic Color",
-                subtitle = if (supportsDynamic) {
-                    "Blend wallpaper accent colors while preserving contrast"
-                } else {
-                    "Requires Android 12 or newer"
-                },
-                checked = prefs.dynamicColor && supportsDynamic,
-                enabled = supportsDynamic,
-                testTag = "settings_dynamic_color_switch",
-                onCheckedChange = controller.onSetDynamicColor
-            )
-
-            ThemeToggleRow(
-                title = "Tactile Haptic Clicks",
-                subtitle = "Subtle synchronized physical clicks on buttons, switches, and sliders",
-                checked = prefs.hapticFeedback,
-                testTag = "settings_haptic_feedback_switch",
-                onCheckedChange = { next ->
-                    controller.onSetHapticFeedbackEnabled(next)
-                    if (next) {
-                        AeroHaptics.click(context)
-                    }
-                }
-            )
         }
     }
 }

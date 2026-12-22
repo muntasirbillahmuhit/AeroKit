@@ -4,7 +4,6 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,11 +12,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -68,8 +65,10 @@ import com.example.aerokit.ui.icons.AeroVectors
 import com.example.aerokit.ui.theme.AeroDotMatrixFontFamily
 import com.example.aerokit.ui.theme.AeroMonoFontFamily
 import com.example.aerokit.ui.theme.AeroThemeTokens
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.nio.charset.StandardCharsets
 
 @Composable
@@ -347,20 +346,26 @@ fun NetworkReportScreen(onBackClick: () -> Unit) {
         contract = ActivityResultContracts.CreateDocument(if (asJson) "application/json" else "text/plain")
     ) { uri ->
         if (uri != null) {
-            val res = runCatching {
-                val stream = context.contentResolver.openOutputStream(uri)
-                    ?: error("Unable to open destination file stream")
-                stream.use { out ->
-                    out.write(reportText.toByteArray(StandardCharsets.UTF_8))
-                    out.flush()
+            val contentSnapshot = reportText
+            val appContext = context.applicationContext
+            scope.launch {
+                val res = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val stream = appContext.contentResolver.openOutputStream(uri)
+                            ?: error("Unable to open destination file stream")
+                        stream.use { out ->
+                            out.write(contentSnapshot.toByteArray(StandardCharsets.UTF_8))
+                            out.flush()
+                        }
+                    }
                 }
-            }
-            if (res.isSuccess) {
-                fileFeedback = "Report exported successfully."
-                fileFeedbackIsError = false
-            } else {
-                fileFeedback = "Export failed: ${res.exceptionOrNull()?.message ?: "Unable to write file."}"
-                fileFeedbackIsError = true
+                if (res.isSuccess) {
+                    fileFeedback = "Report exported successfully."
+                    fileFeedbackIsError = false
+                } else {
+                    fileFeedback = "Export failed: ${res.exceptionOrNull()?.message ?: "Unable to write file."}"
+                    fileFeedbackIsError = true
+                }
             }
         }
     }

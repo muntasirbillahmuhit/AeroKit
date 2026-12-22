@@ -36,9 +36,10 @@ fun isSafeExternalUri(rawUri: String?): Boolean {
  * Returns true if the Activity launch succeeded, false otherwise.
  */
 fun Context.openSafeExternalUri(rawUri: String?): Boolean {
-    if (!isSafeExternalUri(rawUri)) return false
+    val trimmed = rawUri?.trim()?.takeIf { it.isNotEmpty() } ?: return false
+    if (!isSafeExternalUri(trimmed)) return false
     return runCatching {
-        val parsed = Uri.parse(rawUri!!.trim())
+        val parsed = Uri.parse(trimmed)
         val intent = Intent(Intent.ACTION_VIEW, parsed)
         if (findHostActivity() == null) {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

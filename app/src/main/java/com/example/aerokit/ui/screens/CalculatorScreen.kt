@@ -1,6 +1,7 @@
 package com.example.aerokit.ui.screens
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.util.Log
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
@@ -37,7 +38,7 @@ import com.example.aerokit.ui.theme.AeroHaptics
 import com.example.aerokit.ui.theme.AeroThemeTokens
 import com.example.aerokit.ui.theme.LocalAeroDarkTheme
 
-private class CalcHapticsBridge(private val context: android.content.Context) {
+private class CalcHapticsBridge(private val context: Context) {
     @JavascriptInterface
     fun triggerKeyFeedback(isPrimary: Boolean) {
         if (isPrimary) {
@@ -77,14 +78,24 @@ fun CalculatorScreen(
         }
     }
 
+    fun cleanupCalculatorWebView(target: WebView?) {
+        val view = target ?: return
+        if (webViewRef !== view) return
+        webViewRef = null
+        isLoaded = false
+        try {
+            view.removeJavascriptInterface("AeroCalcHaptics")
+            view.stopLoading()
+            view.webViewClient = WebViewClient()
+            view.destroy()
+        } catch (e: Exception) {
+            Log.w("CalculatorScreen", "Error while destroying calculator WebView", e)
+        }
+    }
+
     DisposableEffect(Unit) {
         onDispose {
-            try {
-                webViewRef?.destroy()
-            } catch (e: Exception) {
-                Log.w("CalculatorScreen", "Error while destroying calculator WebView", e)
-            }
-            webViewRef = null
+            cleanupCalculatorWebView(webViewRef)
         }
     }
 
@@ -151,7 +162,7 @@ fun CalculatorScreen(
                         webViewClient = object : WebViewClient() {
                             override fun shouldOverrideUrlLoading(
                                 view: WebView?,
-                                request: android.webkit.WebResourceRequest?
+                                request: WebResourceRequest?
                             ): Boolean {
                                 val url = request?.url?.toString().orEmpty()
                                 return !url.startsWith("file:///android_asset/")
@@ -188,11 +199,7 @@ fun CalculatorScreen(
                     webView.setBackgroundColor(bgInt)
                 },
                 onRelease = { webView ->
-                    if (webViewRef === webView) {
-                        webViewRef = null
-                        isLoaded = false
-                    }
-                    webView.destroy()
+                    cleanupCalculatorWebView(webView)
                 }
             )
 
