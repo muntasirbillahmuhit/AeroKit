@@ -12,9 +12,9 @@
         android:id="@+id/text_clock_header"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="AEROKIT // CLOCK"
+        android:text="@string/widget_header_clock"
         android:textColor="#8E8E95"
-        android:textSize="10sp"
+        android:textSize="11sp"
         android:textStyle="bold"
         android:letterSpacing="0.08"
         android:layout_marginBottom="4dp" />

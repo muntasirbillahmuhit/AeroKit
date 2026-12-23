@@ -279,7 +279,13 @@ fun AeroNavHost(
         composable(Screen.SettingsTools.route) {
             SettingsToolsScreen(
                 onBackClick = popBack,
-                onOpenRoute = openTool
+                onOpenRoute = { route ->
+                    if (route in bottomBarRoutes) {
+                        onNavigateBottomTab(route)
+                    } else {
+                        openTool(route)
+                    }
+                }
             )
         }
         composable(Screen.SettingsStorage.route) {

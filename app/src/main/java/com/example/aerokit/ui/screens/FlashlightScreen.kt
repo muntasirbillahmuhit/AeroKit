@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -219,7 +220,7 @@ fun FlashlightScreen(onBackClick: () -> Unit) {
     var statusError by remember { mutableStateOf<String?>(null) }
     var activeSosLetterIndex by remember { mutableIntStateOf(-1) }
     var activeSosStepSymbol by remember { mutableStateOf("") }
-    var lastSteadyOnAtMs by remember { mutableStateOf(0L) }
+    var lastSteadyOnAtMs by remember { mutableLongStateOf(0L) }
 
     val latestStrength by rememberUpdatedState(strengthLevel)
     val latestMode by rememberUpdatedState(mode)

@@ -54,5 +54,13 @@
     <!-- Clear Cache Manager -->
     <string name="clear_cache_accessibility_label">AeroKit Clear Cache Assistant</string>
     <string name="clear_cache_accessibility_description">Helps navigate supported Android App Info and Storage settings to locate and press Clear Cache when you explicitly start a cleaning session. AeroKit never presses Clear Data, never reads personal app content, and never sends data off your device.</string>
+    <string name="floating_dock_cache_label">CACHE</string>
+
+    <!-- Widget Layout Labels -->
+    <string name="widget_header_clock">AEROKIT // CLOCK</string>
+    <string name="widget_header_stopwatch">AEROKIT // STOPWATCH</string>
+    <string name="widget_action_start">START</string>
+    <string name="widget_action_stop">STOP</string>
+    <string name="widget_action_reset">RESET</string>
 </resources>
 

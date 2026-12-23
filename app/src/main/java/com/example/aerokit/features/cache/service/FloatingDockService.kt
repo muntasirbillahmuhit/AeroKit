@@ -122,7 +122,7 @@ class FloatingDockService : Service() {
             }
 
             val label = TextView(this).apply {
-                text = "CACHE"
+                text = getString(com.example.aerokit.R.string.floating_dock_cache_label)
                 setTextColor(Color.WHITE)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                 typeface = Typeface.MONOSPACE
