@@ -1,6 +1,7 @@
 package com.example.aerokit
 
 import android.content.Context
+import android.provider.Settings
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.aerokit.data.ToolRegistry
@@ -12,15 +13,13 @@ import com.example.aerokit.features.cache.data.CleaningMode
 import com.example.aerokit.features.cache.data.CleaningOutcomeStatus
 import com.example.aerokit.features.cache.data.CleaningProgressState
 import com.example.aerokit.features.cache.data.db.AeroCacheDatabase
-import com.example.aerokit.features.cache.service.CacheCleanerAccessibilityService
-import com.example.aerokit.features.cache.service.FloatingDockService
 import com.example.aerokit.ui.navigation.Screen
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -63,25 +62,18 @@ class ClearCacheManagerTest {
     }
 
     @Test
-    fun accessibilitySafetyGuardAllowsOnlyClearCacheAndBlocksDestructiveControls() {
-        assertTrue(CacheCleanerAccessibilityService.isSafeClearCacheLabel("Clear cache"))
-        assertTrue(CacheCleanerAccessibilityService.isSafeClearCacheLabel("CLEAR CACHE"))
-        assertTrue(CacheCleanerAccessibilityService.isSafeClearCacheLabel("Delete cache"))
+    fun buildAppInfoIntentTargetsRequestedPackage() {
+        val intent = CacheAnalysisRepository.buildAppInfoIntent("com.example.sample")
+        assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, intent.action)
+        assertEquals("package:com.example.sample", intent.dataString)
+    }
 
-        val blockedLabels = listOf(
-            "Clear data",
-            "Clear storage",
-            "Clear cache and data",
-            "Manage space",
-            "Uninstall",
-            "Force stop",
-            "Erase all data",
-            "Reset app preferences"
-        )
-        blockedLabels.forEach { label ->
-            assertTrue("Expected blocked: $label", CacheCleanerAccessibilityService.isBlockedDestructiveLabel(label))
-            assertFalse("Must never click: $label", CacheCleanerAccessibilityService.isSafeClearCacheLabel(label))
-        }
+    @Test
+    fun analyzeInstalledAppsIncludesSelfAppWithoutSpecialPermissions() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val snapshot = CacheAnalysisRepository.analyzeInstalledApps(context)
+        assertNull(snapshot.errorMessage)
+        assertTrue(snapshot.apps.any { it.packageName == context.packageName && it.isSelfApp })
     }
 
     @Test
@@ -105,11 +97,12 @@ class ClearCacheManagerTest {
             processedCount = 2,
             totalCount = 2,
             succeededCount = 1,
-            failedCount = 1,
+            failedCount = 0,
+            skippedCount = 1,
             estimatedRecoveredBytes = 2048L,
             startTimeMillis = 1_700_000_000_000L,
             endTimeMillis = 1_700_000_005_000L,
-            mode = CleaningMode.MIXED,
+            mode = CleaningMode.MANUAL_GUIDED,
             outcomes = listOf(
                 CleaningAppOutcome(
                     packageName = "com.example.aerokit",
@@ -123,10 +116,10 @@ class ClearCacheManagerTest {
                 CleaningAppOutcome(
                     packageName = "com.example.other",
                     appName = "Other App",
-                    cacheBeforeBytes = 512L,
+                    cacheBeforeBytes = null,
                     estimatedFreedBytes = 0L,
                     status = CleaningOutcomeStatus.MANUAL_REQUIRED,
-                    message = "Manual step required",
+                    message = "Open App Info to clear cache safely",
                     processedAtMillis = 1_700_000_004_000L
                 )
             )
@@ -141,13 +134,5 @@ class ClearCacheManagerTest {
 
         repository.deleteSession(sessionId)
         assertTrue(repository.sessionsWithResults.first().isEmpty())
-    }
-
-    @Test
-    fun floatingDockDoesNotPersistEnabledWhenOverlayPermissionMissing() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val started = FloatingDockService.setEnabled(context, true)
-        assertFalse(started)
-        assertFalse(FloatingDockService.isEnabledPref(context))
     }
 }

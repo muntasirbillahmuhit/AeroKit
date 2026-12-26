@@ -1,300 +1,273 @@
 package com.example.aerokit.features.cache.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.aerokit.R
+import com.example.aerokit.device.StorageRepository
 import com.example.aerokit.features.cache.data.CacheAnalysisRepository
-import com.example.aerokit.features.cache.data.CacheScreenTab
-import com.example.aerokit.ui.components.AeroCard
-import com.example.aerokit.ui.components.AeroChip
-import com.example.aerokit.ui.components.AeroDialog
-import com.example.aerokit.ui.components.AeroPrimaryButton
-import com.example.aerokit.ui.components.AeroSecondaryButton
-import com.example.aerokit.ui.icons.AeroActionIcon
+import com.example.aerokit.ui.components.*
 import com.example.aerokit.ui.icons.AeroTool
-import com.example.aerokit.ui.icons.AeroVectors
-import com.example.aerokit.ui.screens.AeroInfoNoticeCard
 import com.example.aerokit.ui.screens.ToolScreenScaffold
-import com.example.aerokit.ui.theme.AeroHaptics
-import com.example.aerokit.ui.theme.AeroMonoFontFamily
 import com.example.aerokit.ui.theme.AeroThemeTokens
+import java.text.DateFormat
+import java.util.Date
+
+private fun size(bytes: Long) = StorageRepository.formatBytes(bytes)
 
 @Composable
 fun ClearCacheScreen(
     onBackClick: () -> Unit,
-    viewModel: ClearCacheViewModel = viewModel()
+    viewModel: GuidedCleanViewModel = viewModel()
 ) {
     val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val historySessions by viewModel.historySessions.collectAsStateWithLifecycle()
+    val owner = LocalLifecycleOwner.current
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val sessions by viewModel.sessions.collectAsStateWithLifecycle()
     val palette = AeroThemeTokens.palette
 
-    var expandedSessionId by remember { mutableStateOf<Long?>(null) }
-    var showClearHistoryConfirm by remember { mutableStateOf(false) }
-
-    BackHandler(enabled = uiState.activeTab != CacheScreenTab.OVERVIEW) {
-        viewModel.selectTab(CacheScreenTab.OVERVIEW)
-    }
-
-    LaunchedEffect(Unit) {
-        viewModel.refreshPermissionsAndDock(context)
-        if (!uiState.hasAnalyzedOnce) {
-            viewModel.analyzeCache(context)
-        }
-    }
-
-    DisposableEffect(lifecycleOwner, context) {
+    DisposableEffect(owner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.refreshPermissionsAndDock(context)
+                viewModel.onReturn(context)
+                viewModel.load(context)
             }
         }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
     }
 
-    fun launchSettingsSafely(intent: android.content.Intent, errorMessage: String) {
-        try {
-            context.startActivity(intent)
-        } catch (_: Exception) {
-            viewModel.showErrorNotice(errorMessage)
+    LaunchedEffect(state.stage) { viewModel.load(context) }
+
+    val goBack = {
+        when (state.stage) {
+            CleanStage.OVERVIEW -> onBackClick()
+            CleanStage.GUIDE -> viewModel.stop()
+            else -> viewModel.show(CleanStage.OVERVIEW)
         }
     }
+    BackHandler(enabled = state.stage != CleanStage.OVERVIEW) { goBack() }
 
-    if (uiState.showAccessibilityDisclosure) {
-        AeroDialog(onDismissRequest = { viewModel.setShowAccessibilityDisclosure(false) }) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Accessibility Service Disclosure",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = palette.textPrimary
-                )
-                Text(
-                    text = "AeroKit Clear Cache Assistant uses the Android AccessibilityService API only when you explicitly start a cleaning session. It reads button labels inside supported Android Settings screens solely to open Storage settings and tap Clear Cache.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.textSecondary
-                )
-                Text(
-                    text = "Safety guarantee: AeroKit NEVER clicks Clear Data, Clear Storage, Uninstall, or Force Stop, never reads personal content inside apps, and never collects or transmits any data off your device.",
-                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                    color = palette.textPrimary
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    AeroSecondaryButton(
-                        onClick = { viewModel.setShowAccessibilityDisclosure(false) },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Not Now")
-                    }
-                    AeroPrimaryButton(
-                        onClick = {
-                            viewModel.setShowAccessibilityDisclosure(false)
-                            launchSettingsSafely(
-                                CacheAnalysisRepository.buildAccessibilitySettingsIntent(),
-                                "Unable to open Accessibility Settings on this device."
-                            )
-                        },
-                        useAccent = true,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("clear_cache_a11y_disclosure_confirm")
-                    ) {
-                        Text("Continue")
-                    }
-                }
-            }
-        }
-    }
+    Column(Modifier.fillMaxSize()) {
+        ToolScreenScaffold(
+            title = stringResource(R.string.clear_cache_title),
+            subtitle = stringResource(R.string.clear_cache_subtitle),
+            tool = AeroTool.CLEAR_CACHE,
+            onBackClick = { goBack() },
+            modifier = Modifier.weight(1f)
+        ) {
+            state.error?.let { msg -> item { Text(msg, color = palette.accent) } }
 
-    if (showClearHistoryConfirm) {
-        AeroDialog(onDismissRequest = { showClearHistoryConfirm = false }) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Clear All History?",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = palette.textPrimary
-                )
-                Text(
-                    text = "This permanently removes all ${historySessions.size} saved cleaning sessions from the local Room database.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.textSecondary
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    AeroSecondaryButton(
-                        onClick = { showClearHistoryConfirm = false },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Cancel")
-                    }
-                    AeroPrimaryButton(
-                        onClick = {
-                            showClearHistoryConfirm = false
-                            viewModel.clearAllHistory()
-                        },
-                        useAccent = true,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Clear")
-                    }
-                }
-            }
-        }
-    }
-
-    ToolScreenScaffold(
-        title = "Clear Cache",
-        subtitle = "APP CACHE MANAGER // ROOM HISTORY",
-        tool = AeroTool.CLEAR_CACHE,
-        toolId = "clear_cache",
-        onBackClick = onBackClick,
-        topBarActions = {
-            AeroActionIcon(
-                vector = AeroVectors.Refresh,
-                contentDescription = "Analyze installed app caches",
-                onClick = {
-                    AeroHaptics.click(context)
-                    viewModel.analyzeCache(context)
-                }
-            )
-        }
-    ) {
-        item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(CacheScreenTab.entries, key = { it.name }) { tab ->
-                    val countSuffix = when (tab) {
-                        CacheScreenTab.APPS -> if (uiState.apps.isNotEmpty()) " (${uiState.apps.size})" else ""
-                        CacheScreenTab.HISTORY -> if (historySessions.isNotEmpty()) " (${historySessions.size})" else ""
-                        else -> ""
-                    }
-                    AeroChip(
-                        label = "${tab.label}$countSuffix",
-                        selected = uiState.activeTab == tab,
-                        onClick = { viewModel.selectTab(tab) },
-                        modifier = Modifier.testTag("clear_cache_tab_${tab.name.lowercase()}")
-                    )
-                }
-            }
-        }
-
-        uiState.noticeMessage?.let { msg ->
-            item {
-                if (uiState.noticeIsError) {
-                    AeroInfoNoticeCard(text = msg, isError = true)
-                } else {
-                    AeroCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 14.dp,
-                        borderColor = palette.divider,
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+            when (state.stage) {
+                CleanStage.OVERVIEW -> {
+                    item {
+                        Column {
                             Text(
-                                text = msg,
-                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = AeroMonoFontFamily),
-                                color = palette.textPrimary,
-                                modifier = Modifier.weight(1f)
+                                stringResource(R.string.clear_cache_found_header, state.apps.size),
+                                color = palette.textSecondary
                             )
-                            TextButton(
-                                onClick = { viewModel.dismissNotice() },
-                                modifier = Modifier.minimumInteractiveComponentSize()
-                            ) {
-                                Text("OK", color = palette.accent)
+                            Text(
+                                if (state.loading) stringResource(R.string.clear_cache_scanning) else size(state.totalBytes),
+                                style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.Bold),
+                                color = palette.textPrimary
+                            )
+                            TextButton(onClick = { viewModel.show(CleanStage.HISTORY) }) {
+                                Text(stringResource(R.string.action_history), color = palette.accent)
                             }
+                        }
+                    }
+                    if (!state.loading && !state.hasUsageAccess) item {
+                        Column {
+                            Text(
+                                stringResource(R.string.clear_cache_usage_access_hint),
+                                color = palette.textSecondary
+                            )
+                            AeroSecondaryButton(onClick = {
+                                runCatching {
+                                    context.startActivity(CacheAnalysisRepository.buildUsageAccessIntent())
+                                }
+                            }) { Text(stringResource(R.string.clear_cache_grant_access)) }
+                        }
+                    }
+                    items(state.apps, key = { it.packageName }) { app ->
+                        AeroCard(cornerRadius = 16.dp, contentPadding = PaddingValues(0.dp)) {
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .toggleable(app.isSelected, role = Role.Checkbox) {
+                                        viewModel.toggle(app.packageName)
+                                    }
+                                    .padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(checked = app.isSelected, onCheckedChange = null)
+                                Spacer(Modifier.width(12.dp))
+                                Text(app.appName, Modifier.weight(1f), color = palette.textPrimary)
+                                Text(size(app.cacheBytes ?: 0L), color = palette.textSecondary)
+                            }
+                        }
+                    }
+                }
+
+                CleanStage.GUIDE -> state.current?.let { app ->
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                "APP ${state.index + 1} OF ${state.queue.size}",
+                                color = palette.textSecondary
+                            )
+                            LinearProgressIndicator(
+                                progress = {
+                                    if (state.queue.isNotEmpty()) state.index.toFloat() / state.queue.size else 0f
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                color = palette.accent
+                            )
+                            Text(
+                                app.appName,
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = palette.textPrimary
+                            )
+                            Text("${size(app.cacheBytes ?: 0L)} of cache", color = palette.textSecondary)
+                            if (app.isSelfApp) {
+                                Text(stringResource(R.string.clear_cache_self_hint), color = palette.textPrimary)
+                            } else {
+                                listOf(
+                                    stringResource(R.string.clear_cache_step_1),
+                                    stringResource(R.string.clear_cache_step_2),
+                                    stringResource(R.string.clear_cache_step_3)
+                                ).forEachIndexed { i, step ->
+                                    AeroCard(cornerRadius = 16.dp, contentPadding = PaddingValues(16.dp)) {
+                                        Text("${i + 1}.  $step", color = palette.textPrimary)
+                                    }
+                                }
+                                Text(
+                                    stringResource(R.string.clear_cache_warning_storage),
+                                    color = palette.textSecondary
+                                )
+                            }
+                            if (state.unchanged) {
+                                Text(stringResource(R.string.clear_cache_unchanged), color = palette.accent)
+                            }
+                        }
+                    }
+                }
+
+                CleanStage.RESULT -> {
+                    item {
+                        Column {
+                            Text(
+                                size(state.freedBytes),
+                                style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.Bold),
+                                color = palette.textPrimary
+                            )
+                            Text(stringResource(R.string.clear_cache_freed_label), color = palette.textSecondary)
+                        }
+                    }
+                    items(state.outcomes, key = { it.packageName }) { o ->
+                        AeroCard(cornerRadius = 16.dp, contentPadding = PaddingValues(16.dp)) {
+                            Text(
+                                "${o.appName} · ${o.status.label} · ${size(o.estimatedFreedBytes)}",
+                                color = palette.textPrimary
+                            )
+                        }
+                    }
+                }
+
+                CleanStage.HISTORY -> {
+                    if (sessions.isEmpty()) item {
+                        Text(stringResource(R.string.clear_cache_no_history), color = palette.textSecondary)
+                    }
+                    items(sessions, key = { it.session.id }) { entry ->
+                        val s = entry.session
+                        AeroCard(cornerRadius = 16.dp, contentPadding = PaddingValues(16.dp)) {
+                            Text(
+                                DateFormat.getDateTimeInstance().format(Date(s.startTimeMillis)) +
+                                    "\n${s.succeededApps}/${s.totalApps} cleared · ${size(s.estimatedRecoveredBytes)}",
+                                color = palette.textPrimary
+                            )
+                        }
+                    }
+                    if (sessions.isNotEmpty()) item {
+                        TextButton(onClick = viewModel::clearHistory) {
+                            Text(stringResource(R.string.clear_cache_clear_history), color = palette.accent)
                         }
                     }
                 }
             }
         }
 
-        when (uiState.activeTab) {
-            CacheScreenTab.OVERVIEW -> clearCacheOverviewItems(
-                uiState = uiState,
-                onAnalyzeClick = { viewModel.analyzeCache(context) },
-                onCleanSelectedClick = { viewModel.startCleanSelected(context) },
-                onAutoCleanClick = { viewModel.startAutoClean(context) },
-                onOpenHistoryClick = { viewModel.selectTab(CacheScreenTab.HISTORY) },
-                onOpenAppsClick = { viewModel.selectTab(CacheScreenTab.APPS) },
-                onRequestAccessibilityClick = { viewModel.setShowAccessibilityDisclosure(true) },
-                onRequestUsageAccessClick = {
-                    launchSettingsSafely(
-                        CacheAnalysisRepository.buildUsageAccessIntent(),
-                        "Unable to open Usage Access settings on this device."
-                    )
-                },
-                onToggleFloatingDock = { enable -> viewModel.toggleFloatingDock(context, enable) }
-            )
-            CacheScreenTab.APPS -> clearCacheAppListItems(
-                uiState = uiState,
-                onSearchChange = { viewModel.updateSearchQuery(it) },
-                onToggleSelect = { viewModel.toggleAppSelection(it) },
-                onSelectAll = { viewModel.selectAllApps() },
-                onDeselectAll = { viewModel.deselectAllApps() },
-                onCleanSelected = { viewModel.startCleanSelected(context) },
-                onAnalyzeClick = { viewModel.analyzeCache(context) }
-            )
-            CacheScreenTab.PROGRESS -> clearCacheProgressItems(
-                progress = uiState.progress,
-                onCancelClick = { viewModel.cancelCleaning() },
-                onRetryFailedClick = { viewModel.retryFailedApps(context) },
-                onOpenAppInfo = { pkg ->
-                    launchSettingsSafely(
-                        CacheAnalysisRepository.buildAppInfoIntent(pkg),
-                        "Unable to open App Info for $pkg."
+        // Fixed bottom action bar
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            when (state.stage) {
+                CleanStage.OVERVIEW -> AeroPrimaryButton(
+                    onClick = viewModel::start,
+                    enabled = !state.loading && state.selected.isNotEmpty(),
+                    useAccent = true,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        stringResource(
+                            R.string.clear_cache_clean_action,
+                            state.selected.size,
+                            size(state.selectedBytes)
+                        )
                     )
                 }
-            )
-            CacheScreenTab.HISTORY -> clearCacheHistoryItems(
-                sessions = historySessions,
-                expandedSessionId = expandedSessionId,
-                onToggleExpand = { id ->
-                    expandedSessionId = if (expandedSessionId == id) null else id
-                },
-                onDeleteSession = { viewModel.deleteHistorySession(it) },
-                onClearAllClick = { showClearHistoryConfirm = true }
-            )
+
+                CleanStage.GUIDE -> {
+                    AeroPrimaryButton(
+                        onClick = { viewModel.openCurrent(context) },
+                        enabled = !state.busy,
+                        useAccent = true,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            when {
+                                state.busy -> stringResource(R.string.clear_cache_checking)
+                                state.current?.isSelfApp == true -> stringResource(R.string.clear_cache_clear_now)
+                                else -> stringResource(R.string.clear_cache_open_settings)
+                            }
+                        )
+                    }
+                    AeroSecondaryButton(
+                        onClick = viewModel::skip,
+                        enabled = !state.busy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(stringResource(R.string.clear_cache_skip)) }
+                    TextButton(
+                        onClick = viewModel::stop,
+                        enabled = !state.busy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(stringResource(R.string.clear_cache_stop), color = palette.textSecondary) }
+                }
+
+                CleanStage.RESULT -> AeroPrimaryButton(
+                    onClick = { viewModel.show(CleanStage.OVERVIEW) },
+                    useAccent = true,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(stringResource(R.string.action_finish)) }
+
+                CleanStage.HISTORY -> Unit
+            }
         }
     }
 }

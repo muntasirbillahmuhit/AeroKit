@@ -1,5 +1,6 @@
 package com.example.aerokit.ui.screens
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,9 +23,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.aerokit.R
 import com.example.aerokit.ui.icons.AeroVectors
 import com.example.aerokit.ui.navigation.Screen
 import com.example.aerokit.ui.screens.settings.SettingsListDivider
@@ -33,7 +36,7 @@ import com.example.aerokit.ui.theme.AeroDotMatrixFontFamily
 import com.example.aerokit.ui.theme.AeroThemeTokens
 
 private data class SettingsCategoryEntry(
-    val title: String,
+    @StringRes val titleRes: Int,
     val icon: ImageVector,
     val route: String,
     val testTag: String
@@ -41,31 +44,31 @@ private data class SettingsCategoryEntry(
 
 private val SETTINGS_CATEGORIES = listOf(
     SettingsCategoryEntry(
-        title = "Appearance",
+        titleRes = R.string.settings_category_appearance,
         icon = AeroVectors.ThemeSun,
         route = Screen.SettingsAppearance.route,
         testTag = "settings_category_appearance"
     ),
     SettingsCategoryEntry(
-        title = "General",
+        titleRes = R.string.settings_category_general,
         icon = AeroVectors.SettingsOutlined,
         route = Screen.SettingsGeneral.route,
         testTag = "settings_category_general"
     ),
     SettingsCategoryEntry(
-        title = "Tools",
+        titleRes = R.string.settings_category_tools,
         icon = AeroVectors.Toolbox,
         route = Screen.SettingsTools.route,
         testTag = "settings_category_tools"
     ),
     SettingsCategoryEntry(
-        title = "Storage & Data",
+        titleRes = R.string.settings_category_storage,
         icon = AeroVectors.StorageAnalyzer,
         route = Screen.SettingsStorage.route,
         testTag = "settings_category_storage"
     ),
     SettingsCategoryEntry(
-        title = "About",
+        titleRes = R.string.settings_category_about,
         icon = AeroVectors.Info,
         route = Screen.SettingsAbout.route,
         testTag = "settings_category_about"
@@ -92,7 +95,7 @@ fun SettingsScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = "Settings",
+                text = stringResource(R.string.settings_title),
                 style = MaterialTheme.typography.headlineSmall.copy(
                     fontFamily = AeroDotMatrixFontFamily,
                     fontWeight = FontWeight.Bold,
@@ -121,7 +124,7 @@ fun SettingsScreen(
                             SettingsListDivider(hasLeadingIcon = true)
                         }
                         SettingsNavRow(
-                            title = category.title,
+                            title = stringResource(category.titleRes),
                             icon = category.icon,
                             showChevron = true,
                             testTag = category.testTag,

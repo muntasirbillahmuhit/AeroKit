@@ -1,0 +1,118 @@
+<resources>
+    <string name="app_name">AeroKit</string>
+
+    <!-- Bottom Navigation -->
+    <string name="nav_home">হোম</string>
+    <string name="nav_explore">এক্সপ্লোর</string>
+    <string name="nav_favorites">প্রিয়</string>
+    <string name="nav_settings">সেটিংস</string>
+
+    <!-- Settings -->
+    <string name="settings_title">সেটিংস</string>
+    <string name="settings_category_appearance">দেখতে যেমন</string>
+    <string name="settings_category_general">সাধারণ</string>
+    <string name="settings_category_tools">টুলসমূহ</string>
+    <string name="settings_category_storage">স্টোরেজ ও ডেটা</string>
+    <string name="settings_category_about">অ্যাপ সম্পর্কে</string>
+    <string name="settings_about_version">অ্যাপ সংস্করণ</string>
+    <string name="settings_about_whats_new">নতুন যা আছে</string>
+    <string name="settings_about_privacy">গোপনীয়তা নীতি</string>
+    <string name="settings_about_licenses">ওপেন সোর্স লাইসেন্স</string>
+    <string name="settings_about_utilities">অন্তর্ভুক্ত টুলসমূহ</string>
+    <string name="settings_about_utilities_value">%1$dটি টুল · %2$dটি বিভাগ</string>
+    <string name="settings_about_version_label">সংস্করণ %1$s</string>
+    <string name="settings_whats_new_1">• সেটিংসকে সংক্ষিপ্ত ও বিভাগভিত্তিক নকশায় সাজানো হয়েছে।</string>
+    <string name="settings_whats_new_2">• প্রথম ব্যবহারে সরাসরি Android-এর মূল অনুমতি অনুরোধ চালু করা হয়েছে।</string>
+    <string name="settings_whats_new_3">• WebView বন্ধ করা এবং ব্যাকগ্রাউন্ডে ফাইল সেভের নির্ভরযোগ্যতা বাড়ানো হয়েছে।</string>
+    <string name="settings_privacy_body_1">AeroKit অফলাইন-প্রথম অ্যাপ; এতে কোনো অ্যাকাউন্ট, বিজ্ঞাপন বা অ্যানালিটিক্স SDK নেই। প্রিয় তালিকা, ইতিহাস, নোট, টাস্ক, টাইমারের অবস্থা ও পছন্দসমূহ আপনার ডিভাইসেই সংরক্ষিত থাকে।</string>
+    <string name="settings_privacy_body_2">ঐচ্ছিক অনুমতিগুলো (ক্যামেরা, মাইক্রোফোন, লোকেশন/Wi-Fi, নোটিফিকেশন এবং Clear Cache-এ ঐচ্ছিক Usage Access) কেবল সংশ্লিষ্ট টুলে ব্যবহৃত হয়। AeroKit কোনো Accessibility বা overlay সার্ভিস ব্যবহার করে না।</string>
+    <string name="settings_privacy_body_3">নেটওয়ার্ক টুলগুলো কেবল ব্যবহার করলে তৃতীয় পক্ষের সার্ভারে যুক্ত হয়: Open-Meteo (আবহাওয়া), open.er-api.com ও Frankfurter (মুদ্রা), ipwho.is / ipinfo.io / ipify (IP তথ্য), LibreSpeed সার্ভার তালিকা এবং Clouvider / OpenSpeed / Riverside Rocks / Cloudflare (স্পিড টেস্ট), ও ব্যবহারকারীর নির্বাচিত Ping/DNS হোস্ট।</string>
+    <string name="settings_privacy_contact">যোগাযোগ: [YOUR_CONTACT_EMAIL]</string>
+
+    <!-- Common Actions -->
+    <string name="action_ok">ঠিক আছে</string>
+    <string name="action_cancel">বাতিল</string>
+    <string name="action_clear">মুছুন</string>
+    <string name="action_finish">সম্পন্ন</string>
+    <string name="action_history">ইতিহাস</string>
+
+    <!-- Clear Cache -->
+    <string name="clear_cache_title">ক্যাশ মুছুন</string>
+    <string name="clear_cache_subtitle">ধাপে ধাপে পরিষ্কার</string>
+    <string name="clear_cache_scanning">স্ক্যান হচ্ছে…</string>
+    <string name="clear_cache_found_header">ক্যাশ পাওয়া গেছে · %1$dটি অ্যাপ</string>
+    <string name="clear_cache_usage_access_hint">অন্য অ্যাপের ক্যাশ মাপতে Usage Access অনুমতি দিন।</string>
+    <string name="clear_cache_grant_access">অনুমতি দিন</string>
+    <string name="clear_cache_step_1">Storage &amp; cache-এ ট্যাপ করুন</string>
+    <string name="clear_cache_step_2">Clear cache-এ ট্যাপ করুন</string>
+    <string name="clear_cache_step_3">AeroKit-এ ফিরে আসুন</string>
+    <string name="clear_cache_warning_storage">“Clear storage”-এ ট্যাপ করবেন না; এতে অ্যাপের ডেটা মুছে যাবে।</string>
+    <string name="clear_cache_self_hint">AeroKit নিজের ক্যাশ সরাসরি মুছতে পারে।</string>
+    <string name="clear_cache_unchanged">ক্যাশ সাইজ বদলায়নি। আবার চেষ্টা করুন বা এড়িয়ে যান।</string>
+    <string name="clear_cache_open_settings">অ্যাপ সেটিংস খুলুন</string>
+    <string name="clear_cache_clear_now">এখনই মুছুন</string>
+    <string name="clear_cache_checking">যাচাই হচ্ছে…</string>
+    <string name="clear_cache_skip">এই অ্যাপ বাদ দিন</string>
+    <string name="clear_cache_stop">পরিষ্কার থামান</string>
+    <string name="clear_cache_clean_action">%1$dটি অ্যাপ পরিষ্কার · %2$s</string>
+    <string name="clear_cache_freed_label">ফাঁকা হয়েছে · পরিষ্কারের পর মাপা</string>
+    <string name="clear_cache_no_history">এখনো কোনো পরিষ্কারের ইতিহাস নেই</string>
+    <string name="clear_cache_clear_history">ইতিহাস মুছুন</string>
+
+    <!-- Shortcuts -->
+    <string name="shortcut_widgets_short">উইজেট</string>
+    <string name="shortcut_widgets_long">AeroKit উইজেটসমূহ</string>
+    <string name="shortcut_calc_short">ক্যালকুলেটর</string>
+    <string name="shortcut_calc_long">সায়েন্টিফিক ক্যালকুলেটর</string>
+    <string name="shortcut_stopwatch_short">স্টপওয়াচ</string>
+    <string name="shortcut_stopwatch_long">সঠিক স্টপওয়াচ</string>
+    <string name="shortcut_timer_short">টাইমার</string>
+    <string name="shortcut_timer_long">কাউন্টডাউন টাইমার</string>
+
+    <!-- Widgets -->
+    <string name="widget_calc_label">AeroKit: ক্যালকুলেটর</string>
+    <string name="widget_calc_desc">সায়েন্টিফিক মোডসহ দ্রুত ইন্টারঅ্যাক্টিভ ক্যালকুলেটর</string>
+    <string name="widget_todo_label">AeroKit: কাজ</string>
+    <string name="widget_todo_desc">দৈনন্দিন কাজের তালিকা ও চেকলিস্ট</string>
+    <string name="widget_notes_label">AeroKit: নোটস</string>
+    <string name="widget_notes_desc">দ্রুত নোট দেখুন ও লিখে রাখুন</string>
+    <string name="widget_pomodoro_label">AeroKit: পোমোডোরো</string>
+    <string name="widget_pomodoro_desc">শুরু, বিরতি ও ব্রেক কন্ট্রোলসহ ফোকাস টাইমার</string>
+    <string name="widget_battery_label">AeroKit: ব্যাটারি ও ডিভাইস</string>
+    <string name="widget_battery_desc">লাইভ ব্যাটারি লেভেল, স্টোরেজ ও RAM তথ্য</string>
+    <string name="widget_devtools_label">AeroKit: ডেভটুলস</string>
+    <string name="widget_devtools_desc">দ্রুত UUID জেনারেটর, Unix সময় ও ডেভ শর্টকাট</string>
+    <string name="widget_converter_label">AeroKit: কনভার্টার</string>
+    <string name="widget_converter_desc">একক ও মুদ্রার দ্রুত রূপান্তর</string>
+    <string name="widget_weather_label">AeroKit: আবহাওয়া</string>
+    <string name="widget_weather_desc">ক্যাশ করা আবহাওয়ার পূর্বাভাস ও সংযোগ অবস্থা</string>
+    <string name="widget_shortcuts_label">AeroKit: কুইক লঞ্চ</string>
+    <string name="widget_shortcuts_desc">প্রিয় টুলগুলোর দ্রুত হোম-স্ক্রিন শর্টকাট</string>
+    <string name="widget_universal_label">AeroKit: কাস্টম টুল</string>
+    <string name="widget_universal_desc">কাস্টম থিম ও টুলসহ পরিবর্তনযোগ্য উইজেট</string>
+    <string name="widget_digital_clock_label">AeroKit: ডিজিটাল ঘড়ি</string>
+    <string name="widget_digital_clock_desc">তারিখ ও ফরম্যাটসহ লাইভ ডিজিটাল ঘড়ি</string>
+    <string name="widget_analog_clock_label">AeroKit: অ্যানালগ ঘড়ি</string>
+    <string name="widget_analog_clock_desc">ক্লাসিক অ্যানালগ ঘড়ির ডায়াল</string>
+    <string name="widget_stopwatch_label">AeroKit: স্টপওয়াচ</string>
+    <string name="widget_stopwatch_desc">শুরু, থামান ও রিসেট বাটনসহ লাইভ স্টপওয়াচ</string>
+    <string name="widget_countdown_label">AeroKit: কাউন্টডাউন টাইমার</string>
+    <string name="widget_countdown_desc">দ্রুত সময়ের প্রিসেটসহ কাউন্টডাউন টাইমার</string>
+    <string name="widget_storage_label">AeroKit: স্টোরেজ</string>
+    <string name="widget_storage_desc">ব্যবহৃত, খালি ও মোট ডিভাইস স্টোরেজ</string>
+    <string name="widget_network_label">AeroKit: নেটওয়ার্ক</string>
+    <string name="widget_network_desc">সক্রিয় নেটওয়ার্ক, অবস্থা ও লোকাল IP তথ্য</string>
+
+    <!-- Network & Connectivity Center -->
+    <string name="network_wifi_permission_rationale">সংযুক্ত SSID/BSSID পড়া এবং কাছাকাছি Wi-Fi নেটওয়ার্ক স্ক্যান করতে Android-এর লোকেশন বা Wi-Fi অনুমতি প্রয়োজন। AeroKit কখনোই আপনার লোকেশন ট্র্যাক বা আপলোড করে না।</string>
+    <string name="network_speed_test_disclaimer">পাবলিক LibreSpeed সার্ভারের মাধ্যমে চালিত। বারবার স্পিড টেস্ট করলে মোবাইল বা Wi-Fi ডেটা খরচ হবে।</string>
+    <string name="network_ping_icmp_note">OS অনুমতি দিলে ICMP echo ব্যবহার করে; সীমিত Android ডিভাইসে পোর্ট 443/80-এ TCP RTT ব্যবহার করে।</string>
+    <string name="network_monitor_foreground_note">Android ব্যাকগ্রাউন্ড সীমা মানতে কেবল স্ক্রিনে সক্রিয় থাকা অবস্থায় সংযোগের পরিবর্তন পর্যবেক্ষণ করে।</string>
+
+    <!-- Widget Layout Labels -->
+    <string name="widget_header_clock">AEROKIT // ঘড়ি</string>
+    <string name="widget_header_stopwatch">AEROKIT // স্টপওয়াচ</string>
+    <string name="widget_action_start">শুরু</string>
+    <string name="widget_action_stop">থামান</string>
+    <string name="widget_action_reset">রিসেট</string>
+</resources>

@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="AeroKit">
-<title>AeroKit fx-991CW</title>
+<title>AeroKit AeroSci Calculator</title>
 <style>
  :root{
   box-sizing:border-box;
@@ -325,11 +325,11 @@ sub{font-size:.7em;line-height:0;vertical-align:baseline;position:relative;top:.
 <div id="calc">
  <div class="brand">
   <div class="brand-row"><b>AEROKIT</b><span class="dot"></span></div>
-  <i>FX-991CW // SCIENTIFIC</i>
+  <i>AEROSCI // SCIENTIFIC</i>
  </div>
  <div class="telemetry-panel" aria-hidden="true">
   <div class="dot-grid"></div>
-  <div class="spec-tag">NATURAL-V.P.A.M.</div>
+  <div class="spec-tag">SYMBOLIC MATH ENGINE</div>
  </div>
  <div id="bezel">
   <div id="scr">
@@ -484,7 +484,7 @@ Complex:[{n:"Complex",e:[{l:"i  Imaginary unit",t:["i"]},{l:"Abs(  Modulus",t:["
 Matrix:[{n:"Matrix",e:[{l:"MatA  Matrix A",t:["MatA"]},{l:"MatB  Matrix B",t:["MatB"]},{l:"MatC  Matrix C",t:["MatC"]},{l:"MatD  Matrix D",t:["MatD"]},{l:"MatE  Matrix E",t:["MatE"]},{l:"MatF  Matrix F",t:["MatF"]},{l:"MatG  Matrix G",t:["MatG"]},{l:"MatH  Matrix H",t:["MatH"]},{l:"MatI  Matrix I",t:["MatI"]},{l:"MatJ  Matrix J",t:["MatJ"]},{l:"Det(  Determinant",t:["Det("]},{l:"Trn(  Transpose",t:["Trn("]},{l:"Identity(  Identity matrix",t:["Identity("]},{l:"x⁻¹  Inverse",t:["⁻¹"]}]}],
 Vector:[{n:"Vector",e:[{l:"VctA  Vector A",t:["VctA"]},{l:"VctB  Vector B",t:["VctB"]},{l:"VctC  Vector C",t:["VctC"]},{l:"VctD  Vector D",t:["VctD"]},{l:"VctE  Vector E",t:["VctE"]},{l:"VctF  Vector F",t:["VctF"]},{l:"VctG  Vector G",t:["VctG"]},{l:"VctH  Vector H",t:["VctH"]},{l:"VctI  Vector I",t:["VctI"]},{l:"VctJ  Vector J",t:["VctJ"]},{l:"Dot(  Dot product",t:["Dot("]},{l:"Angle(  Angle between",t:["Angle("]},{l:"UnitV(  Unit vector",t:["UnitV("]},{l:"Abs(  Magnitude",t:["Abs("]},{l:"×  Cross product",t:["×"]}]}],
 "Base-N":[{n:"Base-N",e:["AND","OR","XOR","NOT","Supported Logical Operations"].map(l=>({l:l}))}],
-// Spreadsheet-only: the 7 entries under CATALOG > [Spreadsheet] in the official fx-991CW manual
+// Spreadsheet-only: catalog functions for AeroSci Spreadsheet mode
 Spreadsheet:[{n:"Spreadsheet",e:[{l:"Grab  Pick a cell reference"},{l:"$  Absolute reference"},{l:":  Range separator"},{l:"Min(  Min(start:end)"},{l:"Max(  Max(start:end)"},{l:"Mean(  Mean(start:end)"},{l:"Sum(  Sum(start:end)"}]}]
 };
 // Spreadsheet mode: its own category first, then the general categories (never Matrix / Vector / Base-N)
@@ -539,7 +539,7 @@ function catKey(v){
  rend()}
 // ================= SETTINGS (persistent) =================
 // Edit ABOUT to put your own name / version.
-const ABOUT={name:"AeroKit",version:"1.0.0",model:"fx-991CW",developer:"AeroKit"};
+const ABOUT={name:"AeroKit",version:"1.0.0",model:"AeroSci-1",developer:"AeroKit"};
 const SD={
  frac:{n:"Fraction Result",o:["d/c","Mixed"],d:"d/c"},
  cplx:{n:"Complex",o:["a+bi","r∠θ"],d:"a+bi"},
@@ -964,7 +964,7 @@ function summ(f,a,b){
 //          2 = Define editor · 3 = "not defined yet" prompt
 let fnDirect=false,fnTop=0,fnSel='f',fnDefW='f',fnDefB={a:[],c:0},fnPend=false,fnPrm=0,fnErr="";
 const FD={f:[],g:[]};   // fresh user definitions; old demo and saved values are cleared once
-const FDKEY="classix.fn.v1", FDRESETKEY="classix.fn.reset.v2";
+const FDKEY="aerokit.sci.fn.v1", FDRESETKEY="aerokit.sci.fn.reset.v2";
 // One-time cleanup: remove previously stored demo/user definitions without
 // preventing new definitions from being saved in future sessions.
 try{if(localStorage.getItem(FDRESETKEY)!="1"){localStorage.removeItem(FDKEY);localStorage.setItem(FDRESETKEY,"1")}}catch(e){}

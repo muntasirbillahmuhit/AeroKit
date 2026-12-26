@@ -10,7 +10,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import com.example.aerokit.R
 import com.example.aerokit.data.ToolRegistry
 import com.example.aerokit.ui.icons.AeroVectors
 import com.example.aerokit.ui.theme.AeroMonoFontFamily
@@ -28,6 +30,7 @@ private val OPEN_SOURCE_LIBRARIES = listOf(
     "AndroidX Navigation & Lifecycle" to "Apache License 2.0",
     "AndroidX Room, WorkManager & Glance" to "Apache License 2.0",
     "AndroidX CameraX" to "Apache License 2.0",
+    "AndroidX ExifInterface" to "Apache License 2.0",
     "Retrofit & Gson" to "Apache License 2.0",
     "ZXing Core" to "Apache License 2.0",
     "Material Components for Android" to "Apache License 2.0"
@@ -59,11 +62,11 @@ fun SettingsAboutScreen(
     when (activeDialog) {
         AboutDialogType.WHATS_NEW -> {
             SettingsInfoDialog(
-                title = "What's New",
+                title = stringResource(R.string.settings_about_whats_new),
                 onDismiss = { activeDialog = null }
             ) {
                 Text(
-                    text = "Version $appVersion",
+                    text = stringResource(R.string.settings_about_version_label, appVersion),
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = AeroMonoFontFamily,
                         fontWeight = FontWeight.SemiBold
@@ -71,17 +74,17 @@ fun SettingsAboutScreen(
                     color = palette.accent
                 )
                 Text(
-                    text = "• Redesigned Settings into a compact, category-based layout.",
+                    text = stringResource(R.string.settings_whats_new_1),
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.textPrimary
                 )
                 Text(
-                    text = "• Direct native Android permission requests on first tool use.",
+                    text = stringResource(R.string.settings_whats_new_2),
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.textPrimary
                 )
                 Text(
-                    text = "• Improved WebView teardown and background file export reliability.",
+                    text = stringResource(R.string.settings_whats_new_3),
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.textPrimary
                 )
@@ -90,22 +93,27 @@ fun SettingsAboutScreen(
 
         AboutDialogType.PRIVACY -> {
             SettingsInfoDialog(
-                title = "Privacy Policy",
+                title = stringResource(R.string.settings_about_privacy),
                 onDismiss = { activeDialog = null }
             ) {
                 Text(
-                    text = "AeroKit is built offline-first. Your favorites, history, notes, timer state, and preferences are stored locally on your device.",
+                    text = stringResource(R.string.settings_privacy_body_1),
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.textPrimary
                 )
                 Text(
-                    text = "Permissions such as Camera, Microphone, and Location are requested only when you use a feature that requires them.",
+                    text = stringResource(R.string.settings_privacy_body_2),
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.textSecondary
                 )
                 Text(
-                    text = "Network tools (Speed Test, Weather, IP Info, DNS Lookup, and Currency) connect only when invoked.",
+                    text = stringResource(R.string.settings_privacy_body_3),
                     style = MaterialTheme.typography.bodyMedium,
+                    color = palette.textSecondary
+                )
+                Text(
+                    text = stringResource(R.string.settings_privacy_contact),
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = AeroMonoFontFamily),
                     color = palette.textSecondary
                 )
             }
@@ -113,7 +121,7 @@ fun SettingsAboutScreen(
 
         AboutDialogType.LICENSES -> {
             SettingsInfoDialog(
-                title = "Open Source Licenses",
+                title = stringResource(R.string.settings_about_licenses),
                 onDismiss = { activeDialog = null }
             ) {
                 OPEN_SOURCE_LIBRARIES.forEach { (name, license) ->
@@ -135,12 +143,12 @@ fun SettingsAboutScreen(
     }
 
     SettingsCategoryScaffold(
-        title = "About",
+        title = stringResource(R.string.settings_category_about),
         onBackClick = onBackClick
     ) {
         item(key = "about_version") {
             SettingsNavRow(
-                title = "App Version",
+                title = stringResource(R.string.settings_about_version),
                 icon = AeroVectors.DeviceInfo,
                 value = appVersion,
                 showChevron = false,
@@ -151,7 +159,7 @@ fun SettingsAboutScreen(
 
         item(key = "about_whats_new") {
             SettingsNavRow(
-                title = "What's New",
+                title = stringResource(R.string.settings_about_whats_new),
                 icon = AeroVectors.Info,
                 testTag = "settings_about_whats_new",
                 onClick = { activeDialog = AboutDialogType.WHATS_NEW }
@@ -161,7 +169,7 @@ fun SettingsAboutScreen(
 
         item(key = "about_privacy") {
             SettingsNavRow(
-                title = "Privacy Policy",
+                title = stringResource(R.string.settings_about_privacy),
                 icon = AeroVectors.Shield,
                 testTag = "settings_about_privacy",
                 onClick = { activeDialog = AboutDialogType.PRIVACY }
@@ -171,7 +179,7 @@ fun SettingsAboutScreen(
 
         item(key = "about_licenses") {
             SettingsNavRow(
-                title = "Open Source Licenses",
+                title = stringResource(R.string.settings_about_licenses),
                 icon = AeroVectors.DeveloperTools,
                 testTag = "settings_about_licenses",
                 onClick = { activeDialog = AboutDialogType.LICENSES }
@@ -181,9 +189,13 @@ fun SettingsAboutScreen(
 
         item(key = "about_utilities") {
             SettingsNavRow(
-                title = "Utilities Included",
+                title = stringResource(R.string.settings_about_utilities),
                 icon = AeroVectors.Toolbox,
-                value = "${ToolRegistry.tools.size} tools · ${ToolRegistry.categories.size} categories",
+                value = stringResource(
+                    R.string.settings_about_utilities_value,
+                    ToolRegistry.tools.size,
+                    ToolRegistry.categories.size
+                ),
                 showChevron = false,
                 testTag = "settings_about_utilities"
             )

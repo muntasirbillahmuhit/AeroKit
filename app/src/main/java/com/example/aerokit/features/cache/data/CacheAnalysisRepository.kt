@@ -2,7 +2,6 @@ package com.example.aerokit.features.cache.data
 
 import android.app.AppOpsManager
 import android.app.usage.StorageStatsManager
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -12,24 +11,14 @@ import android.os.Build
 import android.os.Process
 import android.os.storage.StorageManager
 import android.provider.Settings
-import android.text.TextUtils
 import android.util.Log
 import com.example.aerokit.device.StorageRepository
-import com.example.aerokit.features.cache.service.CacheCleanerAccessibilityService
 import java.io.File
 import java.util.Locale
 
 object CacheAnalysisRepository {
 
     private const val TAG = "CacheAnalysisRepo"
-
-    fun checkPermissions(context: Context): CachePermissionStatus {
-        return CachePermissionStatus(
-            hasUsageAccess = hasUsageStatsPermission(context),
-            isAccessibilityEnabled = isAccessibilityServiceEnabled(context),
-            hasOverlayPermission = Settings.canDrawOverlays(context)
-        )
-    }
 
     fun hasUsageStatsPermission(context: Context): Boolean {
         return try {
@@ -52,28 +41,6 @@ object CacheAnalysisRepository {
             mode == AppOpsManager.MODE_ALLOWED
         } catch (e: Exception) {
             Log.w(TAG, "Unable to inspect Usage Access state", e)
-            false
-        }
-    }
-
-    fun isAccessibilityServiceEnabled(context: Context): Boolean {
-        return try {
-            val expected = ComponentName(context, CacheCleanerAccessibilityService::class.java)
-            val enabledServices = Settings.Secure.getString(
-                context.contentResolver,
-                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-            ) ?: return false
-            val splitter = TextUtils.SimpleStringSplitter(':')
-            splitter.setString(enabledServices)
-            while (splitter.hasNext()) {
-                val component = ComponentName.unflattenFromString(splitter.next())
-                if (component != null && component == expected) {
-                    return true
-                }
-            }
-            false
-        } catch (e: Exception) {
-            Log.w(TAG, "Unable to inspect enabled accessibility services", e)
             false
         }
     }
@@ -245,21 +212,6 @@ object CacheAnalysisRepository {
 
     fun buildUsageAccessIntent(): Intent {
         return Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-    }
-
-    fun buildAccessibilitySettingsIntent(): Intent {
-        return Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-    }
-
-    fun buildOverlayPermissionIntent(context: Context): Intent {
-        return Intent(
-            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-            Uri.parse("package:${context.packageName}")
-        ).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
     }

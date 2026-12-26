@@ -108,7 +108,7 @@ fun CalculatorScreen(
         if (onBackClick != null) {
             AeroTopBar(
                 title = "Scientific Calculator",
-                subtitle = "FX-991CW PRECISION ENGINE",
+                subtitle = "AEROSCI PRECISION ENGINE",
                 tool = AeroTool.SCIENTIFIC_CALCULATOR,
                 onBackClick = onBackClick,
                 isFavorite = favoriteIds.contains("scientific_calculator"),

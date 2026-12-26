@@ -16,17 +16,9 @@ enum class CleaningOutcomeStatus(val label: String) {
 }
 
 enum class CleaningMode(val storageValue: String, val label: String) {
-    ACCESSIBILITY_AUTO("ACCESSIBILITY_AUTO", "Assisted Auto Clean"),
     DIRECT_SELF("DIRECT_SELF", "Direct App Cache"),
-    MANUAL_GUIDED("MANUAL_GUIDED", "Manual Settings Guided"),
-    MIXED("MIXED", "Mixed (Direct + Assisted)")
+    MANUAL_GUIDED("MANUAL_GUIDED", "App Info Guided")
 }
-
-data class CachePermissionStatus(
-    val hasUsageAccess: Boolean,
-    val isAccessibilityEnabled: Boolean,
-    val hasOverlayPermission: Boolean
-)
 
 data class AppCacheItem(
     val packageName: String,

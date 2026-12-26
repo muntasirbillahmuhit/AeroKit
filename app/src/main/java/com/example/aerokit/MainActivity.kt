@@ -54,10 +54,10 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     private val pendingRouteFlow = MutableStateFlow<String?>(null)
 
-    override fun onNewIntent(intent: Intent?) {
+    override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        intent?.getStringExtra("route")?.let { route ->
+        intent.getStringExtra("route")?.let { route ->
             pendingRouteFlow.value = route
         }
     }
@@ -175,12 +175,16 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    val navItems = remember {
+                    val homeLabel = androidx.compose.ui.res.stringResource(R.string.nav_home)
+                    val exploreLabel = androidx.compose.ui.res.stringResource(R.string.nav_explore)
+                    val favoritesLabel = androidx.compose.ui.res.stringResource(R.string.nav_favorites)
+                    val settingsLabel = androidx.compose.ui.res.stringResource(R.string.nav_settings)
+                    val navItems = remember(homeLabel, exploreLabel, favoritesLabel, settingsLabel) {
                         listOf(
-                            AeroNavItem(Screen.Home.route, "Home", AeroVectors.HomeFilled, AeroVectors.HomeOutlined),
-                            AeroNavItem(Screen.Explore.route, "Explore", AeroVectors.ExploreFilled, AeroVectors.ExploreOutlined),
-                            AeroNavItem(Screen.Favorites.route, "Favorites", AeroVectors.FavoritesFilled, AeroVectors.FavoritesOutlined),
-                            AeroNavItem(Screen.Settings.route, "Settings", AeroVectors.SettingsFilled, AeroVectors.SettingsOutlined)
+                            AeroNavItem(Screen.Home.route, homeLabel, AeroVectors.HomeFilled, AeroVectors.HomeOutlined),
+                            AeroNavItem(Screen.Explore.route, exploreLabel, AeroVectors.ExploreFilled, AeroVectors.ExploreOutlined),
+                            AeroNavItem(Screen.Favorites.route, favoritesLabel, AeroVectors.FavoritesFilled, AeroVectors.FavoritesOutlined),
+                            AeroNavItem(Screen.Settings.route, settingsLabel, AeroVectors.SettingsFilled, AeroVectors.SettingsOutlined)
                         )
                     }
 

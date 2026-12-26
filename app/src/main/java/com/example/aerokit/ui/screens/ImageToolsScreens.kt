@@ -3,6 +3,7 @@ package com.example.aerokit.ui.screens
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -52,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.exifinterface.media.ExifInterface
 import com.example.aerokit.ui.components.AeroCard
 import com.example.aerokit.ui.components.AeroChip
 import com.example.aerokit.ui.components.AeroDivider
@@ -68,27 +70,182 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.OutputStream
 import java.util.Locale
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-private fun loadScaledBitmap(context: Context, uri: Uri, maxDim: Int = 1600): Bitmap? {
+internal data class ImageMetadata(
+    val width: Int,
+    val height: Int,
+    val orientation: Int,
+    val sizeBytes: Long
+)
+
+private sealed interface DecodeResult {
+    data class Success(val bitmap: Bitmap) : DecodeResult
+    data object OutOfMemory : DecodeResult
+    data object Failed : DecodeResult
+}
+
+internal fun calculateUprightDimensions(width: Int, height: Int, orientation: Int): Pair<Int, Int> {
+    return when (orientation) {
+        ExifInterface.ORIENTATION_ROTATE_90,
+        ExifInterface.ORIENTATION_ROTATE_270,
+        ExifInterface.ORIENTATION_TRANSPOSE,
+        ExifInterface.ORIENTATION_TRANSVERSE -> height to width
+        else -> width to height
+    }
+}
+
+internal fun calculateCenterCropBounds(
+    srcWidth: Int,
+    srcHeight: Int,
+    targetRatio: Float
+): IntArray {
+    if (srcWidth <= 0 || srcHeight <= 0 || targetRatio <= 0f) return intArrayOf(0, 0, 0, 0)
+    val srcRatio = srcWidth.toFloat() / srcHeight.toFloat()
+    val cropW: Int
+    val cropH: Int
+    if (srcRatio > targetRatio) {
+        cropH = srcHeight
+        cropW = (cropH * targetRatio).roundToInt().coerceIn(1, srcWidth)
+    } else {
+        cropW = srcWidth
+        cropH = (cropW / targetRatio).roundToInt().coerceIn(1, srcHeight)
+    }
+    val x = ((srcWidth - cropW) / 2).coerceAtLeast(0)
+    val y = ((srcHeight - cropH) / 2).coerceAtLeast(0)
+    return intArrayOf(x, y, cropW, cropH)
+}
+
+private fun readExifOrientation(context: Context, uri: Uri): Int {
+    return try {
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            ExifInterface(stream).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL
+            )
+        } ?: ExifInterface.ORIENTATION_NORMAL
+    } catch (_: Exception) {
+        ExifInterface.ORIENTATION_NORMAL
+    }
+}
+
+private fun readImageMetadata(context: Context, uri: Uri): ImageMetadata? {
+    return try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, bounds)
+        }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val orientation = readExifOrientation(context, uri)
+        val (uprightW, uprightH) = calculateUprightDimensions(bounds.outWidth, bounds.outHeight, orientation)
+        ImageMetadata(
+            width = uprightW,
+            height = uprightH,
+            orientation = orientation,
+            sizeBytes = queryUriSizeBytes(context, uri)
+        )
+    } catch (_: Exception) {
+        null
+    }
+}
+
+private fun applyExifOrientation(bitmap: Bitmap, orientation: Int): Bitmap {
+    val matrix = Matrix()
+    when (orientation) {
+        ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
+        ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
+        ExifInterface.ORIENTATION_FLIP_VERTICAL -> {
+            matrix.setRotate(180f)
+            matrix.postScale(-1f, 1f)
+        }
+        ExifInterface.ORIENTATION_TRANSPOSE -> {
+            matrix.setRotate(90f)
+            matrix.postScale(-1f, 1f)
+        }
+        ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
+        ExifInterface.ORIENTATION_TRANSVERSE -> {
+            matrix.setRotate(-90f)
+            matrix.postScale(-1f, 1f)
+        }
+        ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(-90f)
+        else -> return bitmap
+    }
+    return try {
+        val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+        if (rotated !== bitmap) {
+            bitmap.recycle()
+        }
+        rotated
+    } catch (oom: OutOfMemoryError) {
+        bitmap.recycle()
+        throw oom
+    }
+}
+
+private fun loadPreviewBitmap(context: Context, uri: Uri, maxDim: Int = 1280): DecodeResult {
     return try {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)?.use {
             BitmapFactory.decodeStream(it, null, bounds)
         }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return DecodeResult.Failed
         var sample = 1
         while (bounds.outWidth / sample > maxDim || bounds.outHeight / sample > maxDim) {
             sample *= 2
         }
-        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-        context.contentResolver.openInputStream(uri)?.use {
-            BitmapFactory.decodeStream(it, null, opts)
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.ARGB_8888
         }
+        val raw = context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, opts)
+        } ?: return DecodeResult.Failed
+        val orientation = readExifOrientation(context, uri)
+        DecodeResult.Success(applyExifOrientation(raw, orientation))
+    } catch (_: OutOfMemoryError) {
+        DecodeResult.OutOfMemory
     } catch (_: Exception) {
-        null
+        DecodeResult.Failed
     }
+}
+
+private fun loadFullResolutionBitmap(context: Context, uri: Uri): DecodeResult {
+    return try {
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = 1
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        val raw = context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, opts)
+        } ?: return DecodeResult.Failed
+        val orientation = readExifOrientation(context, uri)
+        DecodeResult.Success(applyExifOrientation(raw, orientation))
+    } catch (_: OutOfMemoryError) {
+        DecodeResult.OutOfMemory
+    } catch (_: Exception) {
+        DecodeResult.Failed
+    }
+}
+
+private class CountingOutputStream(private val delegate: OutputStream) : OutputStream() {
+    var byteCount: Long = 0L
+        private set
+
+    override fun write(b: Int) {
+        delegate.write(b)
+        byteCount++
+    }
+
+    override fun write(b: ByteArray, off: Int, len: Int) {
+        delegate.write(b, off, len)
+        byteCount += len
+    }
+
+    override fun flush() = delegate.flush()
+    override fun close() = delegate.close()
 }
 
 private fun queryUriSizeBytes(context: Context, uri: Uri): Long {
@@ -108,45 +265,63 @@ private fun formatKb(bytes: Long): String {
     }
 }
 
+private fun resolveCompressFormat(useWebp: Boolean): Bitmap.CompressFormat {
+    return if (useWebp) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Bitmap.CompressFormat.WEBP_LOSSY
+        } else {
+            @Suppress("DEPRECATION")
+            Bitmap.CompressFormat.WEBP
+        }
+    } else {
+        Bitmap.CompressFormat.JPEG
+    }
+}
+
 @Composable
 fun ImageCompressorScreen(onBackClick: () -> Unit) {
     val context = LocalContext.current
     val palette = AeroThemeTokens.palette
     val scope = rememberCoroutineScope()
 
-    var sourceBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var selectedUri by remember { mutableStateOf<Uri?>(null) }
+    var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var originalWidth by remember { mutableIntStateOf(0) }
+    var originalHeight by remember { mutableIntStateOf(0) }
     var originalBytes by remember { mutableLongStateOf(0L) }
     var quality by rememberSaveable { mutableFloatStateOf(75f) }
     var useWebp by rememberSaveable { mutableStateOf(false) }
-    var compressedData by remember { mutableStateOf<ByteArray?>(null) }
+    var estimatedBytes by remember { mutableLongStateOf(0L) }
+    var isSaving by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var statusIsError by remember { mutableStateOf(false) }
 
-    LaunchedEffect(sourceBitmap, quality, useWebp) {
-        val bmp = sourceBitmap ?: return@LaunchedEffect
+    LaunchedEffect(previewBitmap, quality, useWebp, originalWidth, originalHeight) {
+        val bmp = previewBitmap ?: return@LaunchedEffect
         if (bmp.isRecycled) return@LaunchedEffect
-        compressedData = withContext(Dispatchers.Default) {
+        estimatedBytes = withContext(Dispatchers.Default) {
             try {
                 val out = ByteArrayOutputStream()
-                val format = if (useWebp) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        Bitmap.CompressFormat.WEBP_LOSSY
+                val format = resolveCompressFormat(useWebp)
+                if (bmp.compress(format, quality.roundToInt().coerceIn(10, 100), out)) {
+                    val previewBytes = out.size().toLong()
+                    val previewPixels = bmp.width.toDouble() * bmp.height.toDouble()
+                    val origPixels = originalWidth.toDouble() * originalHeight.toDouble()
+                    if (previewPixels > 0.0 && origPixels > previewPixels) {
+                        // Scale estimate proportionally from preview so export remains full-res
+                        (previewBytes * (origPixels / previewPixels) * 0.85).toLong().coerceAtLeast(previewBytes)
                     } else {
-                        @Suppress("DEPRECATION")
-                        Bitmap.CompressFormat.WEBP
+                        previewBytes
                     }
                 } else {
-                    Bitmap.CompressFormat.JPEG
-                }
-                if (bmp.compress(format, quality.roundToInt().coerceIn(10, 100), out)) {
-                    out.toByteArray()
-                } else {
-                    null
+                    0L
                 }
             } catch (e: CancellationException) {
                 throw e
+            } catch (_: OutOfMemoryError) {
+                0L
             } catch (_: Exception) {
-                null
+                0L
             }
         }
     }
@@ -156,12 +331,31 @@ fun ImageCompressorScreen(onBackClick: () -> Unit) {
     ) { uri ->
         if (uri != null) {
             scope.launch {
-                val bmp = withContext(Dispatchers.IO) { loadScaledBitmap(context, uri) }
-                val bytes = withContext(Dispatchers.IO) { queryUriSizeBytes(context, uri) }
-                sourceBitmap = bmp
-                originalBytes = bytes
-                statusIsError = bmp == null
-                statusMessage = if (bmp == null) "Unable to decode the selected image." else null
+                val metadata = withContext(Dispatchers.IO) { readImageMetadata(context, uri) }
+                val decode = withContext(Dispatchers.IO) { loadPreviewBitmap(context, uri, maxDim = 1280) }
+                when (decode) {
+                    is DecodeResult.Success -> {
+                        selectedUri = uri
+                        previewBitmap = decode.bitmap
+                        originalWidth = metadata?.width ?: decode.bitmap.width
+                        originalHeight = metadata?.height ?: decode.bitmap.height
+                        originalBytes = metadata?.sizeBytes ?: queryUriSizeBytes(context, uri)
+                        statusIsError = false
+                        statusMessage = null
+                    }
+                    DecodeResult.OutOfMemory -> {
+                        selectedUri = null
+                        previewBitmap = null
+                        statusIsError = true
+                        statusMessage = "Not enough memory to preview this image."
+                    }
+                    DecodeResult.Failed -> {
+                        selectedUri = null
+                        previewBitmap = null
+                        statusIsError = true
+                        statusMessage = "Unable to decode the selected image."
+                    }
+                }
             }
         }
     }
@@ -169,20 +363,44 @@ fun ImageCompressorScreen(onBackClick: () -> Unit) {
     val saveLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("image/*")
     ) { destUri ->
-        val payload = compressedData
-        if (destUri != null && payload != null) {
+        val srcUri = selectedUri
+        if (destUri != null && srcUri != null) {
+            isSaving = true
             scope.launch(Dispatchers.IO) {
+                var fullBitmap: Bitmap? = null
                 val (msg, isError) = try {
-                    val out = context.contentResolver.openOutputStream(destUri)
-                        ?: throw IOException("Unable to open destination file.")
-                    out.use { it.write(payload) }
-                    "Saved compressed image (${formatKb(payload.size.toLong())})." to false
+                    when (val decoded = loadFullResolutionBitmap(context, srcUri)) {
+                        is DecodeResult.Success -> {
+                            fullBitmap = decoded.bitmap
+                            val rawOut = context.contentResolver.openOutputStream(destUri)
+                                ?: throw IOException("Unable to open destination file.")
+                            val countingOut = CountingOutputStream(rawOut)
+                            val format = resolveCompressFormat(useWebp)
+                            countingOut.use { stream ->
+                                if (!decoded.bitmap.compress(format, quality.roundToInt().coerceIn(10, 100), stream)) {
+                                    throw IOException("Image encoding failed.")
+                                }
+                            }
+                            "Saved full-resolution image (${decoded.bitmap.width} × ${decoded.bitmap.height}px, ${formatKb(countingOut.byteCount)})." to false
+                        }
+                        DecodeResult.OutOfMemory -> {
+                            "Save failed: Full-resolution image exceeds available memory." to true
+                        }
+                        DecodeResult.Failed -> {
+                            "Save failed: Unable to read the original image." to true
+                        }
+                    }
                 } catch (e: CancellationException) {
                     throw e
+                } catch (_: OutOfMemoryError) {
+                    "Save failed: Full-resolution image exceeds available memory." to true
                 } catch (e: Exception) {
                     "Save failed: ${e.message ?: "Unable to write image."}" to true
+                } finally {
+                    fullBitmap?.takeIf { !it.isRecycled }?.recycle()
                 }
                 withContext(Dispatchers.Main) {
+                    isSaving = false
                     statusIsError = isError
                     statusMessage = msg
                 }
@@ -204,11 +422,11 @@ fun ImageCompressorScreen(onBackClick: () -> Unit) {
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(if (sourceBitmap == null) "Select Photo" else "Change Photo")
+                Text(if (previewBitmap == null) "Select Photo" else "Change Photo")
             }
         }
 
-        sourceBitmap?.let { bmp ->
+        previewBitmap?.let { bmp ->
             item {
                 val shape = RoundedCornerShape(14.dp)
                 Image(
@@ -231,6 +449,13 @@ fun ImageCompressorScreen(onBackClick: () -> Unit) {
                     contentPadding = PaddingValues(16.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (originalWidth > 0 && originalHeight > 0) {
+                            Text(
+                                text = "ORIGINAL: $originalWidth × $originalHeight PX",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AeroMonoFontFamily),
+                                color = palette.textSecondary
+                            )
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -281,7 +506,7 @@ fun ImageCompressorScreen(onBackClick: () -> Unit) {
                             )
                             AeroStatBox(
                                 label = "Estimated",
-                                value = formatKb((compressedData?.size ?: 0).toLong()),
+                                value = formatKb(estimatedBytes),
                                 highlightAccent = true,
                                 modifier = Modifier.weight(1f)
                             )
@@ -291,17 +516,21 @@ fun ImageCompressorScreen(onBackClick: () -> Unit) {
                                 val ext = if (useWebp) "webp" else "jpg"
                                 saveLauncher.launch("aerokit_compressed_${System.currentTimeMillis()}.$ext")
                             },
-                            enabled = compressedData != null,
+                            enabled = selectedUri != null && !isSaving,
                             useAccent = true,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Save Compressed Image")
+                            Text(if (isSaving) "Saving…" else "Save Compressed Image")
                         }
                         statusMessage?.let {
                             AeroInfoNoticeCard(text = it, isError = statusIsError)
                         }
                     }
                 }
+            }
+        } ?: statusMessage?.let { msg ->
+            item {
+                AeroInfoNoticeCard(text = msg, isError = statusIsError)
             }
         }
     }
@@ -313,10 +542,14 @@ fun ImageResizerScreen(onBackClick: () -> Unit) {
     val palette = AeroThemeTokens.palette
     val scope = rememberCoroutineScope()
 
-    var sourceBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var selectedUri by remember { mutableStateOf<Uri?>(null) }
+    var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var originalWidth by remember { mutableIntStateOf(0) }
+    var originalHeight by remember { mutableIntStateOf(0) }
     var targetWidth by rememberSaveable { mutableStateOf("") }
     var targetHeight by rememberSaveable { mutableStateOf("") }
     var lockAspect by rememberSaveable { mutableStateOf(true) }
+    var isSaving by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var statusIsError by remember { mutableStateOf(false) }
 
@@ -325,16 +558,33 @@ fun ImageResizerScreen(onBackClick: () -> Unit) {
     ) { uri ->
         if (uri != null) {
             scope.launch {
-                val bmp = withContext(Dispatchers.IO) { loadScaledBitmap(context, uri, maxDim = 2400) }
-                sourceBitmap = bmp
-                if (bmp != null) {
-                    targetWidth = bmp.width.toString()
-                    targetHeight = bmp.height.toString()
-                    statusIsError = false
-                    statusMessage = null
-                } else {
-                    statusIsError = true
-                    statusMessage = "Unable to decode the selected image."
+                val metadata = withContext(Dispatchers.IO) { readImageMetadata(context, uri) }
+                val decode = withContext(Dispatchers.IO) { loadPreviewBitmap(context, uri, maxDim = 1280) }
+                when (decode) {
+                    is DecodeResult.Success -> {
+                        selectedUri = uri
+                        previewBitmap = decode.bitmap
+                        val w = metadata?.width ?: decode.bitmap.width
+                        val h = metadata?.height ?: decode.bitmap.height
+                        originalWidth = w
+                        originalHeight = h
+                        targetWidth = w.toString()
+                        targetHeight = h.toString()
+                        statusIsError = false
+                        statusMessage = null
+                    }
+                    DecodeResult.OutOfMemory -> {
+                        selectedUri = null
+                        previewBitmap = null
+                        statusIsError = true
+                        statusMessage = "Not enough memory to preview this image."
+                    }
+                    DecodeResult.Failed -> {
+                        selectedUri = null
+                        previewBitmap = null
+                        statusIsError = true
+                        statusMessage = "Unable to decode the selected image."
+                    }
                 }
             }
         }
@@ -343,33 +593,48 @@ fun ImageResizerScreen(onBackClick: () -> Unit) {
     val saveLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("image/png")
     ) { destUri ->
-        val bmp = sourceBitmap
-        val w = targetWidth.toIntOrNull()?.coerceIn(1, 4096)
-        val h = targetHeight.toIntOrNull()?.coerceIn(1, 4096)
-        if (destUri != null && bmp != null && !bmp.isRecycled && w != null && h != null) {
+        val srcUri = selectedUri
+        val w = targetWidth.toIntOrNull()?.coerceIn(1, 8192)
+        val h = targetHeight.toIntOrNull()?.coerceIn(1, 8192)
+        if (destUri != null && srcUri != null && w != null && h != null) {
+            isSaving = true
             scope.launch(Dispatchers.IO) {
+                var fullBitmap: Bitmap? = null
                 var resized: Bitmap? = null
                 val (msg, isError) = try {
-                    val scaled = Bitmap.createScaledBitmap(bmp, w, h, true)
-                    resized = scaled
-                    val out = context.contentResolver.openOutputStream(destUri)
-                        ?: throw IOException("Unable to open destination file.")
-                    out.use { stream ->
-                        if (!scaled.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
-                            throw IOException("PNG encoding failed.")
+                    when (val decoded = loadFullResolutionBitmap(context, srcUri)) {
+                        is DecodeResult.Success -> {
+                            fullBitmap = decoded.bitmap
+                            val scaled = Bitmap.createScaledBitmap(decoded.bitmap, w, h, true)
+                            resized = scaled
+                            val out = context.contentResolver.openOutputStream(destUri)
+                                ?: throw IOException("Unable to open destination file.")
+                            out.use { stream ->
+                                if (!scaled.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
+                                    throw IOException("PNG encoding failed.")
+                                }
+                            }
+                            "Saved resized PNG ($w × ${h}px)." to false
+                        }
+                        DecodeResult.OutOfMemory -> {
+                            "Save failed: Target or source resolution exceeds available memory." to true
+                        }
+                        DecodeResult.Failed -> {
+                            "Save failed: Unable to read the original image." to true
                         }
                     }
-                    "Saved resized PNG (${w} × ${h}px)." to false
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: OutOfMemoryError) {
-                    "Save failed: Target resolution (${w} × ${h}px) exceeds available memory." to true
+                    "Save failed: Target resolution ($w × ${h}px) exceeds available memory." to true
                 } catch (e: Exception) {
                     "Save failed: ${e.message ?: "Unable to write image."}" to true
                 } finally {
-                    if (resized != null && resized !== bmp) resized.recycle()
+                    if (resized != null && resized !== fullBitmap && !resized.isRecycled) resized.recycle()
+                    if (fullBitmap != null && !fullBitmap.isRecycled) fullBitmap.recycle()
                 }
                 withContext(Dispatchers.Main) {
+                    isSaving = false
                     statusIsError = isError
                     statusMessage = msg
                 }
@@ -391,11 +656,11 @@ fun ImageResizerScreen(onBackClick: () -> Unit) {
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(if (sourceBitmap == null) "Select Photo" else "Change Photo")
+                Text(if (previewBitmap == null) "Select Photo" else "Change Photo")
             }
         }
 
-        sourceBitmap?.let { bmp ->
+        previewBitmap?.let { bmp ->
             item {
                 val shape = RoundedCornerShape(14.dp)
                 Image(
@@ -419,7 +684,7 @@ fun ImageResizerScreen(onBackClick: () -> Unit) {
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
-                            text = "ORIGINAL: ${bmp.width} × ${bmp.height} PX",
+                            text = "ORIGINAL: $originalWidth × $originalHeight PX",
                             style = MaterialTheme.typography.labelSmall.copy(fontFamily = AeroMonoFontFamily),
                             color = palette.textSecondary
                         )
@@ -434,8 +699,8 @@ fun ImageResizerScreen(onBackClick: () -> Unit) {
                                     targetWidth = filtered
                                     if (lockAspect) {
                                         val w = filtered.toIntOrNull()
-                                        if (w != null && bmp.width > 0) {
-                                            targetHeight = ((w.toDouble() * bmp.height) / bmp.width).roundToInt().coerceAtLeast(1).toString()
+                                        if (w != null && originalWidth > 0) {
+                                            targetHeight = ((w.toDouble() * originalHeight) / originalWidth).roundToInt().coerceAtLeast(1).toString()
                                         }
                                     }
                                 },
@@ -453,8 +718,8 @@ fun ImageResizerScreen(onBackClick: () -> Unit) {
                                     targetHeight = filtered
                                     if (lockAspect) {
                                         val h = filtered.toIntOrNull()
-                                        if (h != null && bmp.height > 0) {
-                                            targetWidth = ((h.toDouble() * bmp.width) / bmp.height).roundToInt().coerceAtLeast(1).toString()
+                                        if (h != null && originalHeight > 0) {
+                                            targetWidth = ((h.toDouble() * originalWidth) / originalHeight).roundToInt().coerceAtLeast(1).toString()
                                         }
                                     }
                                 },
@@ -492,17 +757,21 @@ fun ImageResizerScreen(onBackClick: () -> Unit) {
                             onClick = {
                                 saveLauncher.launch("aerokit_resized_${System.currentTimeMillis()}.png")
                             },
-                            enabled = (targetWidth.toIntOrNull() ?: 0) > 0 && (targetHeight.toIntOrNull() ?: 0) > 0,
+                            enabled = selectedUri != null && !isSaving && (targetWidth.toIntOrNull() ?: 0) > 0 && (targetHeight.toIntOrNull() ?: 0) > 0,
                             useAccent = true,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Export Resized PNG")
+                            Text(if (isSaving) "Exporting…" else "Export Resized PNG")
                         }
                         statusMessage?.let {
                             AeroInfoNoticeCard(text = it, isError = statusIsError)
                         }
                     }
                 }
+            }
+        } ?: statusMessage?.let { msg ->
+            item {
+                AeroInfoNoticeCard(text = msg, isError = statusIsError)
             }
         }
     }
@@ -514,8 +783,12 @@ fun ImageCropperScreen(onBackClick: () -> Unit) {
     val palette = AeroThemeTokens.palette
     val scope = rememberCoroutineScope()
 
-    var sourceBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var selectedUri by remember { mutableStateOf<Uri?>(null) }
+    var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var originalWidth by remember { mutableIntStateOf(0) }
+    var originalHeight by remember { mutableIntStateOf(0) }
     var selectedRatio by rememberSaveable { mutableStateOf("1:1") }
+    var isSaving by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var statusIsError by remember { mutableStateOf(false) }
 
@@ -528,23 +801,21 @@ fun ImageCropperScreen(onBackClick: () -> Unit) {
         )
     }
 
-    val croppedPreview = remember(sourceBitmap, selectedRatio) {
-        val bmp = sourceBitmap ?: return@remember null
+    val targetRatio = ratios.firstOrNull { it.first == selectedRatio }?.second ?: 1f
+
+    val fullCropBounds = remember(originalWidth, originalHeight, targetRatio) {
+        calculateCenterCropBounds(originalWidth, originalHeight, targetRatio)
+    }
+
+    val croppedPreview = remember(previewBitmap, targetRatio) {
+        val bmp = previewBitmap ?: return@remember null
         if (bmp.isRecycled || bmp.width <= 0 || bmp.height <= 0) return@remember null
-        val targetRatio = ratios.firstOrNull { it.first == selectedRatio }?.second ?: 1f
-        val srcRatio = bmp.width.toFloat() / bmp.height.toFloat()
-        val cropW: Int
-        val cropH: Int
-        if (srcRatio > targetRatio) {
-            cropH = bmp.height
-            cropW = (cropH * targetRatio).roundToInt().coerceIn(1, bmp.width)
-        } else {
-            cropW = bmp.width
-            cropH = (cropW / targetRatio).roundToInt().coerceIn(1, bmp.height)
+        try {
+            val bounds = calculateCenterCropBounds(bmp.width, bmp.height, targetRatio)
+            Bitmap.createBitmap(bmp, bounds[0], bounds[1], bounds[2], bounds[3])
+        } catch (_: OutOfMemoryError) {
+            null
         }
-        val x = ((bmp.width - cropW) / 2).coerceAtLeast(0)
-        val y = ((bmp.height - cropH) / 2).coerceAtLeast(0)
-        Bitmap.createBitmap(bmp, x, y, cropW, cropH)
     }
 
     val pickLauncher = rememberLauncherForActivityResult(
@@ -552,10 +823,30 @@ fun ImageCropperScreen(onBackClick: () -> Unit) {
     ) { uri ->
         if (uri != null) {
             scope.launch {
-                val bmp = withContext(Dispatchers.IO) { loadScaledBitmap(context, uri, maxDim = 2000) }
-                sourceBitmap = bmp
-                statusIsError = bmp == null
-                statusMessage = if (bmp == null) "Unable to decode the selected image." else null
+                val metadata = withContext(Dispatchers.IO) { readImageMetadata(context, uri) }
+                val decode = withContext(Dispatchers.IO) { loadPreviewBitmap(context, uri, maxDim = 1280) }
+                when (decode) {
+                    is DecodeResult.Success -> {
+                        selectedUri = uri
+                        previewBitmap = decode.bitmap
+                        originalWidth = metadata?.width ?: decode.bitmap.width
+                        originalHeight = metadata?.height ?: decode.bitmap.height
+                        statusIsError = false
+                        statusMessage = null
+                    }
+                    DecodeResult.OutOfMemory -> {
+                        selectedUri = null
+                        previewBitmap = null
+                        statusIsError = true
+                        statusMessage = "Not enough memory to preview this image."
+                    }
+                    DecodeResult.Failed -> {
+                        selectedUri = null
+                        previewBitmap = null
+                        statusIsError = true
+                        statusMessage = "Unable to decode the selected image."
+                    }
+                }
             }
         }
     }
@@ -563,24 +854,47 @@ fun ImageCropperScreen(onBackClick: () -> Unit) {
     val saveLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("image/png")
     ) { destUri ->
-        val bmp = croppedPreview
-        if (destUri != null && bmp != null && !bmp.isRecycled) {
+        val srcUri = selectedUri
+        if (destUri != null && srcUri != null) {
+            isSaving = true
             scope.launch(Dispatchers.IO) {
+                var fullBitmap: Bitmap? = null
+                var cropped: Bitmap? = null
                 val (msg, isError) = try {
-                    val out = context.contentResolver.openOutputStream(destUri)
-                        ?: throw IOException("Unable to open destination file.")
-                    out.use { stream ->
-                        if (!bmp.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
-                            throw IOException("PNG encoding failed.")
+                    when (val decoded = loadFullResolutionBitmap(context, srcUri)) {
+                        is DecodeResult.Success -> {
+                            fullBitmap = decoded.bitmap
+                            val bounds = calculateCenterCropBounds(decoded.bitmap.width, decoded.bitmap.height, targetRatio)
+                            val cropBmp = Bitmap.createBitmap(decoded.bitmap, bounds[0], bounds[1], bounds[2], bounds[3])
+                            cropped = cropBmp
+                            val out = context.contentResolver.openOutputStream(destUri)
+                                ?: throw IOException("Unable to open destination file.")
+                            out.use { stream ->
+                                if (!cropBmp.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
+                                    throw IOException("PNG encoding failed.")
+                                }
+                            }
+                            "Saved cropped image (${cropBmp.width} × ${cropBmp.height}px)." to false
+                        }
+                        DecodeResult.OutOfMemory -> {
+                            "Save failed: Full-resolution image exceeds available memory." to true
+                        }
+                        DecodeResult.Failed -> {
+                            "Save failed: Unable to read the original image." to true
                         }
                     }
-                    "Saved cropped image (${bmp.width} × ${bmp.height}px)." to false
                 } catch (e: CancellationException) {
                     throw e
+                } catch (_: OutOfMemoryError) {
+                    "Save failed: Full-resolution image exceeds available memory." to true
                 } catch (e: Exception) {
                     "Save failed: ${e.message ?: "Unable to write image."}" to true
+                } finally {
+                    if (cropped != null && cropped !== fullBitmap && !cropped.isRecycled) cropped.recycle()
+                    if (fullBitmap != null && !fullBitmap.isRecycled) fullBitmap.recycle()
                 }
                 withContext(Dispatchers.Main) {
+                    isSaving = false
                     statusIsError = isError
                     statusMessage = msg
                 }
@@ -602,7 +916,7 @@ fun ImageCropperScreen(onBackClick: () -> Unit) {
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(if (sourceBitmap == null) "Select Photo" else "Change Photo")
+                Text(if (previewBitmap == null) "Select Photo" else "Change Photo")
             }
         }
 
@@ -641,14 +955,24 @@ fun ImageCropperScreen(onBackClick: () -> Unit) {
                     onClick = {
                         saveLauncher.launch("aerokit_cropped_${System.currentTimeMillis()}.png")
                     },
+                    enabled = selectedUri != null && !isSaving,
                     useAccent = true,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Save Cropped PNG (${croppedPreview.width} × ${croppedPreview.height})")
+                    Text(
+                        if (isSaving) "Saving…"
+                        else "Save Cropped PNG (${fullCropBounds[2]} × ${fullCropBounds[3]})"
+                    )
                 }
                 statusMessage?.let {
                     Spacer(modifier = Modifier.height(8.dp))
                     AeroInfoNoticeCard(text = it, isError = statusIsError)
+                }
+            }
+        } else {
+            statusMessage?.let { msg ->
+                item {
+                    AeroInfoNoticeCard(text = msg, isError = statusIsError)
                 }
             }
         }
@@ -666,13 +990,25 @@ fun ColorPickerScreen(onBackClick: () -> Unit) {
     var red by rememberSaveable { mutableIntStateOf(229) }
     var green by rememberSaveable { mutableIntStateOf(57) }
     var blue by rememberSaveable { mutableIntStateOf(53) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
 
     val pickLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
             scope.launch {
-                sourceBitmap = withContext(Dispatchers.IO) { loadScaledBitmap(context, uri, maxDim = 1200) }
+                when (val decoded = withContext(Dispatchers.IO) { loadPreviewBitmap(context, uri, maxDim = 1200) }) {
+                    is DecodeResult.Success -> {
+                        sourceBitmap = decoded.bitmap
+                        errorMessage = null
+                    }
+                    DecodeResult.OutOfMemory -> {
+                        errorMessage = "Not enough memory to load this image."
+                    }
+                    DecodeResult.Failed -> {
+                        errorMessage = "Unable to decode the selected image."
+                    }
+                }
             }
         }
     }
@@ -697,6 +1033,12 @@ fun ColorPickerScreen(onBackClick: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(if (sourceBitmap == null) "Pick Photo to Sample Color" else "Change Photo")
+            }
+        }
+
+        errorMessage?.let { msg ->
+            item {
+                AeroInfoNoticeCard(text = msg, isError = true)
             }
         }
 

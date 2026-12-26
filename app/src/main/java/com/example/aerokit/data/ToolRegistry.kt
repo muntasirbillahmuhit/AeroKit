@@ -120,11 +120,11 @@ object ToolRegistry {
         AeroToolItem(
             id = "scientific_calculator",
             name = "Scientific Calculator",
-            description = "Advanced fx-991CW style scientific and trigonometric calculator.",
+            description = "Advanced AeroSci scientific, matrix, vector, and trigonometric calculator.",
             categoryId = CATEGORY_CALCULATOR,
             icon = AeroTool.SCIENTIFIC_CALCULATOR,
             route = Screen.Calculator.route,
-            shortSubtitle = "fx-991CW"
+            shortSubtitle = "AeroSci engine"
         ),
         AeroToolItem(
             id = "percentage_calculator",
@@ -605,7 +605,7 @@ object ToolRegistry {
         AeroToolItem(
             id = "clear_cache",
             name = "Clear Cache",
-            description = "Analyze installed app cache sizes, clean cache with optional accessibility assistance, and review Room cleaning history.",
+            description = "Measure app cache sizes, clear AeroKit cache directly or via guided App Info steps, and review Room cleaning history.",
             categoryId = CATEGORY_SYSTEM,
             icon = AeroTool.CLEAR_CACHE,
             route = Screen.ClearCache.route,

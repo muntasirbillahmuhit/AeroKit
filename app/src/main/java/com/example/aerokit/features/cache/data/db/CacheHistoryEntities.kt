@@ -18,7 +18,7 @@ data class CleaningSessionEntity(
     val failedApps: Int,
     val skippedApps: Int,
     val estimatedRecoveredBytes: Long,
-    val mode: String, // "ACCESSIBILITY_AUTO", "DIRECT_SELF", "MANUAL_GUIDED", "MIXED"
+    val mode: String, // "DIRECT_SELF", "MANUAL_GUIDED" (legacy rows may contain older values)
     val cancelled: Boolean = false
 )
 

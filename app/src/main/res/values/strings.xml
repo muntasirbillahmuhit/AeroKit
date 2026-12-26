@@ -1,6 +1,64 @@
 <resources>
     <string name="app_name">AeroKit</string>
 
+    <!-- Bottom Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_explore">Explore</string>
+    <string name="nav_favorites">Favorites</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_category_appearance">Appearance</string>
+    <string name="settings_category_general">General</string>
+    <string name="settings_category_tools">Tools</string>
+    <string name="settings_category_storage">Storage &amp; Data</string>
+    <string name="settings_category_about">About</string>
+    <string name="settings_about_version">App Version</string>
+    <string name="settings_about_whats_new">What\'s New</string>
+    <string name="settings_about_privacy">Privacy Policy</string>
+    <string name="settings_about_licenses">Open Source Licenses</string>
+    <string name="settings_about_utilities">Utilities Included</string>
+    <string name="settings_about_utilities_value">%1$d tools · %2$d categories</string>
+    <string name="settings_about_version_label">Version %1$s</string>
+    <string name="settings_whats_new_1">• Redesigned Settings into a compact, category-based layout.</string>
+    <string name="settings_whats_new_2">• Direct native Android permission requests on first tool use.</string>
+    <string name="settings_whats_new_3">• Improved WebView teardown and background file export reliability.</string>
+    <string name="settings_privacy_body_1">AeroKit is offline-first with no accounts, ads, or analytics SDKs. Favorites, history, notes, tasks, timer state, and preferences stay locally on your device.</string>
+    <string name="settings_privacy_body_2">Optional permissions (Camera, Microphone, Location/Nearby Wi-Fi, Notifications, and optional Usage Access in Clear Cache) are used only by the tool that needs them. AeroKit does not use Accessibility or overlay services.</string>
+    <string name="settings_privacy_body_3">Network tools contact third-party services only when invoked: Open-Meteo (Weather), open.er-api.com &amp; Frankfurter (Currency), ipwho.is / ipinfo.io / ipify (IP Info), LibreSpeed server lists plus Clouvider / OpenSpeed / Riverside Rocks / Cloudflare (Speed Test), and user-selected Ping/DNS hosts.</string>
+    <string name="settings_privacy_contact">Contact: [YOUR_CONTACT_EMAIL]</string>
+
+    <!-- Common Actions -->
+    <string name="action_ok">OK</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_finish">Finish</string>
+    <string name="action_history">History</string>
+
+    <!-- Clear Cache -->
+    <string name="clear_cache_title">Clear Cache</string>
+    <string name="clear_cache_subtitle">GUIDED CLEANING</string>
+    <string name="clear_cache_scanning">Scanning…</string>
+    <string name="clear_cache_found_header">CACHE FOUND · %1$d APPS</string>
+    <string name="clear_cache_usage_access_hint">Allow Usage Access to measure other apps’ cache.</string>
+    <string name="clear_cache_grant_access">Grant access</string>
+    <string name="clear_cache_step_1">Tap Storage &amp; cache</string>
+    <string name="clear_cache_step_2">Tap Clear cache</string>
+    <string name="clear_cache_step_3">Come back to AeroKit</string>
+    <string name="clear_cache_warning_storage">Don’t tap “Clear storage”. It deletes the app’s data.</string>
+    <string name="clear_cache_self_hint">AeroKit can clear its own cache directly.</string>
+    <string name="clear_cache_unchanged">Cache size didn’t change. Try again or skip.</string>
+    <string name="clear_cache_open_settings">Open app settings</string>
+    <string name="clear_cache_clear_now">Clear now</string>
+    <string name="clear_cache_checking">Checking…</string>
+    <string name="clear_cache_skip">Skip this app</string>
+    <string name="clear_cache_stop">Stop cleaning</string>
+    <string name="clear_cache_clean_action">Clean %1$d apps · %2$s</string>
+    <string name="clear_cache_freed_label">FREED · MEASURED AFTER CLEANING</string>
+    <string name="clear_cache_no_history">No cleaning history yet</string>
+    <string name="clear_cache_clear_history">Clear history</string>
+
     <!-- Shortcuts -->
     <string name="shortcut_widgets_short">Widgets</string>
     <string name="shortcut_widgets_long">AeroKit Widgets</string>
@@ -51,11 +109,6 @@
     <string name="network_ping_icmp_note">Uses ICMP echo when permitted by the OS, falling back to TCP connect RTT on ports 443/80 on restricted Android builds.</string>
     <string name="network_monitor_foreground_note">Monitors live connectivity changes only while active on screen to comply with Android background execution limits.</string>
 
-    <!-- Clear Cache Manager -->
-    <string name="clear_cache_accessibility_label">AeroKit Clear Cache Assistant</string>
-    <string name="clear_cache_accessibility_description">Helps navigate supported Android App Info and Storage settings to locate and press Clear Cache when you explicitly start a cleaning session. AeroKit never presses Clear Data, never reads personal app content, and never sends data off your device.</string>
-    <string name="floating_dock_cache_label">CACHE</string>
-
     <!-- Widget Layout Labels -->
     <string name="widget_header_clock">AEROKIT // CLOCK</string>
     <string name="widget_header_stopwatch">AEROKIT // STOPWATCH</string>
@@ -63,4 +116,3 @@
     <string name="widget_action_stop">STOP</string>
     <string name="widget_action_reset">RESET</string>
 </resources>
-
