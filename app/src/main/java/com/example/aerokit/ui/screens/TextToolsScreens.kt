@@ -279,7 +279,12 @@ private fun CleanToggleRow(label: String, checked: Boolean, onToggle: (Boolean) 
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.textPrimary,
+            modifier = Modifier.weight(1f).padding(end = 12.dp)
+        )
         Switch(
             checked = checked,
             onCheckedChange = {

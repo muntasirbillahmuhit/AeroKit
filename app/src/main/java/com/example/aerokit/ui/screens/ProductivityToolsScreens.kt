@@ -62,6 +62,7 @@ import com.example.aerokit.ui.theme.AeroDisplayNumericStyle
 import com.example.aerokit.ui.theme.AeroMonoFontFamily
 import com.example.aerokit.ui.theme.AeroThemeTokens
 import com.example.aerokit.ui.theme.LocalAeroDarkTheme
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -669,6 +670,8 @@ fun WeatherScreen(onBackClick: () -> Unit) {
                         condition = weatherCodeToLabel(current.optInt("weather_code", -1))
                     )
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Result.failure(e)
             }

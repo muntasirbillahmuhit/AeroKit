@@ -46,6 +46,8 @@ import com.example.aerokit.ui.theme.AeroThemeTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
+import kotlin.math.roundToInt
 
 private fun getDisplayName(context: Context, uri: Uri): String {
     return try {
@@ -70,32 +72,41 @@ private fun countPdfPages(context: Context, uri: Uri): Int {
 private fun renderPdfPagesIntoDocument(
     context: Context,
     sourceUri: Uri,
-    pageIndices: IntProgression,
+    pageIndices: IntProgression?,
     rotationDegrees: Float,
     targetDoc: PdfDocument
 ) {
     context.contentResolver.openFileDescriptor(sourceUri, "r")?.use { pfd ->
         PdfRenderer(pfd).use { renderer ->
-            for (idx in pageIndices) {
+            val indices = pageIndices ?: (0 until renderer.pageCount)
+            for (idx in indices) {
                 if (idx !in 0 until renderer.pageCount) continue
                 renderer.openPage(idx).use { page ->
-                    val scale = 2
-                    val rawW = (page.width * scale).coerceAtLeast(1)
-                    val rawH = (page.height * scale).coerceAtLeast(1)
-                    val bitmap = Bitmap.createBitmap(rawW, rawH, Bitmap.Config.ARGB_8888)
-                    bitmap.eraseColor(android.graphics.Color.WHITE)
-                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
-
-                    val finalBitmap = if (rotationDegrees != 0f) {
-                        val matrix = Matrix().apply { postRotate(rotationDegrees) }
-                        Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true).also {
-                            if (it !== bitmap) bitmap.recycle()
-                        }
-                    } else {
-                        bitmap
-                    }
-
+                    val maxPageDim = maxOf(page.width, page.height).coerceAtLeast(1)
+                    val scale = minOf(2f, 2400f / maxPageDim.toFloat()).coerceAtLeast(0.25f)
+                    val rawW = (page.width * scale).roundToInt().coerceAtLeast(1)
+                    val rawH = (page.height * scale).roundToInt().coerceAtLeast(1)
+                    var bitmap: Bitmap? = null
+                    var finalBitmap: Bitmap? = null
                     try {
+                        val rendered = Bitmap.createBitmap(rawW, rawH, Bitmap.Config.ARGB_8888)
+                        bitmap = rendered
+                        rendered.eraseColor(android.graphics.Color.WHITE)
+                        page.render(rendered, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+
+                        finalBitmap = if (rotationDegrees != 0f) {
+                            val matrix = Matrix().apply { postRotate(rotationDegrees) }
+                            val rotated = Bitmap.createBitmap(rendered, 0, 0, rendered.width, rendered.height, matrix, true)
+                            if (rotated !== rendered) {
+                                rendered.recycle()
+                                bitmap = null
+                            }
+                            rotated
+                        } else {
+                            bitmap = null
+                            rendered
+                        }
+
                         val pageInfo = PdfDocument.PageInfo.Builder(
                             finalBitmap.width,
                             finalBitmap.height,
@@ -105,7 +116,8 @@ private fun renderPdfPagesIntoDocument(
                         outPage.canvas.drawBitmap(finalBitmap, 0f, 0f, null)
                         targetDoc.finishPage(outPage)
                     } finally {
-                        finalBitmap.recycle()
+                        bitmap?.recycle()
+                        finalBitmap?.recycle()
                     }
                 }
             }
@@ -151,19 +163,22 @@ fun MergePdfScreen(onBackClick: () -> Unit) {
                     val doc = PdfDocument()
                     try {
                         selectedUris.forEach { uri ->
-                            val pages = countPdfPages(context, uri)
-                            if (pages > 0) {
-                                renderPdfPagesIntoDocument(context, uri, 0 until pages, 0f, doc)
-                            }
+                            renderPdfPagesIntoDocument(context, uri, null, 0f, doc)
                         }
                         val total = doc.pages.size
-                        context.contentResolver.openOutputStream(destUri)?.use { out ->
-                            doc.writeTo(out)
+                        if (total == 0) {
+                            "Merge failed: No readable pages found in selected PDFs."
+                        } else {
+                            val out = context.contentResolver.openOutputStream(destUri)
+                                ?: throw IOException("Unable to open destination file.")
+                            out.use { doc.writeTo(it) }
+                            "Merged $total pages into a single PDF."
                         }
-                        "Merged $total pages into a single PDF."
                     } finally {
                         doc.close()
                     }
+                } catch (_: OutOfMemoryError) {
+                    "Merge failed: Selected PDFs exceed available memory."
                 } catch (e: Exception) {
                     "Merge failed: ${e.message ?: "Unable to read PDF"}"
                 }
@@ -269,6 +284,11 @@ fun SplitPdfScreen(onBackClick: () -> Unit) {
                     totalPages = pages
                     fromPage = "1"
                     toPage = pages.coerceAtLeast(1).toString()
+                    status = if (pages == 0) {
+                        "Split failed: Unable to read pages from this PDF (it may be encrypted or corrupted)."
+                    } else {
+                        null
+                    }
                 }
             }
         }
@@ -287,13 +307,19 @@ fun SplitPdfScreen(onBackClick: () -> Unit) {
                     val doc = PdfDocument()
                     try {
                         renderPdfPagesIntoDocument(context, uri, (start - 1) until end, 0f, doc)
-                        context.contentResolver.openOutputStream(destUri)?.use { out ->
-                            doc.writeTo(out)
+                        if (doc.pages.size == 0) {
+                            "Split failed: No readable pages found in the selected range."
+                        } else {
+                            val out = context.contentResolver.openOutputStream(destUri)
+                                ?: throw IOException("Unable to open destination file.")
+                            out.use { doc.writeTo(it) }
+                            "Extracted pages $start–$end into new PDF."
                         }
-                        "Extracted pages $start–$end into new PDF."
                     } finally {
                         doc.close()
                     }
+                } catch (_: OutOfMemoryError) {
+                    "Split failed: Selected pages exceed available memory."
                 } catch (e: Exception) {
                     "Split failed: ${e.message ?: "Unable to process PDF"}"
                 }
@@ -438,13 +464,19 @@ fun ImagesToPdfScreen(onBackClick: () -> Unit) {
                             }
                         }
                         val count = doc.pages.size
-                        context.contentResolver.openOutputStream(destUri)?.use { out ->
-                            doc.writeTo(out)
+                        if (count == 0) {
+                            "PDF creation failed: No readable images found."
+                        } else {
+                            val out = context.contentResolver.openOutputStream(destUri)
+                                ?: throw IOException("Unable to open destination file.")
+                            out.use { doc.writeTo(it) }
+                            "Created $count-page PDF from selected photos."
                         }
-                        "Created $count-page PDF from selected photos."
                     } finally {
                         doc.close()
                     }
+                } catch (_: OutOfMemoryError) {
+                    "PDF creation failed: Selected images exceed available memory."
                 } catch (e: Exception) {
                     "PDF creation failed: ${e.message ?: "Error"}"
                 }
@@ -536,6 +568,11 @@ fun RotatePdfScreen(onBackClick: () -> Unit) {
                 withContext(Dispatchers.Main) {
                     fileName = name
                     totalPages = pages
+                    status = if (pages == 0) {
+                        "Rotation failed: Unable to read pages from this PDF (it may be encrypted or corrupted)."
+                    } else {
+                        null
+                    }
                 }
             }
         }
@@ -552,13 +589,19 @@ fun RotatePdfScreen(onBackClick: () -> Unit) {
                     val doc = PdfDocument()
                     try {
                         renderPdfPagesIntoDocument(context, uri, 0 until totalPages, rotation.toFloat(), doc)
-                        context.contentResolver.openOutputStream(destUri)?.use { out ->
-                            doc.writeTo(out)
+                        if (doc.pages.size == 0) {
+                            "Rotation failed: No readable pages found."
+                        } else {
+                            val out = context.contentResolver.openOutputStream(destUri)
+                                ?: throw IOException("Unable to open destination file.")
+                            out.use { doc.writeTo(it) }
+                            "Rotated $totalPages page(s) by ${rotation}°."
                         }
-                        "Rotated $totalPages page(s) by ${rotation}°."
                     } finally {
                         doc.close()
                     }
+                } catch (_: OutOfMemoryError) {
+                    "Rotation failed: PDF pages exceed available memory."
                 } catch (e: Exception) {
                     "Rotation failed: ${e.message ?: "Error"}"
                 }

@@ -65,6 +65,7 @@ import com.example.aerokit.ui.components.AeroSlider
 import com.example.aerokit.ui.icons.AeroTool
 import com.example.aerokit.ui.theme.AeroMonoFontFamily
 import com.example.aerokit.ui.theme.AeroThemeTokens
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -216,6 +217,8 @@ fun SoundMeterScreen(onBackClick: () -> Unit) {
     LaunchedEffect(hasMicPermission, isListening, isLifecycleResumed, retryCounter) {
         if (!hasMicPermission || !isListening || !isLifecycleResumed) return@LaunchedEffect
 
+        val initialDb = rawCurrentDb
+        val initialHasFirst = sampleCount > 0
         withContext(Dispatchers.IO) {
             var recorder: AudioRecord? = null
             try {
@@ -266,8 +269,8 @@ fun SoundMeterScreen(onBackClick: () -> Unit) {
                 recorder.startRecording()
                 val readChunkSize = (chosenRate / 12).coerceAtLeast(512)
                 val shortBuffer = ShortArray(readChunkSize)
-                var smoothed = rawCurrentDb
-                var hasFirst = sampleCount > 0
+                var smoothed = initialDb
+                var hasFirst = initialHasFirst
                 var lastUiEmitMs = 0L
 
                 while (isActive) {
@@ -301,6 +304,8 @@ fun SoundMeterScreen(onBackClick: () -> Unit) {
                 withContext(Dispatchers.Main) {
                     hasMicPermission = false
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
                     audioError = "Unable to capture audio: ${e.message ?: "Microphone busy"}"

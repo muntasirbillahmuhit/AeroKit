@@ -54,9 +54,11 @@ import com.example.aerokit.ui.icons.AeroTool
 import com.example.aerokit.ui.theme.AeroMonoFontFamily
 import com.example.aerokit.ui.theme.AeroThemeTokens
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 
 data class QrScanEntry(
     val text: String,
@@ -122,6 +124,7 @@ fun QrScannerScreen(onBackClick: () -> Unit) {
     var selectedSymbologyName by rememberSaveable { mutableStateOf(CodeSymbology.QR_CODE.name) }
     var selectedErrorCorrectionName by rememberSaveable { mutableStateOf(ErrorCorrectionLevel.M.name) }
     var exportNotice by remember { mutableStateOf<String?>(null) }
+    var exportNoticeIsError by remember { mutableStateOf(false) }
 
     val selectedSymbology = remember(selectedSymbologyName) {
         CodeSymbology.entries.firstOrNull { it.name == selectedSymbologyName } ?: CodeSymbology.QR_CODE
@@ -222,21 +225,33 @@ fun QrScannerScreen(onBackClick: () -> Unit) {
         contract = ActivityResultContracts.CreateDocument("image/png")
     ) { destUri ->
         if (destUri != null) {
-            val bmp = QrBarcodeEngine.encodeCodeBitmap(
-                rawPayload = generatorText,
-                symbology = selectedSymbology,
-                errorCorrection = selectedErrorCorrection
-            ).getOrNull() ?: return@rememberLauncherForActivityResult
             scope.launch(Dispatchers.IO) {
-                try {
-                    context.contentResolver.openOutputStream(destUri)?.use { out ->
-                        bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+                var bmp: Bitmap? = null
+                val (msg, isError) = try {
+                    val encoded = QrBarcodeEngine.encodeCodeBitmap(
+                        rawPayload = generatorText,
+                        symbology = selectedSymbology,
+                        errorCorrection = selectedErrorCorrection
+                    ).getOrThrow()
+                    bmp = encoded
+                    val out = context.contentResolver.openOutputStream(destUri)
+                        ?: throw IOException("Unable to open destination file.")
+                    out.use { stream ->
+                        if (!encoded.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
+                            throw IOException("PNG encoding failed.")
+                        }
                     }
-                    withContext(Dispatchers.Main) {
-                        exportNotice = "${selectedSymbology.label} saved as PNG."
-                    }
+                    "${selectedSymbology.label} saved as PNG." to false
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    "Export failed: ${e.message ?: "Unable to save PNG."}" to true
                 } finally {
-                    bmp.recycle()
+                    bmp?.recycle()
+                }
+                withContext(Dispatchers.Main) {
+                    exportNoticeIsError = isError
+                    exportNotice = msg
                 }
             }
         }
@@ -280,6 +295,7 @@ fun QrScannerScreen(onBackClick: () -> Unit) {
         selectedSymbologyName = matched.name
         generatorText = entry.text
         exportNotice = null
+        exportNoticeIsError = false
         activeMode = 1
     }
 
@@ -623,11 +639,13 @@ fun QrScannerScreen(onBackClick: () -> Unit) {
                 onPayloadChange = {
                     generatorText = it
                     exportNotice = null
+                    exportNoticeIsError = false
                 },
                 symbology = selectedSymbology,
                 onSymbologyChange = { nextFormat ->
                     selectedSymbologyName = nextFormat.name
                     exportNotice = null
+                    exportNoticeIsError = false
                     if (nextFormat.validateInput(generatorText) != null || generatorText.isBlank()) {
                         generatorText = nextFormat.samplePayload
                     }
@@ -636,8 +654,10 @@ fun QrScannerScreen(onBackClick: () -> Unit) {
                 onErrorCorrectionChange = {
                     selectedErrorCorrectionName = it.name
                     exportNotice = null
+                    exportNoticeIsError = false
                 },
                 exportNotice = exportNotice,
+                exportNoticeIsError = exportNoticeIsError,
                 onExportPngClick = {
                     val prefix = selectedSymbology.name.lowercase()
                     exportCodeLauncher.launch("aerokit_${prefix}_${System.currentTimeMillis()}.png")

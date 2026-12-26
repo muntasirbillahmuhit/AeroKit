@@ -33,8 +33,8 @@ import com.example.aerokit.ui.theme.AeroThemeTokens
 fun AeroSearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
-    placeholder: String = "Search tools...",
     modifier: Modifier = Modifier,
+    placeholder: String = "Search tools...",
     inputTestTag: String? = null
 ) {
     val palette = AeroThemeTokens.palette

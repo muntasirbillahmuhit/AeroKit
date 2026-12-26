@@ -266,7 +266,8 @@ private fun CleanSwitch(label: String, checked: Boolean, onChange: (Boolean) -> 
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            color = palette.textPrimary
+            color = palette.textPrimary,
+            modifier = Modifier.weight(1f).padding(end = 12.dp)
         )
         Switch(
             checked = checked,
@@ -354,7 +355,7 @@ fun TimestampConverterScreen(onBackClick: () -> Unit) {
         if (raw == null) {
             "Enter a valid integer Unix timestamp (seconds or milliseconds)."
         } else {
-            val millis = if (kotlin.math.abs(raw) < 100_000_000_000L) raw * 1000L else raw
+            val millis = if (raw in -99_999_999_999L..99_999_999_999L) raw * 1000L else raw
             val utcFmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
                 timeZone = TimeZone.getTimeZone("UTC")
             }

@@ -21,6 +21,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,8 +53,6 @@ import com.example.aerokit.ui.theme.AeroDotMatrixFontFamily
 import com.example.aerokit.ui.theme.AeroMonoFontFamily
 import com.example.aerokit.ui.theme.AeroSansFontFamily
 import com.example.aerokit.ui.theme.AeroThemeTokens
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -66,6 +65,7 @@ fun NetworkDashboardScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val palette = AeroThemeTokens.palette
 
+    val scope = rememberCoroutineScope()
     var snapshot by remember {
         mutableStateOf(NetworkDiagnosticsRepository.readDashboardSnapshot(context))
     }
@@ -77,7 +77,7 @@ fun NetworkDashboardScreen(
                 Lifecycle.Event.ON_START -> {
                     snapshot = NetworkDiagnosticsRepository.readDashboardSnapshot(context)
                     collectorJob?.cancel()
-                    collectorJob = CoroutineScope(Dispatchers.Main.immediate).launch {
+                    collectorJob = scope.launch {
                         NetworkDiagnosticsRepository.observeConnectivity(context).collect { latest ->
                             snapshot = latest
                             ConnectionMonitorRepository.recordSnapshotTransitionIfChanged(context, latest)

@@ -480,14 +480,32 @@ internal fun calculateAgeBreakdown(
             months += 12
         }
 
-        val totalDays = ((now.timeInMillis - dob.timeInMillis) / (24L * 60L * 60L * 1000L)).coerceAtLeast(0L)
+        val utc = java.util.TimeZone.getTimeZone("UTC")
+        val nowUtcMs = Calendar.getInstance(utc).apply {
+            clear()
+            set(now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH))
+        }.timeInMillis
+        val dobUtcMs = Calendar.getInstance(utc).apply {
+            clear()
+            set(birthYear, birthMonthOneBased - 1, birthDay)
+        }.timeInMillis
+        val millisPerDay = 24L * 60L * 60L * 1000L
+        val totalDays = ((nowUtcMs - dobUtcMs) / millisPerDay).coerceAtLeast(0L)
 
         val nextBirthday = Calendar.getInstance().apply {
             set(now.get(Calendar.YEAR), birthMonthOneBased - 1, birthDay, 0, 0, 0)
             set(Calendar.MILLISECOND, 0)
             if (before(now)) add(Calendar.YEAR, 1)
         }
-        val daysToNext = ((nextBirthday.timeInMillis - now.timeInMillis) / (24L * 60L * 60L * 1000L)).toInt()
+        val nextBirthdayUtcMs = Calendar.getInstance(utc).apply {
+            clear()
+            set(
+                nextBirthday.get(Calendar.YEAR),
+                nextBirthday.get(Calendar.MONTH),
+                nextBirthday.get(Calendar.DAY_OF_MONTH)
+            )
+        }.timeInMillis
+        val daysToNext = ((nextBirthdayUtcMs - nowUtcMs) / millisPerDay).toInt().coerceAtLeast(0)
 
         AgeBreakdown(years, months, days, totalDays, daysToNext)
     } catch (_: Exception) {

@@ -80,16 +80,17 @@ private val LUX_DAYLIGHT = Color(0xFFE53935)
 fun luxToFootCandles(lux: Float): Float = (lux * 0.092903f).coerceAtLeast(0f)
 
 fun luxToEv100(lux: Float): Float {
-    if (lux <= 0f) return -4f
+    if (!lux.isFinite() || lux <= 0f) return -4f
     return log2((lux / 2.5f).coerceAtLeast(0.0625f))
 }
 
 fun luxGaugeFraction(lux: Float): Float {
-    if (lux <= 0f) return 0f
+    if (!lux.isFinite() || lux <= 0f) return 0f
     return (log10(lux.coerceAtLeast(1f)) / 5f).coerceIn(0f, 1f)
 }
 
 fun formatLuxValue(lux: Float): String {
+    if (!lux.isFinite() || lux <= 0f) return "0.0"
     val safe = lux.coerceAtLeast(0f)
     return when {
         safe < 10f -> String.format(Locale.US, "%.1f", safe)
@@ -142,7 +143,9 @@ fun LightMeterScreen(onBackClick: () -> Unit) {
 
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
-                val reading = event.values.firstOrNull()?.coerceAtLeast(0f) ?: return
+                val raw = event.values.firstOrNull() ?: return
+                if (!raw.isFinite()) return
+                val reading = raw.coerceAtLeast(0f)
                 rawLux = reading
                 hasReading = true
                 rawMinLux = minOf(rawMinLux ?: reading, reading)

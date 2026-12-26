@@ -62,10 +62,12 @@ import com.example.aerokit.ui.icons.AeroTool
 import com.example.aerokit.ui.theme.AeroHaptics
 import com.example.aerokit.ui.theme.AeroMonoFontFamily
 import com.example.aerokit.ui.theme.AeroThemeTokens
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.util.Locale
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -118,23 +120,34 @@ fun ImageCompressorScreen(onBackClick: () -> Unit) {
     var useWebp by rememberSaveable { mutableStateOf(false) }
     var compressedData by remember { mutableStateOf<ByteArray?>(null) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
+    var statusIsError by remember { mutableStateOf(false) }
 
     LaunchedEffect(sourceBitmap, quality, useWebp) {
         val bmp = sourceBitmap ?: return@LaunchedEffect
+        if (bmp.isRecycled) return@LaunchedEffect
         compressedData = withContext(Dispatchers.Default) {
-            val out = ByteArrayOutputStream()
-            val format = if (useWebp) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    Bitmap.CompressFormat.WEBP_LOSSY
+            try {
+                val out = ByteArrayOutputStream()
+                val format = if (useWebp) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        Bitmap.CompressFormat.WEBP_LOSSY
+                    } else {
+                        @Suppress("DEPRECATION")
+                        Bitmap.CompressFormat.WEBP
+                    }
                 } else {
-                    @Suppress("DEPRECATION")
-                    Bitmap.CompressFormat.WEBP
+                    Bitmap.CompressFormat.JPEG
                 }
-            } else {
-                Bitmap.CompressFormat.JPEG
+                if (bmp.compress(format, quality.roundToInt().coerceIn(10, 100), out)) {
+                    out.toByteArray()
+                } else {
+                    null
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
             }
-            bmp.compress(format, quality.roundToInt().coerceIn(10, 100), out)
-            out.toByteArray()
         }
     }
 
@@ -147,7 +160,8 @@ fun ImageCompressorScreen(onBackClick: () -> Unit) {
                 val bytes = withContext(Dispatchers.IO) { queryUriSizeBytes(context, uri) }
                 sourceBitmap = bmp
                 originalBytes = bytes
-                statusMessage = null
+                statusIsError = bmp == null
+                statusMessage = if (bmp == null) "Unable to decode the selected image." else null
             }
         }
     }
@@ -158,9 +172,19 @@ fun ImageCompressorScreen(onBackClick: () -> Unit) {
         val payload = compressedData
         if (destUri != null && payload != null) {
             scope.launch(Dispatchers.IO) {
-                context.contentResolver.openOutputStream(destUri)?.use { it.write(payload) }
+                val (msg, isError) = try {
+                    val out = context.contentResolver.openOutputStream(destUri)
+                        ?: throw IOException("Unable to open destination file.")
+                    out.use { it.write(payload) }
+                    "Saved compressed image (${formatKb(payload.size.toLong())})." to false
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    "Save failed: ${e.message ?: "Unable to write image."}" to true
+                }
                 withContext(Dispatchers.Main) {
-                    statusMessage = "Saved compressed image (${formatKb(payload.size.toLong())})."
+                    statusIsError = isError
+                    statusMessage = msg
                 }
             }
         }
@@ -274,7 +298,7 @@ fun ImageCompressorScreen(onBackClick: () -> Unit) {
                             Text("Save Compressed Image")
                         }
                         statusMessage?.let {
-                            AeroInfoNoticeCard(text = it)
+                            AeroInfoNoticeCard(text = it, isError = statusIsError)
                         }
                     }
                 }
@@ -294,6 +318,7 @@ fun ImageResizerScreen(onBackClick: () -> Unit) {
     var targetHeight by rememberSaveable { mutableStateOf("") }
     var lockAspect by rememberSaveable { mutableStateOf(true) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
+    var statusIsError by remember { mutableStateOf(false) }
 
     val pickLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -305,8 +330,12 @@ fun ImageResizerScreen(onBackClick: () -> Unit) {
                 if (bmp != null) {
                     targetWidth = bmp.width.toString()
                     targetHeight = bmp.height.toString()
+                    statusIsError = false
+                    statusMessage = null
+                } else {
+                    statusIsError = true
+                    statusMessage = "Unable to decode the selected image."
                 }
-                statusMessage = null
             }
         }
     }
@@ -317,18 +346,32 @@ fun ImageResizerScreen(onBackClick: () -> Unit) {
         val bmp = sourceBitmap
         val w = targetWidth.toIntOrNull()?.coerceIn(1, 4096)
         val h = targetHeight.toIntOrNull()?.coerceIn(1, 4096)
-        if (destUri != null && bmp != null && w != null && h != null) {
+        if (destUri != null && bmp != null && !bmp.isRecycled && w != null && h != null) {
             scope.launch(Dispatchers.IO) {
-                val resized = Bitmap.createScaledBitmap(bmp, w, h, true)
-                try {
-                    context.contentResolver.openOutputStream(destUri)?.use { out ->
-                        resized.compress(Bitmap.CompressFormat.PNG, 100, out)
+                var resized: Bitmap? = null
+                val (msg, isError) = try {
+                    val scaled = Bitmap.createScaledBitmap(bmp, w, h, true)
+                    resized = scaled
+                    val out = context.contentResolver.openOutputStream(destUri)
+                        ?: throw IOException("Unable to open destination file.")
+                    out.use { stream ->
+                        if (!scaled.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
+                            throw IOException("PNG encoding failed.")
+                        }
                     }
-                    withContext(Dispatchers.Main) {
-                        statusMessage = "Saved resized PNG (${w} × ${h}px)."
-                    }
+                    "Saved resized PNG (${w} × ${h}px)." to false
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: OutOfMemoryError) {
+                    "Save failed: Target resolution (${w} × ${h}px) exceeds available memory." to true
+                } catch (e: Exception) {
+                    "Save failed: ${e.message ?: "Unable to write image."}" to true
                 } finally {
-                    if (resized !== bmp) resized.recycle()
+                    if (resized != null && resized !== bmp) resized.recycle()
+                }
+                withContext(Dispatchers.Main) {
+                    statusIsError = isError
+                    statusMessage = msg
                 }
             }
         }
@@ -456,7 +499,7 @@ fun ImageResizerScreen(onBackClick: () -> Unit) {
                             Text("Export Resized PNG")
                         }
                         statusMessage?.let {
-                            AeroInfoNoticeCard(text = it)
+                            AeroInfoNoticeCard(text = it, isError = statusIsError)
                         }
                     }
                 }
@@ -474,6 +517,7 @@ fun ImageCropperScreen(onBackClick: () -> Unit) {
     var sourceBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var selectedRatio by rememberSaveable { mutableStateOf("1:1") }
     var statusMessage by remember { mutableStateOf<String?>(null) }
+    var statusIsError by remember { mutableStateOf(false) }
 
     val ratios = remember {
         listOf(
@@ -486,6 +530,7 @@ fun ImageCropperScreen(onBackClick: () -> Unit) {
 
     val croppedPreview = remember(sourceBitmap, selectedRatio) {
         val bmp = sourceBitmap ?: return@remember null
+        if (bmp.isRecycled || bmp.width <= 0 || bmp.height <= 0) return@remember null
         val targetRatio = ratios.firstOrNull { it.first == selectedRatio }?.second ?: 1f
         val srcRatio = bmp.width.toFloat() / bmp.height.toFloat()
         val cropW: Int
@@ -507,8 +552,10 @@ fun ImageCropperScreen(onBackClick: () -> Unit) {
     ) { uri ->
         if (uri != null) {
             scope.launch {
-                sourceBitmap = withContext(Dispatchers.IO) { loadScaledBitmap(context, uri, maxDim = 2000) }
-                statusMessage = null
+                val bmp = withContext(Dispatchers.IO) { loadScaledBitmap(context, uri, maxDim = 2000) }
+                sourceBitmap = bmp
+                statusIsError = bmp == null
+                statusMessage = if (bmp == null) "Unable to decode the selected image." else null
             }
         }
     }
@@ -517,13 +564,25 @@ fun ImageCropperScreen(onBackClick: () -> Unit) {
         contract = ActivityResultContracts.CreateDocument("image/png")
     ) { destUri ->
         val bmp = croppedPreview
-        if (destUri != null && bmp != null) {
+        if (destUri != null && bmp != null && !bmp.isRecycled) {
             scope.launch(Dispatchers.IO) {
-                context.contentResolver.openOutputStream(destUri)?.use { out ->
-                    bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+                val (msg, isError) = try {
+                    val out = context.contentResolver.openOutputStream(destUri)
+                        ?: throw IOException("Unable to open destination file.")
+                    out.use { stream ->
+                        if (!bmp.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
+                            throw IOException("PNG encoding failed.")
+                        }
+                    }
+                    "Saved cropped image (${bmp.width} × ${bmp.height}px)." to false
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    "Save failed: ${e.message ?: "Unable to write image."}" to true
                 }
                 withContext(Dispatchers.Main) {
-                    statusMessage = "Saved cropped image (${bmp.width} × ${bmp.height}px)."
+                    statusIsError = isError
+                    statusMessage = msg
                 }
             }
         }
@@ -589,7 +648,7 @@ fun ImageCropperScreen(onBackClick: () -> Unit) {
                 }
                 statusMessage?.let {
                     Spacer(modifier = Modifier.height(8.dp))
-                    AeroInfoNoticeCard(text = it)
+                    AeroInfoNoticeCard(text = it, isError = statusIsError)
                 }
             }
         }
@@ -663,7 +722,9 @@ fun ColorPickerScreen(onBackClick: () -> Unit) {
                             .onSizeChanged { boxSize = it }
                             .pointerInput(bmp, boxSize) {
                                 detectTapGestures { offset ->
-                                    if (boxSize.width > 0 && boxSize.height > 0) {
+                                    if (boxSize.width > 0 && boxSize.height > 0 &&
+                                        !bmp.isRecycled && bmp.width > 0 && bmp.height > 0
+                                    ) {
                                         val scale = min(
                                             boxSize.width.toFloat() / bmp.width,
                                             boxSize.height.toFloat() / bmp.height

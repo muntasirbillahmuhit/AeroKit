@@ -71,8 +71,8 @@ fun SpeedTestHistoryPanel(
     records: List<SpeedTestRecord>,
     onDeleteRecord: (String) -> Unit,
     onClearHistory: () -> Unit,
-    onRunTestClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    onRunTestClick: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(top = 8.dp, bottom = 36.dp)
 ) {
     val context = LocalContext.current

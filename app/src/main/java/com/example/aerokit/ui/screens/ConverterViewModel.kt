@@ -9,6 +9,7 @@ import com.example.aerokit.data.CurrencyRatesSnapshot
 import com.example.aerokit.data.CurrencyRepository
 import com.example.aerokit.data.RateSource
 import com.example.aerokit.data.UnitConverterEngine
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,6 +32,7 @@ class ConverterViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val _uiState = MutableStateFlow(ConverterUiState())
     val uiState: StateFlow<ConverterUiState> = _uiState.asStateFlow()
+    private var currencyFetchJob: Job? = null
 
     init {
         val cached = CurrencyRepository.getCachedOrBaseline(application, "USD")
@@ -107,7 +109,8 @@ class ConverterViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun refreshCurrencyRates(baseCode: String = _uiState.value.fromCode, silent: Boolean = false) {
         val targetBase = if (_uiState.value.category == ConverterCategory.CURRENCY) baseCode else "USD"
-        viewModelScope.launch {
+        currencyFetchJob?.cancel()
+        currencyFetchJob = viewModelScope.launch {
             if (!silent) {
                 _uiState.update { it.copy(isLoadingRates = true, rateError = null) }
             } else {
