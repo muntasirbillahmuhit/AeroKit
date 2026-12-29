@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>AeroKit</title>
+    <meta name="description" content="AeroKit — All-in-One Utility Toolbox" />
+    <meta property="og:title" content="AeroKit" />
+    <meta property="og:description" content="AeroKit — All-in-One Utility Toolbox" />
+    <link rel="icon" type="image/jpeg" href="/aerokit-icon.jpg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#F5F5F5" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="AeroKit" />
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('aerokit_theme_prefs');
+          var mode = raw ? (JSON.parse(raw).themeMode || 'light') : 'light';
+          var isDark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (isDark) {
+            document.documentElement.classList.add('dark');
+            var tc = document.querySelector('meta[name="theme-color"]');
+            if (tc) tc.setAttribute('content', '#101010');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-aero-bg text-aero-ink antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

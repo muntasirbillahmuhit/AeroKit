@@ -1,0 +1,36 @@
+# Gradle & Kotlin
+.gradle/
+.kotlin/
+build/
+**/build/
+local.properties
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+*.ipr
+*.iws
+.navigation/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Keys & Secrets (keep debug.keystore.base64 for CI consistency)
+*.jks
+*.keystore
+!debug.keystore.base64
+.env
+.env.*
+!.env.example
+
+# Build Artifacts
+*.apk
+*.aab
+*.ap_
+*.dex
+.build-outputs/
+
+# OS / Misc
+.DS_Store
+Thumbs.db
+*.log
