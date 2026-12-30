@@ -1,7 +1,17 @@
 package com.example.ui.tools
 
 import android.annotation.SuppressLint
+import android.content.Context
+import android.os.Build
+import android.util.Log
+import android.view.ViewGroup
+import android.webkit.ConsoleMessage
+import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -16,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,12 +34,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.webkit.WebViewAssetLoader
+import com.example.BuildConfig
 import com.example.data.CalcHistoryEntry
 import com.example.data.ToastTone
 import com.example.data.ToolRegistry
@@ -40,6 +55,8 @@ import com.example.ui.theme.AeroDot
 import com.example.ui.theme.AeroMono
 import com.example.ui.theme.AeroSans
 import com.example.ui.theme.AeroTheme
+import androidx.core.content.edit
+import org.json.JSONObject
 
 private val OP_SPLIT_REGEX = Regex("[+\\-×÷]")
 private val BASIC_CALC_OPS = setOf("+", "-", "×", "÷")
@@ -277,12 +294,82 @@ fun BasicCalculatorTool(vm: AeroViewModel) {
     }
 }
 
+private const val SCI_CALC_TAG = "AeroSciWebView"
+private const val SCI_CALC_DOMAIN = "appassets.androidplatform.net"
+private const val SCI_CALC_URL = "https://$SCI_CALC_DOMAIN/assets/calculator.html"
+private const val SCI_CALC_PREFS = "aerokit_sci_calc"
+private const val SCI_CALC_STATE_KEY = "workspace_state"
+private const val MAX_CALC_STATE_CHARS = 512 * 1024
+private const val MAX_CALC_COPY_CHARS = 4 * 1024
+
+private fun buildCalcHostConfigJson(
+    isDark: Boolean,
+    reducedMotion: Boolean,
+    hapticsEnabled: Boolean,
+): String = JSONObject().apply {
+    put("darkTheme", isDark)
+    put("embedded", false)
+    put("reducedMotion", reducedMotion)
+    put("hapticsEnabled", hapticsEnabled)
+    put("appVersion", BuildConfig.VERSION_NAME)
+}.toString()
+
+private class AeroCalcJsBridge(
+    context: Context,
+    private val getConfigJson: () -> String,
+    private val onCopyResult: (String) -> Unit,
+    private val onKeyFeedback: (Boolean) -> Unit,
+) {
+    private val prefs = context.applicationContext.getSharedPreferences(SCI_CALC_PREFS, Context.MODE_PRIVATE)
+
+    @JavascriptInterface
+    fun getHostConfigJson(): String = getConfigJson()
+
+    @JavascriptInterface
+    fun loadStateJson(): String = prefs.getString(SCI_CALC_STATE_KEY, "").orEmpty()
+
+    @JavascriptInterface
+    fun saveStateJson(raw: String?) {
+        if (raw.isNullOrEmpty() || raw.length > MAX_CALC_STATE_CHARS) return
+        prefs.edit { putString(SCI_CALC_STATE_KEY, raw) }
+    }
+
+    @JavascriptInterface
+    fun copyResultText(text: String?) {
+        val clean = text?.trim()?.take(MAX_CALC_COPY_CHARS).orEmpty()
+        if (clean.isNotEmpty()) onCopyResult(clean)
+    }
+
+    @JavascriptInterface
+    fun triggerKeyFeedback(isPrimary: Boolean) {
+        onKeyFeedback(isPrimary)
+    }
+}
+
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun ScientificCalculatorTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val tool = remember { ToolRegistry.toolById("scientific_calculator")!! }
     val favs by vm.favoriteIds.collectAsStateWithLifecycle()
+    val prefs by vm.themePrefs.collectAsStateWithLifecycle()
+
+    val isDark = c.isDark
+    val reducedMotion = prefs.reducedMotion
+    val hapticsEnabled = prefs.hapticFeedback
+    val bgArgb = c.bg.toArgb()
+
+    val latestConfigJson by rememberUpdatedState(
+        buildCalcHostConfigJson(isDark, reducedMotion, hapticsEnabled)
+    )
+    val latestCopy by rememberUpdatedState<(String) -> Unit> { text -> vm.copyText(text) }
+    val latestHaptic by rememberUpdatedState<(Boolean) -> Unit> { isPrimary ->
+        vm.haptic(if (isPrimary) 12L else 7L)
+    }
+
+    var isLoading by remember { mutableStateOf(true) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var retryToken by remember { mutableIntStateOf(0) }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp)) {
         ToolScreenHeader(
@@ -297,33 +384,204 @@ fun ScientificCalculatorTool(vm: AeroViewModel) {
                 .weight(1f)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
+                .background(c.bg)
                 .border(1.dp, c.divider, RoundedCornerShape(16.dp)),
         ) {
-            AndroidView(
-                factory = { context ->
-                    WebView(context).apply {
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        settings.cacheMode = WebSettings.LOAD_DEFAULT
-                        settings.allowFileAccess = false
-                        settings.allowContentAccess = false
-                        settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                        webViewClient = object : WebViewClient() {
-                            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                                val target = request?.url?.toString().orEmpty()
-                                return !target.startsWith("file:///android_asset/")
+            if (loadError == null) {
+                key(retryToken) {
+                    AndroidView(
+                        factory = { context ->
+                            val assetLoader = WebViewAssetLoader.Builder()
+                                .setDomain(SCI_CALC_DOMAIN)
+                                .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
+                                .build()
+
+                            WebView(context).apply {
+                                layoutParams = ViewGroup.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                )
+                                setBackgroundColor(bgArgb)
+
+                                settings.apply {
+                                    javaScriptEnabled = true
+                                    domStorageEnabled = true
+                                    cacheMode = WebSettings.LOAD_DEFAULT
+                                    allowFileAccess = false
+                                    allowContentAccess = false
+                                    mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                                    useWideViewPort = true
+                                    loadWithOverviewMode = true
+                                    setSupportZoom(false)
+                                }
+
+                                addJavascriptInterface(
+                                    AeroCalcJsBridge(
+                                        context = context,
+                                        getConfigJson = { latestConfigJson },
+                                        onCopyResult = { text -> post { latestCopy(text) } },
+                                        onKeyFeedback = { primary -> post { latestHaptic(primary) } },
+                                    ),
+                                    "AeroCalcBridge",
+                                )
+
+                                webChromeClient = object : WebChromeClient() {
+                                    override fun onConsoleMessage(msg: ConsoleMessage): Boolean {
+                                        val detail = "${msg.message()} (${msg.sourceId()}:${msg.lineNumber()})"
+                                        when (msg.messageLevel()) {
+                                            ConsoleMessage.MessageLevel.ERROR -> Log.e(SCI_CALC_TAG, detail)
+                                            ConsoleMessage.MessageLevel.WARNING -> Log.w(SCI_CALC_TAG, detail)
+                                            else -> Log.d(SCI_CALC_TAG, detail)
+                                        }
+                                        return true
+                                    }
+                                }
+
+                                webViewClient = object : WebViewClient() {
+                                    override fun shouldInterceptRequest(
+                                        view: WebView,
+                                        request: WebResourceRequest,
+                                    ): WebResourceResponse? = assetLoader.shouldInterceptRequest(request.url)
+
+                                    override fun shouldOverrideUrlLoading(
+                                        view: WebView?,
+                                        request: WebResourceRequest?,
+                                    ): Boolean {
+                                        val target = request?.url?.toString().orEmpty()
+                                        return !target.startsWith("https://$SCI_CALC_DOMAIN/assets/")
+                                    }
+
+                                    override fun onPageFinished(view: WebView?, url: String?) {
+                                        super.onPageFinished(view, url)
+                                        val cfgLiteral = JSONObject.quote(latestConfigJson)
+                                        view?.evaluateJavascript(
+                                            "if(window.applyAeroHostConfig){window.applyAeroHostConfig($cfgLiteral);}",
+                                            null,
+                                        )
+                                        isLoading = false
+                                    }
+
+                                    override fun onReceivedError(
+                                        view: WebView?,
+                                        request: WebResourceRequest?,
+                                        error: WebResourceError?,
+                                    ) {
+                                        super.onReceivedError(view, request, error)
+                                        if (request?.isForMainFrame == true) {
+                                            val desc = error?.description?.toString().orEmpty().ifBlank { "Unable to load calculator" }
+                                            Log.e(SCI_CALC_TAG, "Main frame load error (${error?.errorCode}): $desc")
+                                            isLoading = false
+                                            loadError = desc
+                                        }
+                                    }
+
+                                    override fun onReceivedHttpError(
+                                        view: WebView?,
+                                        request: WebResourceRequest?,
+                                        errorResponse: WebResourceResponse?,
+                                    ) {
+                                        super.onReceivedHttpError(view, request, errorResponse)
+                                        if (request?.isForMainFrame == true && (errorResponse?.statusCode ?: 0) >= 400) {
+                                            val status = errorResponse?.statusCode ?: 0
+                                            Log.e(SCI_CALC_TAG, "Main frame HTTP error $status for ${request.url}")
+                                            isLoading = false
+                                            loadError = "Calculator asset failed to load (HTTP $status)."
+                                        }
+                                    }
+
+                                    override fun onRenderProcessGone(
+                                        view: WebView?,
+                                        detail: RenderProcessGoneDetail?,
+                                    ): Boolean {
+                                        val crashed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                            detail?.didCrash() == true
+                                        } else {
+                                            false
+                                        }
+                                        Log.e(SCI_CALC_TAG, "WebView render process gone (crashed=$crashed)")
+                                        isLoading = false
+                                        loadError = if (crashed) {
+                                            "Calculator renderer crashed. Tap Retry to reload."
+                                        } else {
+                                            "Calculator renderer was stopped by the system. Tap Retry to reload."
+                                        }
+                                        view?.destroy()
+                                        return true
+                                    }
+                                }
+
+                                loadUrl(SCI_CALC_URL)
                             }
-                        }
-                        val themeParam = if (c.isDark) "dark" else "light"
-                        loadUrl("file:///android_asset/calculator.html?theme=$themeParam")
+                        },
+                        update = { webView ->
+                            webView.setBackgroundColor(bgArgb)
+                            if (!isLoading) {
+                                val cfgLiteral = JSONObject.quote(latestConfigJson)
+                                webView.evaluateJavascript(
+                                    "if(window.applyAeroHostConfig){window.applyAeroHostConfig($cfgLiteral);}",
+                                    null,
+                                )
+                            }
+                        },
+                        onRelease = { webView ->
+                            webView.removeJavascriptInterface("AeroCalcBridge")
+                            webView.stopLoading()
+                            webView.destroy()
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+
+                if (isLoading) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.fillMaxSize().background(c.bg),
+                    ) {
+                        CircularProgressIndicator(color = c.accent, strokeWidth = 2.5.dp)
                     }
-                },
-                onRelease = { webView ->
-                    webView.stopLoading()
-                    webView.destroy()
-                },
-                modifier = Modifier.fillMaxSize(),
-            )
+                }
+            } else {
+                Column(
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxSize().background(c.surface).padding(24.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ErrorOutline,
+                        contentDescription = null,
+                        tint = c.accent,
+                        modifier = Modifier.size(32.dp),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = "Scientific Calculator unavailable",
+                        color = c.ink,
+                        fontFamily = AeroSans,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 16.sp,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = loadError ?: "Unable to load the bundled calculator engine.",
+                        color = c.muted,
+                        fontFamily = AeroMono,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    AeroButton(
+                        text = "Retry",
+                        variant = AeroButtonVariant.ACCENT,
+                        onClick = {
+                            loadError = null
+                            isLoading = true
+                            retryToken++
+                        },
+                        modifier = Modifier.testTag("sci_calc_retry_button"),
+                    )
+                }
+            }
         }
         Spacer(Modifier.windowInsetsPadding(WindowInsets.navigationBars))
     }
