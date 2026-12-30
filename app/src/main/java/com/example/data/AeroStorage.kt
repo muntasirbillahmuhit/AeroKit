@@ -2,6 +2,7 @@ package com.example.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -52,6 +53,12 @@ class AeroStorage(context: Context) {
     val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
+        prettyPrint = false
+    }
+
+    private val backupJson = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
         prettyPrint = true
     }
 
@@ -66,17 +73,9 @@ class AeroStorage(context: Context) {
 
     private inline fun <reified T> write(key: String, value: T) {
         try {
-            prefs.edit().putString(key, json.encodeToString(value)).apply()
+            prefs.edit { putString(key, json.encodeToString(value)) }
         } catch (_: Exception) {
         }
-    }
-
-    fun readRaw(key: String): String? = prefs.getString(key, null)
-    fun writeRaw(key: String, value: String) {
-        prefs.edit().putString(key, value).apply()
-    }
-    fun removeKey(key: String) {
-        prefs.edit().remove(key).apply()
     }
 
     fun loadThemePrefs(): ThemePreferences = read(StorageKeys.THEME, ThemePreferences())
@@ -114,7 +113,7 @@ class AeroStorage(context: Context) {
     fun saveWeatherPrefs(p: WeatherPrefs) = write(StorageKeys.WEATHER_PREFS, p)
 
     fun loadCurrencyCacheRaw(): String? = prefs.getString(StorageKeys.CURRENCY_CACHE, null)
-    fun saveCurrencyCacheRaw(raw: String) = prefs.edit().putString(StorageKeys.CURRENCY_CACHE, raw).apply()
+    fun saveCurrencyCacheRaw(raw: String) = prefs.edit { putString(StorageKeys.CURRENCY_CACHE, raw) }
 
     fun resolveQuickAccessTools(entries: List<RecentToolEntry>, maxCount: Int = 6): List<ToolRegistry.AeroToolItem> {
         val result = mutableListOf<ToolRegistry.AeroToolItem>()
@@ -144,10 +143,11 @@ class AeroStorage(context: Context) {
         themePreferences = loadThemePrefs(),
     )
 
-    fun exportBackupJson(): String = json.encodeToString(createBackupBundle())
+    fun exportBackupJson(): String = backupJson.encodeToString(createBackupBundle())
 
     fun parseBackupBundle(raw: String): AeroBackupBundle {
         require(raw.isNotBlank()) { "Backup file is empty." }
+        require(raw.length <= MAX_BACKUP_CHARS) { "Backup file is too large (max 10 MB)." }
         val parsed = json.decodeFromString<AeroBackupBundle>(raw)
         require(parsed.app.equals("aerokit", ignoreCase = true)) {
             "Unsupported backup source. Expected an AeroKit backup JSON file."
@@ -236,14 +236,18 @@ class AeroStorage(context: Context) {
     fun clearCachedEntries(): Pair<Int, Long> {
         val cacheEntries = getBreakdown().filter { it.isCache }
         val freed = cacheEntries.sumOf { it.bytes }
-        val ed = prefs.edit()
-        cacheEntries.forEach { ed.remove(it.key) }
-        ed.apply()
+        prefs.edit {
+            cacheEntries.forEach { remove(it.key) }
+        }
         return cacheEntries.size to freed
     }
 
     fun resetAllData() {
-        prefs.edit().clear().apply()
+        prefs.edit { clear() }
+    }
+
+    companion object {
+        const val MAX_BACKUP_CHARS = 10 * 1024 * 1024
     }
 }
 

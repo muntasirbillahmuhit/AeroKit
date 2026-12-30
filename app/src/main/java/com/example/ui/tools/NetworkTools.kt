@@ -3,7 +3,9 @@ package com.example.ui.tools
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
+import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.*
 import com.example.data.logic.NetworkApi
 import com.example.state.AeroViewModel
@@ -34,6 +37,7 @@ import com.example.ui.theme.AeroDot
 import com.example.ui.theme.AeroMono
 import com.example.ui.theme.AeroSans
 import com.example.ui.theme.AeroTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -42,15 +46,19 @@ fun WifiAnalyzerTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val ctx = LocalContext.current
     val tool = remember { ToolRegistry.toolById("wifi_analyzer")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     fun readNetworkInfo(): List<Pair<String, String>> {
         val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val net = cm.activeNetwork
         val caps = cm.getNetworkCapabilities(net)
         val lp = cm.getLinkProperties(net)
-        val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-        val wifiInfo = @Suppress("DEPRECATION") wm?.connectionInfo
+        val wifiInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            caps?.transportInfo as? WifiInfo
+        } else {
+            val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+            @Suppress("DEPRECATION") wm?.connectionInfo
+        }
         val transport = when {
             caps == null -> "Offline"
             caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
@@ -118,7 +126,7 @@ fun SpeedTestTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val scope = rememberCoroutineScope()
     val tool = remember { ToolRegistry.toolById("speed_test")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var running by remember { mutableStateOf(false) }
     var stage by remember { mutableStateOf("Ready") }
@@ -132,8 +140,10 @@ fun SpeedTestTool(vm: AeroViewModel) {
         stage = "Starting…"
         scope.launch {
             NetworkApi.runSpeedTest { s, mbps ->
-                stage = s
-                liveMbps = mbps
+                launch(Dispatchers.Main.immediate) {
+                    stage = s
+                    liveMbps = mbps
+                }
             }.onSuccess { rec ->
                 latest = rec
                 liveMbps = rec.downloadMbps
@@ -194,7 +204,7 @@ fun PingTestTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val scope = rememberCoroutineScope()
     val tool = remember { ToolRegistry.toolById("ping_test")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var host by remember { mutableStateOf("https://cloudflare.com") }
     var running by remember { mutableStateOf(false) }
@@ -256,7 +266,7 @@ fun DnsLookupTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val scope = rememberCoroutineScope()
     val tool = remember { ToolRegistry.toolById("dns_lookup")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var domain by remember { mutableStateOf("cloudflare.com") }
     var recordType by remember { mutableStateOf("A") }
@@ -320,7 +330,7 @@ fun IpInfoTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val scope = rememberCoroutineScope()
     val tool = remember { ToolRegistry.toolById("ip_info")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var queryIp by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -390,8 +400,8 @@ fun IpInfoTool(vm: AeroViewModel) {
 fun NetworkReportTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val tool = remember { ToolRegistry.toolById("network_report")!! }
-    val favs by vm.favoriteIds.collectAsState()
-    val snap by AeroSession.networkSnapshot.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
+    val snap by AeroSession.networkSnapshot.collectAsStateWithLifecycle()
     var redactIp by remember { mutableStateOf(true) }
 
     val reportText = remember(snap, redactIp) {

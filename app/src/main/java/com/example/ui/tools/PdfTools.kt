@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.RotateRight
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -29,6 +30,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.graphics.createBitmap
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.ToastTone
 import com.example.data.ToolRegistry
 import com.example.state.AeroViewModel
@@ -39,6 +42,8 @@ import com.example.ui.theme.AeroTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private val PAGE_RANGE_REGEX = Regex("^(\\d+)\\s*-\\s*(\\d+)$")
 
 private fun displayName(ctx: android.content.Context, uri: Uri): String {
     ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
@@ -51,7 +56,7 @@ private fun parsePageRange(input: String, maxPage: Int): List<Int> {
     val result = sortedSetOf<Int>()
     for (part in input.split(',')) {
         val t = part.trim()
-        val m = Regex("^(\\d+)\\s*-\\s*(\\d+)$").matchEntire(t)
+        val m = PAGE_RANGE_REGEX.matchEntire(t)
         if (m != null) {
             val a = m.groupValues[1].toInt().coerceIn(1, maxPage)
             val b = m.groupValues[2].toInt().coerceIn(1, maxPage)
@@ -67,7 +72,7 @@ private fun parsePageRange(input: String, maxPage: Int): List<Int> {
 private fun renderPageToPdf(pdfOut: PdfDocument, renderer: PdfRenderer, pageIdx: Int, rotateDeg: Float = 0f, pageNum: Int) {
     renderer.openPage(pageIdx).use { page ->
         val scale = 2
-        val rawBmp = Bitmap.createBitmap(page.width * scale, page.height * scale, Bitmap.Config.ARGB_8888)
+        val rawBmp = createBitmap(page.width * scale, page.height * scale, Bitmap.Config.ARGB_8888)
         rawBmp.eraseColor(Color.WHITE)
         page.render(rawBmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
         val finalBmp = if (rotateDeg != 0f) {
@@ -90,7 +95,7 @@ fun MergePdfTool(vm: AeroViewModel) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val tool = remember { ToolRegistry.toolById("merge_pdf")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var uris by remember { mutableStateOf<List<Pair<Uri, String>>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
@@ -173,7 +178,7 @@ fun SplitPdfTool(vm: AeroViewModel) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val tool = remember { ToolRegistry.toolById("split_pdf")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var uri by remember { mutableStateOf<Uri?>(null) }
     var fileName by remember { mutableStateOf("") }
@@ -183,16 +188,22 @@ fun SplitPdfTool(vm: AeroViewModel) {
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { picked ->
         picked ?: return@rememberLauncherForActivityResult
-        runCatching {
-            ctx.contentResolver.openFileDescriptor(picked, "r")?.use { pfd ->
-                PdfRenderer(pfd).use { r ->
-                    uri = picked
-                    fileName = displayName(ctx, picked)
-                    pageCount = r.pageCount
-                    range = if (r.pageCount > 1) "1-${minOf(2, r.pageCount)}" else "1"
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    ctx.contentResolver.openFileDescriptor(picked, "r")?.use { pfd ->
+                        PdfRenderer(pfd).use { r ->
+                            displayName(ctx, picked) to r.pageCount
+                        }
+                    } ?: error("Unable to open PDF")
                 }
-            }
-        }.onFailure { vm.showToast("Unable to open PDF", ToastTone.ERROR) }
+            }.onSuccess { (name, count) ->
+                uri = picked
+                fileName = name
+                pageCount = count
+                range = if (count > 1) "1-${minOf(2, count)}" else "1"
+            }.onFailure { vm.showToast("Unable to open PDF", ToastTone.ERROR) }
+        }
     }
 
     val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { outUri ->
@@ -259,13 +270,18 @@ fun ImagesToPdfTool(vm: AeroViewModel) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val tool = remember { ToolRegistry.toolById("images_to_pdf")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var uris by remember { mutableStateOf<List<Pair<Uri, String>>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { picked ->
-        if (picked.isNotEmpty()) uris = uris + picked.map { it to displayName(ctx, it) }
+        if (picked.isNotEmpty()) {
+            scope.launch {
+                val names = withContext(Dispatchers.IO) { picked.map { it to displayName(ctx, it) } }
+                uris = uris + names
+            }
+        }
     }
 
     val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { outUri ->
@@ -277,7 +293,12 @@ fun ImagesToPdfTool(vm: AeroViewModel) {
                     val outDoc = PdfDocument()
                     var n = 1
                     for ((u, _) in uris) {
-                        val bmp = ctx.contentResolver.openInputStream(u)?.use { BitmapFactory.decodeStream(it) } ?: continue
+                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        ctx.contentResolver.openInputStream(u)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                        var sample = 1
+                        while (bounds.outWidth / sample > 2400 || bounds.outHeight / sample > 2400) sample *= 2
+                        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                        val bmp = ctx.contentResolver.openInputStream(u)?.use { BitmapFactory.decodeStream(it, null, opts) } ?: continue
                         val page = outDoc.startPage(PdfDocument.PageInfo.Builder(bmp.width, bmp.height, n++).create())
                         page.canvas.drawColor(Color.WHITE)
                         page.canvas.drawBitmap(bmp, 0f, 0f, null)
@@ -339,7 +360,7 @@ fun RotatePdfTool(vm: AeroViewModel) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val tool = remember { ToolRegistry.toolById("rotate_pdf")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var uri by remember { mutableStateOf<Uri?>(null) }
     var fileName by remember { mutableStateOf("") }
@@ -349,15 +370,21 @@ fun RotatePdfTool(vm: AeroViewModel) {
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { picked ->
         picked ?: return@rememberLauncherForActivityResult
-        runCatching {
-            ctx.contentResolver.openFileDescriptor(picked, "r")?.use { pfd ->
-                PdfRenderer(pfd).use { r ->
-                    uri = picked
-                    fileName = displayName(ctx, picked)
-                    pageCount = r.pageCount
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    ctx.contentResolver.openFileDescriptor(picked, "r")?.use { pfd ->
+                        PdfRenderer(pfd).use { r ->
+                            displayName(ctx, picked) to r.pageCount
+                        }
+                    } ?: error("Unable to open PDF")
                 }
-            }
-        }.onFailure { vm.showToast("Unable to open PDF", ToastTone.ERROR) }
+            }.onSuccess { (name, count) ->
+                uri = picked
+                fileName = name
+                pageCount = count
+            }.onFailure { vm.showToast("Unable to open PDF", ToastTone.ERROR) }
+        }
     }
 
     val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { outUri ->
@@ -412,7 +439,7 @@ fun RotatePdfTool(vm: AeroViewModel) {
             Spacer(Modifier.height(14.dp))
             AeroButton(
                 text = if (busy) "Rotating…" else "Rotate & Save PDF",
-                icon = Icons.Outlined.RotateRight,
+                icon = Icons.AutoMirrored.Outlined.RotateRight,
                 variant = AeroButtonVariant.ACCENT,
                 enabled = uri != null && !busy,
                 onClick = { saveLauncher.launch("aerokit_rotated_${angle}.pdf") },

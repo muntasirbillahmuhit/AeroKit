@@ -1,6 +1,7 @@
 package com.example.ui.tools
 
 import android.annotation.SuppressLint
+import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -18,6 +19,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,11 +41,21 @@ import com.example.ui.theme.AeroMono
 import com.example.ui.theme.AeroSans
 import com.example.ui.theme.AeroTheme
 
+private val OP_SPLIT_REGEX = Regex("[+\\-×÷]")
+private val BASIC_CALC_OPS = setOf("+", "-", "×", "÷")
+private val BASIC_CALC_ROWS = listOf(
+    listOf("C" to "clear", "⌫" to "back", "%" to "tok", "÷" to "op"),
+    listOf("7" to "num", "8" to "num", "9" to "num", "×" to "op"),
+    listOf("4" to "num", "5" to "num", "6" to "num", "−" to "op"),
+    listOf("1" to "num", "2" to "num", "3" to "num", "+" to "op"),
+    listOf("00" to "num", "0" to "num", "." to "num", "=" to "eq"),
+)
+
 @Composable
 fun BasicCalculatorTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val tool = remember { ToolRegistry.toolById("basic_calculator")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var expr by remember { mutableStateOf("") }
     var justEvaluated by remember { mutableStateOf(false) }
@@ -64,7 +76,7 @@ fun BasicCalculatorTool(vm: AeroViewModel) {
     fun append(token: String) {
         vm.haptic(8L)
         error = null
-        val isOp = token in listOf("+", "-", "×", "÷")
+        val isOp = token in BASIC_CALC_OPS
         if (justEvaluated && !isOp) {
             expr = if (token == ".") "0." else token
             justEvaluated = false
@@ -78,7 +90,7 @@ fun BasicCalculatorTool(vm: AeroViewModel) {
                 else expr + token
             }
             token == "." -> {
-                val lastNum = expr.split(Regex("[+\\-×÷]")).lastOrNull().orEmpty()
+                val lastNum = expr.split(OP_SPLIT_REGEX).lastOrNull().orEmpty()
                 if (lastNum.contains('.')) expr else expr + if (lastNum.isEmpty()) "0." else "."
             }
             token == "%" -> {
@@ -106,13 +118,7 @@ fun BasicCalculatorTool(vm: AeroViewModel) {
         }
     }
 
-    val rows = listOf(
-        listOf("C" to "clear", "⌫" to "back", "%" to "tok", "÷" to "op"),
-        listOf("7" to "num", "8" to "num", "9" to "num", "×" to "op"),
-        listOf("4" to "num", "5" to "num", "6" to "num", "−" to "op"),
-        listOf("1" to "num", "2" to "num", "3" to "num", "+" to "op"),
-        listOf("00" to "num", "0" to "num", "." to "num", "=" to "eq"),
-    )
+    val rows = BASIC_CALC_ROWS
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp)) {
         ToolScreenHeader(
@@ -276,7 +282,7 @@ fun BasicCalculatorTool(vm: AeroViewModel) {
 fun ScientificCalculatorTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val tool = remember { ToolRegistry.toolById("scientific_calculator")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp)) {
         ToolScreenHeader(
@@ -299,11 +305,22 @@ fun ScientificCalculatorTool(vm: AeroViewModel) {
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.cacheMode = WebSettings.LOAD_DEFAULT
-                        settings.allowFileAccess = true
-                        webViewClient = WebViewClient()
+                        settings.allowFileAccess = false
+                        settings.allowContentAccess = false
+                        settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                        webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                                val target = request?.url?.toString().orEmpty()
+                                return !target.startsWith("file:///android_asset/")
+                            }
+                        }
                         val themeParam = if (c.isDark) "dark" else "light"
                         loadUrl("file:///android_asset/calculator.html?theme=$themeParam")
                     }
+                },
+                onRelease = { webView ->
+                    webView.stopLoading()
+                    webView.destroy()
                 },
                 modifier = Modifier.fillMaxSize(),
             )
@@ -316,7 +333,7 @@ fun ScientificCalculatorTool(vm: AeroViewModel) {
 fun PercentageCalculatorTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val tool = remember { ToolRegistry.toolById("percentage_calculator")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var mode by remember { mutableIntStateOf(0) }
     var rawA by remember { mutableStateOf("20") }
@@ -370,7 +387,7 @@ fun PercentageCalculatorTool(vm: AeroViewModel) {
 fun AgeCalculatorTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val tool = remember { ToolRegistry.toolById("age_calculator")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var year by remember { mutableStateOf("2000") }
     var month by remember { mutableStateOf("1") }

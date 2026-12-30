@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.*
 import com.example.data.logic.ProductivityLogic
 import com.example.state.AeroViewModel
@@ -46,7 +47,7 @@ import java.util.UUID
 fun WorldClockTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val tool = remember { ToolRegistry.toolById("clock")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     LaunchedEffect(Unit) {
@@ -56,8 +57,11 @@ fun WorldClockTool(vm: AeroViewModel) {
         }
     }
 
-    val localTime = remember(now) { SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(now)) }
-    val localDate = remember(now) { SimpleDateFormat("EEEE, MMM d, yyyy", Locale.getDefault()).format(Date(now)) }
+    val localTimeFmt = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
+    val localDateFmt = remember { SimpleDateFormat("EEEE, MMM d, yyyy", Locale.getDefault()) }
+    val nowDate = remember(now) { Date(now) }
+    val localTime = remember(nowDate) { localTimeFmt.format(nowDate) }
+    val localDate = remember(nowDate) { localDateFmt.format(nowDate) }
 
     Column(
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -75,12 +79,14 @@ fun WorldClockTool(vm: AeroViewModel) {
 
         AeroCard(contentPadding = PaddingValues(0.dp)) {
             ProductivityLogic.DEFAULT_WORLD_ZONES.forEachIndexed { idx, z ->
-                val fmtTime = remember(now, z.timeZoneId) {
-                    SimpleDateFormat("HH:mm:ss", Locale.getDefault()).apply { timeZone = TimeZone.getTimeZone(z.timeZoneId) }.format(Date(now))
+                val zoneTimeFmt = remember(z.timeZoneId) {
+                    SimpleDateFormat("HH:mm:ss", Locale.getDefault()).apply { timeZone = TimeZone.getTimeZone(z.timeZoneId) }
                 }
-                val fmtDate = remember(now, z.timeZoneId) {
-                    SimpleDateFormat("EEE, MMM d", Locale.getDefault()).apply { timeZone = TimeZone.getTimeZone(z.timeZoneId) }.format(Date(now))
+                val zoneDateFmt = remember(z.timeZoneId) {
+                    SimpleDateFormat("EEE, MMM d", Locale.getDefault()).apply { timeZone = TimeZone.getTimeZone(z.timeZoneId) }
                 }
+                val fmtTime = remember(nowDate, zoneTimeFmt) { zoneTimeFmt.format(nowDate) }
+                val fmtDate = remember(nowDate, zoneDateFmt) { zoneDateFmt.format(nowDate) }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -103,7 +109,7 @@ fun WeatherTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val scope = rememberCoroutineScope()
     val tool = remember { ToolRegistry.toolById("weather")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var prefs by remember { mutableStateOf(vm.storage.loadWeatherPrefs()) }
     var activeCity by remember { mutableStateOf(prefs.lastCity ?: ProductivityLogic.DEFAULT_WEATHER_CITIES.first()) }
@@ -239,8 +245,8 @@ fun WeatherTool(vm: AeroViewModel) {
 fun StopwatchTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val tool = remember { ToolRegistry.toolById("stopwatch")!! }
-    val favs by vm.favoriteIds.collectAsState()
-    val sw by vm.stopwatch.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
+    val sw by vm.stopwatch.collectAsStateWithLifecycle()
 
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -308,8 +314,8 @@ fun StopwatchTool(vm: AeroViewModel) {
 fun CountdownTimerTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val tool = remember { ToolRegistry.toolById("countdown_timer")!! }
-    val favs by vm.favoriteIds.collectAsState()
-    val cd by vm.countdown.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
+    val cd by vm.countdown.collectAsStateWithLifecycle()
 
     val progress = if (cd.configuredMs > 0) (cd.remainingMs.toFloat() / cd.configuredMs.toFloat()).coerceIn(0f, 1f) else 0f
 
@@ -380,8 +386,8 @@ fun CountdownTimerTool(vm: AeroViewModel) {
 fun PomodoroTimerTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val tool = remember { ToolRegistry.toolById("pomodoro_timer")!! }
-    val favs by vm.favoriteIds.collectAsState()
-    val pm by vm.pomodoro.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
+    val pm by vm.pomodoro.collectAsStateWithLifecycle()
 
     val progress = (pm.remainingSec.toFloat() / pm.phase.durationSec.toFloat()).coerceIn(0f, 1f)
 
@@ -429,7 +435,7 @@ fun PomodoroTimerTool(vm: AeroViewModel) {
 fun CalendarTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val tool = remember { ToolRegistry.toolById("calendar")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var offset by remember { mutableIntStateOf(0) }
     var selectedDay by remember { mutableIntStateOf(java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH)) }
@@ -499,7 +505,7 @@ fun CalendarTool(vm: AeroViewModel) {
 fun DailyTasksTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val tool = remember { ToolRegistry.toolById("daily_tasks")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var todos by remember { mutableStateOf(vm.storage.loadTodos()) }
     var draft by remember { mutableStateOf("") }

@@ -27,8 +27,12 @@ import com.example.data.logic.ProductivityLogic
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.math.ceil
@@ -97,12 +101,15 @@ class AeroViewModel(application: Application) : AndroidViewModel(application) {
     private var pmEndRealtime = 0L
     private var pmJob: Job? = null
 
-    val activeToolIds: Set<String>
-        get() = buildSet {
-            if (_stopwatch.value.isRunning) add("stopwatch")
-            if (_countdown.value.isRunning) add("countdown_timer")
-            if (_pomodoro.value.isRunning) add("pomodoro_timer")
+    val activeToolIds: StateFlow<Set<String>> = combine(_stopwatch, _countdown, _pomodoro) { sw, cd, pm ->
+        buildSet {
+            if (sw.isRunning) add("stopwatch")
+            if (cd.isRunning) add("countdown_timer")
+            if (pm.isRunning) add("pomodoro_timer")
         }
+    }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptySet())
 
     // Navigation
     fun navigateTab(tab: AppTab) {

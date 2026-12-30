@@ -1,11 +1,10 @@
 package com.example.data.logic
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import java.util.Locale
 import kotlin.math.abs
@@ -138,57 +137,51 @@ object UnitConverterLogic {
     }
 
     suspend fun fetchLiveRates(base: String = "USD"): Result<CurrencyRatesSnapshot> = withContext(Dispatchers.IO) {
-        val encBase = URLEncoder.encode(base, "UTF-8")
+        val encBase = URLEncoder.encode(base.trim().uppercase(Locale.US), "UTF-8")
+        var lastError: Exception? = null
         // Primary: open.er-api.com
         try {
-            val conn = (URL("https://open.er-api.com/v6/latest/$encBase").openConnection() as HttpURLConnection).apply {
-                connectTimeout = 6000
-                readTimeout = 6000
-                requestMethod = "GET"
-            }
-            val code = conn.responseCode
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            conn.disconnect()
-            if (code in 200..299) {
-                val obj = JSONObject(body)
+            val resp = HttpUtils.getText("https://open.er-api.com/v6/latest/$encBase", connectTimeoutMs = 6000, readTimeoutMs = 6000)
+            if (resp.code in 200..299) {
+                val obj = JSONObject(resp.body)
                 if (obj.optString("result") == "success" && obj.has("rates")) {
-                    val ratesObj = obj.getJSONObject("rates")
-                    val map = mutableMapOf<String, Double>()
-                    ratesObj.keys().forEach { k -> map[k] = ratesObj.getDouble(k) }
-                    map[base] = 1.0
-                    return@withContext Result.success(
-                        CurrencyRatesSnapshot(base, map, System.currentTimeMillis(), "Live Market Rates"),
-                    )
+                    return@withContext Result.success(parseRatesSnapshot(base, obj.getJSONObject("rates")))
                 }
+            } else {
+                lastError = IllegalStateException("open.er-api.com returned HTTP ${resp.code}")
             }
-        } catch (_: Exception) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            lastError = e
         }
 
         // Secondary: api.frankfurter.app
         try {
-            val conn = (URL("https://api.frankfurter.app/latest?from=$encBase").openConnection() as HttpURLConnection).apply {
-                connectTimeout = 6000
-                readTimeout = 6000
-                requestMethod = "GET"
-            }
-            val code = conn.responseCode
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            conn.disconnect()
-            if (code in 200..299) {
-                val obj = JSONObject(body)
+            val resp = HttpUtils.getText("https://api.frankfurter.app/latest?from=$encBase", connectTimeoutMs = 6000, readTimeoutMs = 6000)
+            if (resp.code in 200..299) {
+                val obj = JSONObject(resp.body)
                 if (obj.has("rates")) {
-                    val ratesObj = obj.getJSONObject("rates")
-                    val map = mutableMapOf<String, Double>()
-                    ratesObj.keys().forEach { k -> map[k] = ratesObj.getDouble(k) }
-                    map[base] = 1.0
-                    return@withContext Result.success(
-                        CurrencyRatesSnapshot(base, map, System.currentTimeMillis(), "Live Market Rates"),
-                    )
+                    return@withContext Result.success(parseRatesSnapshot(base, obj.getJSONObject("rates")))
                 }
+            } else {
+                lastError = IllegalStateException("frankfurter.app returned HTTP ${resp.code}")
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            return@withContext Result.failure(e)
+            lastError = e
         }
-        Result.failure(IllegalStateException("Unable to reach exchange rate APIs"))
+        Result.failure(lastError ?: IllegalStateException("Unable to reach exchange rate APIs"))
+    }
+
+    private fun parseRatesSnapshot(base: String, ratesObj: JSONObject): CurrencyRatesSnapshot {
+        val map = mutableMapOf<String, Double>()
+        ratesObj.keys().forEach { k ->
+            val v = ratesObj.optDouble(k)
+            if (v.isFinite() && v > 0.0) map[k] = v
+        }
+        map[base] = 1.0
+        return CurrencyRatesSnapshot(base, map, System.currentTimeMillis(), "Live Market Rates")
     }
 }

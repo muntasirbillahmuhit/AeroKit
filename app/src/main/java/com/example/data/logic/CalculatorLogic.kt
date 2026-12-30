@@ -21,12 +21,15 @@ data class PercentageOutcome(
 )
 
 object CalculatorLogic {
+    private val WHITESPACE_REGEX = Regex("\\s+")
+    private val TRAILING_OPS = setOf('+', '-', '×', '÷')
+
     fun evaluateArithmeticExpression(raw: String): Double {
         val sanitized = raw
             .replace("×", "*")
             .replace("÷", "/")
             .replace("−", "-")
-            .replace(Regex("\\s+"), "")
+            .replace(WHITESPACE_REGEX, "")
         if (sanitized.isEmpty()) throw IllegalArgumentException("Empty expression")
         var index = 0
 
@@ -108,7 +111,7 @@ object CalculatorLogic {
 
     fun evaluateForLivePreview(expr: String): String? {
         if (expr.isBlank()) return "0"
-        val trimmed = if (expr.last() in charArrayOf('+', '-', '×', '÷')) expr.dropLast(1) else expr
+        val trimmed = if (expr.last() in TRAILING_OPS) expr.dropLast(1) else expr
         if (trimmed.isBlank()) return "0"
         return formatEvaluation(trimmed)
     }

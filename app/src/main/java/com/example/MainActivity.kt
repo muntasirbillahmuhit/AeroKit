@@ -8,8 +8,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.AppTab
 import com.example.data.AppView
@@ -26,7 +26,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val vm: AeroViewModel = viewModel()
-            val prefs by vm.themePrefs.collectAsState()
+            val prefs by vm.themePrefs.collectAsStateWithLifecycle()
             AeroKitTheme(themeMode = prefs.themeMode) {
                 AeroApp(vm)
             }
@@ -36,8 +36,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun AeroApp(vm: AeroViewModel) {
-    val view by vm.view.collectAsState()
-    val backStack by vm.backStack.collectAsState()
+    val view by vm.view.collectAsStateWithLifecycle()
+    val backStack by vm.backStack.collectAsStateWithLifecycle()
 
     BackHandler(enabled = backStack.isNotEmpty()) {
         vm.goBack()

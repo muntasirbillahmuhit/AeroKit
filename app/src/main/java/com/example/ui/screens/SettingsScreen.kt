@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.*
 import com.example.state.AeroViewModel
@@ -36,9 +37,29 @@ import com.example.ui.theme.AeroDot
 import com.example.ui.theme.AeroMono
 import com.example.ui.theme.AeroSans
 import com.example.ui.theme.AeroTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.InputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private fun readBoundedText(stream: InputStream, maxChars: Int): String {
+    val sb = StringBuilder(minOf(maxChars, 16_384))
+    val buf = CharArray(8_192)
+    stream.bufferedReader(Charsets.UTF_8).use { reader ->
+        while (true) {
+            val n = reader.read(buf)
+            if (n == -1) break
+            if (sb.length + n > maxChars) {
+                throw IllegalArgumentException("Backup file exceeds maximum supported size")
+            }
+            sb.appendRange(buf, 0, n)
+        }
+    }
+    return sb.toString()
+}
 
 private data class SettingsRowData(
     val title: String,
@@ -50,10 +71,13 @@ private data class SettingsRowData(
 @Composable
 fun SettingsScreen(vm: AeroViewModel) {
     val c = AeroTheme.colors
-    val prefs by vm.themePrefs.collectAsState()
-    val favorites by vm.favoriteIds.collectAsState()
-    val recents by vm.recentEntries.collectAsState()
-    val storageTotal = remember(favorites, recents, prefs) { vm.storage.getBreakdown().sumOf { it.bytes } }
+    val prefs by vm.themePrefs.collectAsStateWithLifecycle()
+    val favorites by vm.favoriteIds.collectAsStateWithLifecycle()
+    val recents by vm.recentEntries.collectAsStateWithLifecycle()
+    var storageTotal by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(favorites, recents, prefs) {
+        storageTotal = withContext(Dispatchers.IO) { vm.storage.getBreakdown().sumOf { it.bytes } }
+    }
 
     val rows = listOf(
         SettingsRowData(
@@ -142,30 +166,48 @@ fun SettingsScreen(vm: AeroViewModel) {
 fun SettingsSubScreen(vm: AeroViewModel, section: SettingsSection) {
     val c = AeroTheme.colors
     val ctx = LocalContext.current
-    val prefs by vm.themePrefs.collectAsState()
-    val sw by vm.stopwatch.collectAsState()
-    val cd by vm.countdown.collectAsState()
-    val pm by vm.pomodoro.collectAsState()
+    val prefs by vm.themePrefs.collectAsStateWithLifecycle()
+    val activeIds by vm.activeToolIds.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
 
     var pendingBackup by remember { mutableStateOf<AeroBackupBundle?>(null) }
     var confirmResetAll by remember { mutableStateOf(false) }
-    var breakdown by remember { mutableStateOf(vm.storage.getBreakdown()) }
+    var breakdown by remember { mutableStateOf<List<StorageEntryInfo>>(emptyList()) }
+
+    LaunchedEffect(section) {
+        if (section == SettingsSection.STORAGE || section == SettingsSection.GENERAL) {
+            breakdown = withContext(Dispatchers.IO) { vm.storage.getBreakdown() }
+        }
+    }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
-            runCatching {
-                ctx.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(vm.storage.exportBackupJson()) }
-                vm.showToast("Backup exported", ToastTone.OK)
-            }.onFailure { vm.showToast("Failed to export backup", ToastTone.ERROR) }
+            scope.launch {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        val json = vm.storage.exportBackupJson()
+                        ctx.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(json) }
+                            ?: error("Unable to open destination file")
+                    }
+                    vm.showToast("Backup exported", ToastTone.OK)
+                }.onFailure { vm.showToast("Failed to export backup", ToastTone.ERROR) }
+            }
         }
     }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            runCatching {
-                val raw = ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
-                pendingBackup = vm.storage.parseBackupBundle(raw)
-            }.onFailure { vm.showToast(it.message ?: "Invalid backup file", ToastTone.ERROR) }
+            scope.launch {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        val stream = ctx.contentResolver.openInputStream(uri)
+                            ?: error("Unable to open backup file")
+                        val raw = stream.use { readBoundedText(it, AeroStorage.MAX_BACKUP_CHARS) }
+                        vm.storage.parseBackupBundle(raw)
+                    }
+                }.onSuccess { pendingBackup = it }
+                    .onFailure { vm.showToast(it.message ?: "Invalid backup file", ToastTone.ERROR) }
+            }
         }
     }
 
@@ -309,10 +351,12 @@ fun SettingsSubScreen(vm: AeroViewModel, section: SettingsSection) {
                             AeroButton("Explore", variant = AeroButtonVariant.GHOST, compact = true, onClick = { vm.navigateTab(AppTab.EXPLORE) })
                         },
                     )
-                    val activeNames = buildList {
-                        if (sw.isRunning) add("Stopwatch")
-                        if (cd.isRunning) add("Countdown")
-                        if (pm.isRunning) add("Pomodoro")
+                    val activeNames = remember(activeIds) {
+                        buildList {
+                            if ("stopwatch" in activeIds) add("Stopwatch")
+                            if ("countdown_timer" in activeIds) add("Countdown")
+                            if ("pomodoro_timer" in activeIds) add("Pomodoro")
+                        }
                     }
                     if (activeNames.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
@@ -341,7 +385,7 @@ fun SettingsSubScreen(vm: AeroViewModel, section: SettingsSection) {
                                 Text(cat.description, color = c.muted, fontFamily = AeroSans, fontSize = 11.5.sp, maxLines = 2)
                             }
                             Spacer(Modifier.width(12.dp))
-                            Text("${ToolRegistry.toolsForCategory(cat.id).size}", color = c.muted, fontFamily = AeroMono, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                            Text("${ToolRegistry.toolCountForCategory(cat.id)}", color = c.muted, fontFamily = AeroMono, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                         }
                         if (idx < ToolRegistry.CATEGORIES.lastIndex) HorizontalDivider(color = c.divider)
                     }

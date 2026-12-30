@@ -3,6 +3,7 @@ package com.example.data.logic
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.util.Base64
+import androidx.core.graphics.createBitmap
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.EncodeHintType
@@ -10,6 +11,7 @@ import com.google.zxing.MultiFormatReader
 import com.google.zxing.MultiFormatWriter
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.HybridBinarizer
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import java.security.SecureRandom
@@ -83,7 +85,18 @@ object DeveloperLogic {
         BarcodeSymbology("pdf417", "PDF417", BarcodeFormat.PDF_417, "AeroKit ID Payload 2026", "Stacked 2D barcode", false),
     )
 
+    private val INTEGER_REGEX = Regex("^-?\\d+$")
+    private val WHITESPACE_REGEX = Regex("\\s+")
+    private val URL_PREFIX_REGEX = Regex("^https?://", RegexOption.IGNORE_CASE)
+    private val WIFI_PREFIX_REGEX = Regex("^WIFI:", RegexOption.IGNORE_CASE)
+    private val WIFI_SSID_REGEX = Regex("S:([^;]+)")
+    private val MAILTO_PREFIX_REGEX = Regex("^mailto:", RegexOption.IGNORE_CASE)
+    private val TEL_PREFIX_REGEX = Regex("^tel:", RegexOption.IGNORE_CASE)
+    private val RETAIL_BARCODE_FORMATS = setOf("EAN_13", "EAN_8", "UPC_A", "UPC_E")
+
+    @OptIn(ExperimentalSerializationApi::class)
     private val pretty2 = Json { prettyPrint = true; prettyPrintIndent = "  " }
+    @OptIn(ExperimentalSerializationApi::class)
     private val pretty4 = Json { prettyPrint = true; prettyPrintIndent = "    " }
     private val compactJson = Json { prettyPrint = false }
 
@@ -116,7 +129,7 @@ object DeveloperLogic {
     fun parseEpochTimestamp(rawInput: String, forceMillis: Boolean? = null): TimestampOutcome {
         val trimmed = rawInput.trim()
         if (trimmed.isEmpty()) return TimestampOutcome(error = "Enter a Unix timestamp in seconds or milliseconds.")
-        if (!Regex("^-?\\d+$").matches(trimmed)) return TimestampOutcome(error = "Enter a valid integer Unix timestamp.")
+        if (!INTEGER_REGEX.matches(trimmed)) return TimestampOutcome(error = "Enter a valid integer Unix timestamp.")
         val num = trimmed.toLongOrNull() ?: return TimestampOutcome(error = "Timestamp exceeds integer range.")
         val isMillis = forceMillis ?: (num < -99_999_999_999L || num > 99_999_999_999L)
         val millis = if (isMillis) num else num * 1000L
@@ -137,7 +150,7 @@ object DeveloperLogic {
     fun transformBase64(input: String, decodeMode: Boolean, urlSafe: Boolean): Pair<String, String?> {
         return try {
             if (decodeMode) {
-                val compact = input.replace(Regex("\\s+"), "")
+                val compact = input.replace(WHITESPACE_REGEX, "")
                 if (compact.isEmpty()) return "" to null
                 val flags = if (urlSafe) Base64.URL_SAFE or Base64.NO_WRAP else Base64.DEFAULT
                 val bytes = Base64.decode(compact, flags)
@@ -222,18 +235,18 @@ object DeveloperLogic {
 
     fun classifyScannedPayload(rawText: String, formatName: String = "QR_CODE"): PayloadClassification {
         val t = rawText.trim()
-        if (Regex("^https?://", RegexOption.IGNORE_CASE).containsMatchIn(t)) return PayloadClassification("Web Link")
-        if (Regex("^WIFI:", RegexOption.IGNORE_CASE).containsMatchIn(t)) {
-            val ssid = Regex("S:([^;]+)").find(t)?.groupValues?.getOrNull(1)
+        if (URL_PREFIX_REGEX.containsMatchIn(t)) return PayloadClassification("Web Link")
+        if (WIFI_PREFIX_REGEX.containsMatchIn(t)) {
+            val ssid = WIFI_SSID_REGEX.find(t)?.groupValues?.getOrNull(1)
             return PayloadClassification("Wi-Fi Network", ssid?.let { "SSID: $it" })
         }
-        if (Regex("^mailto:", RegexOption.IGNORE_CASE).containsMatchIn(t)) {
+        if (MAILTO_PREFIX_REGEX.containsMatchIn(t)) {
             return PayloadClassification("Email", t.drop(7).substringBefore('?'))
         }
-        if (Regex("^tel:", RegexOption.IGNORE_CASE).containsMatchIn(t)) {
+        if (TEL_PREFIX_REGEX.containsMatchIn(t)) {
             return PayloadClassification("Phone", t.drop(4))
         }
-        if (formatName in setOf("EAN_13", "EAN_8", "UPC_A", "UPC_E")) {
+        if (formatName in RETAIL_BARCODE_FORMATS) {
             return PayloadClassification("Product Barcode", "Retail GTIN ($formatName)")
         }
         return PayloadClassification("Text / Data")
@@ -245,7 +258,7 @@ object DeveloperLogic {
             val height = if (spec.is2d) 640 else 280
             val hints = mapOf(EncodeHintType.MARGIN to 2)
             val matrix = MultiFormatWriter().encode(payload.trim(), spec.format, width, height, hints)
-            val bmp = Bitmap.createBitmap(matrix.width, matrix.height, Bitmap.Config.ARGB_8888)
+            val bmp = createBitmap(matrix.width, matrix.height, Bitmap.Config.ARGB_8888)
             val pixels = IntArray(matrix.width * matrix.height)
             for (y in 0 until matrix.height) {
                 val offset = y * matrix.width

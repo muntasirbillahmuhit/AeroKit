@@ -6,16 +6,23 @@ import com.example.data.IpLookupDetails
 import com.example.data.PingResult
 import com.example.data.PingSample
 import com.example.data.SpeedTestRecord
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import java.util.UUID
 import kotlin.math.abs
 
 object NetworkApi {
+    private val HTTP_SCHEME_REGEX = Regex("^https?://", RegexOption.IGNORE_CASE)
+    private const val SPEED_DL_BYTES = 6_000_000
+    private const val SPEED_UL_BYTES = 2_000_000
+    private const val UPLOAD_CHUNK_BYTES = 32 * 1024
+
     private fun dnsTypeName(type: Int): String = when (type) {
         1 -> "A"
         2 -> "NS"
@@ -28,27 +35,27 @@ object NetworkApi {
 
     suspend fun runPing(rawHost: String, count: Int = 5): PingResult = withContext(Dispatchers.IO) {
         val trimmed = rawHost.trim()
-        val normalized = if (Regex("^https?://", RegexOption.IGNORE_CASE).containsMatchIn(trimmed)) trimmed else "https://$trimmed"
+        val normalized = if (HTTP_SCHEME_REGEX.containsMatchIn(trimmed)) trimmed else "https://$trimmed"
+        // Validate URL scheme upfront before running probes.
+        val validUrl = runCatching { HttpUtils.parseSafeHttpUrl(normalized) }.isSuccess
+        val safeCount = count.coerceIn(1, 20)
         val samples = mutableListOf<PingSample>()
-        for (i in 1..count) {
+        for (i in 1..safeCount) {
+            currentCoroutineContext().ensureActive()
             val start = System.nanoTime()
             var ok = false
             var ms: Double? = null
-            try {
-                val sep = if (normalized.contains('?')) '&' else '?'
-                val url = URL("${normalized}${sep}_aero_ping=${System.currentTimeMillis()}_$i")
-                val conn = (url.openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 5000
-                    readTimeout = 5000
-                    requestMethod = "HEAD"
-                    useCaches = false
+            if (validUrl) {
+                try {
+                    val sep = if (normalized.contains('?')) '&' else '?'
+                    HttpUtils.headStatusCode("${normalized}${sep}_aero_ping=${System.currentTimeMillis()}_$i")
+                    ms = (System.nanoTime() - start) / 1_000_000.0
+                    ok = true
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    ok = false
                 }
-                conn.responseCode
-                conn.disconnect()
-                ms = (System.nanoTime() - start) / 1_000_000.0
-                ok = true
-            } catch (_: Exception) {
-                ok = false
             }
             samples.add(PingSample(i, ms, ok))
         }
@@ -59,30 +66,35 @@ object NetworkApi {
         val jitter = if (good.size > 1) {
             good.zipWithNext { a, b -> abs(b - a) }.average()
         } else null
-        val loss = ((count - good.size).toDouble() / count.toDouble()) * 100.0
+        val loss = ((safeCount - good.size).toDouble() / safeCount.toDouble()) * 100.0
         PingResult(normalized, avg, min, max, jitter, loss, samples, System.currentTimeMillis())
     }
 
     suspend fun lookupDns(domain: String, recordType: String): Result<DnsLookupSnapshot> = withContext(Dispatchers.IO) {
         val clean = domain.trim().removePrefix("https://").removePrefix("http://").substringBefore('/')
+        if (clean.isEmpty()) return@withContext Result.failure(IllegalArgumentException("Enter a domain name."))
         val encDomain = URLEncoder.encode(clean, "UTF-8")
+        val encType = URLEncoder.encode(recordType.trim(), "UTF-8")
         val providers = listOf(
-            "Cloudflare DoH" to "https://cloudflare-dns.com/dns-query?name=$encDomain&type=$recordType",
-            "Google DoH" to "https://dns.google/resolve?name=$encDomain&type=$recordType",
+            "Cloudflare DoH" to "https://cloudflare-dns.com/dns-query?name=$encDomain&type=$encType",
+            "Google DoH" to "https://dns.google/resolve?name=$encDomain&type=$encType",
         )
         var lastError: Exception? = null
         for ((name, urlStr) in providers) {
             try {
                 val start = System.nanoTime()
-                val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 6000
-                    readTimeout = 6000
-                    setRequestProperty("Accept", "application/dns-json")
+                val resp = HttpUtils.getText(
+                    urlStr = urlStr,
+                    connectTimeoutMs = 6000,
+                    readTimeoutMs = 6000,
+                    headers = mapOf("Accept" to "application/dns-json"),
+                )
+                if (resp.code !in 200..299) {
+                    lastError = IllegalStateException("$name returned HTTP ${resp.code}")
+                    continue
                 }
-                val body = conn.inputStream.bufferedReader().use { it.readText() }
-                conn.disconnect()
                 val latency = (System.nanoTime() - start) / 1_000_000L
-                val obj = JSONObject(body)
+                val obj = JSONObject(resp.body)
                 val arr = obj.optJSONArray("Answer")
                 val records = mutableListOf<DnsRecord>()
                 if (arr != null) {
@@ -103,6 +115,8 @@ object NetworkApi {
                 return@withContext Result.success(
                     DnsLookupSnapshot(clean, recordType, records, latency, name, System.currentTimeMillis()),
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 lastError = e
             }
@@ -112,69 +126,73 @@ object NetworkApi {
 
     suspend fun lookupIp(queryIp: String = ""): Result<IpLookupDetails> = withContext(Dispatchers.IO) {
         val clean = queryIp.trim()
+        var lastError: Exception? = null
         try {
             val urlStr = "https://ipwho.is/${if (clean.isNotEmpty()) URLEncoder.encode(clean, "UTF-8") else ""}"
-            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 7000
-                readTimeout = 7000
+            val resp = HttpUtils.getText(urlStr, connectTimeoutMs = 7000, readTimeoutMs = 7000)
+            if (resp.code in 200..299) {
+                val obj = JSONObject(resp.body)
+                if (obj.optBoolean("success", true) && obj.has("ip")) {
+                    val connObj = obj.optJSONObject("connection")
+                    val tzObj = obj.optJSONObject("timezone")
+                    val curObj = obj.optJSONObject("currency")
+                    return@withContext Result.success(
+                        IpLookupDetails(
+                            ip = obj.optString("ip"),
+                            ipVersion = obj.optString("type", if (obj.optString("ip").contains(':')) "IPv6" else "IPv4"),
+                            city = obj.optString("city").takeIf { it.isNotBlank() },
+                            region = obj.optString("region").takeIf { it.isNotBlank() },
+                            country = obj.optString("country").takeIf { it.isNotBlank() },
+                            countryCode = obj.optString("country_code").takeIf { it.isNotBlank() },
+                            continent = obj.optString("continent").takeIf { it.isNotBlank() },
+                            postal = obj.optString("postal").takeIf { it.isNotBlank() },
+                            latitude = obj.optDouble("latitude").takeIf { it.isFinite() },
+                            longitude = obj.optDouble("longitude").takeIf { it.isFinite() },
+                            isp = connObj?.optString("isp")?.takeIf { it.isNotBlank() },
+                            organization = connObj?.optString("org")?.takeIf { it.isNotBlank() },
+                            asn = connObj?.opt("asn")?.toString()?.takeIf { it.isNotBlank() && it != "null" }?.let { "AS$it" },
+                            domain = connObj?.optString("domain")?.takeIf { it.isNotBlank() },
+                            timezoneId = tzObj?.optString("id")?.takeIf { it.isNotBlank() },
+                            timezoneOffset = tzObj?.optString("utc")?.takeIf { it.isNotBlank() },
+                            currencyCode = curObj?.optString("code")?.takeIf { it.isNotBlank() },
+                            providerName = "ipwho.is",
+                            fetchedAtMillis = System.currentTimeMillis(),
+                        ),
+                    )
+                }
+            } else {
+                lastError = IllegalStateException("ipwho.is returned HTTP ${resp.code}")
             }
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            conn.disconnect()
-            val obj = JSONObject(body)
-            if (obj.optBoolean("success", true) && obj.has("ip")) {
-                val connObj = obj.optJSONObject("connection")
-                val tzObj = obj.optJSONObject("timezone")
-                val curObj = obj.optJSONObject("currency")
-                return@withContext Result.success(
-                    IpLookupDetails(
-                        ip = obj.optString("ip"),
-                        ipVersion = obj.optString("type", if (obj.optString("ip").contains(':')) "IPv6" else "IPv4"),
-                        city = obj.optString("city").takeIf { it.isNotBlank() },
-                        region = obj.optString("region").takeIf { it.isNotBlank() },
-                        country = obj.optString("country").takeIf { it.isNotBlank() },
-                        countryCode = obj.optString("country_code").takeIf { it.isNotBlank() },
-                        continent = obj.optString("continent").takeIf { it.isNotBlank() },
-                        postal = obj.optString("postal").takeIf { it.isNotBlank() },
-                        latitude = obj.optDouble("latitude").takeIf { it.isFinite() },
-                        longitude = obj.optDouble("longitude").takeIf { it.isFinite() },
-                        isp = connObj?.optString("isp")?.takeIf { it.isNotBlank() },
-                        organization = connObj?.optString("org")?.takeIf { it.isNotBlank() },
-                        asn = connObj?.opt("asn")?.toString()?.takeIf { it.isNotBlank() && it != "null" }?.let { "AS$it" },
-                        domain = connObj?.optString("domain")?.takeIf { it.isNotBlank() },
-                        timezoneId = tzObj?.optString("id")?.takeIf { it.isNotBlank() },
-                        timezoneOffset = tzObj?.optString("utc")?.takeIf { it.isNotBlank() },
-                        currencyCode = curObj?.optString("code")?.takeIf { it.isNotBlank() },
-                        providerName = "ipwho.is",
-                        fetchedAtMillis = System.currentTimeMillis(),
-                    ),
-                )
-            }
-        } catch (_: Exception) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            lastError = e
         }
 
-        // Fallback: ipify
-        try {
-            val conn = (URL("https://api64.ipify.org?format=json").openConnection() as HttpURLConnection).apply {
-                connectTimeout = 6000
-                readTimeout = 6000
+        // Fallback: ipify (only valid for caller's own public IP)
+        if (clean.isEmpty()) {
+            try {
+                val resp = HttpUtils.getText("https://api64.ipify.org?format=json", connectTimeoutMs = 6000, readTimeoutMs = 6000)
+                if (resp.code in 200..299) {
+                    val ip = JSONObject(resp.body).optString("ip")
+                    if (ip.isNotBlank()) {
+                        return@withContext Result.success(
+                            IpLookupDetails(
+                                ip = ip,
+                                ipVersion = if (ip.contains(':')) "IPv6" else "IPv4",
+                                providerName = "api64.ipify.org",
+                                fetchedAtMillis = System.currentTimeMillis(),
+                            ),
+                        )
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                lastError = e
             }
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            conn.disconnect()
-            val ip = JSONObject(body).optString("ip")
-            if (ip.isNotBlank()) {
-                return@withContext Result.success(
-                    IpLookupDetails(
-                        ip = ip,
-                        ipVersion = if (ip.contains(':')) "IPv6" else "IPv4",
-                        providerName = "api64.ipify.org",
-                        fetchedAtMillis = System.currentTimeMillis(),
-                    ),
-                )
-            }
-        } catch (e: Exception) {
-            return@withContext Result.failure(e)
         }
-        Result.failure(IllegalStateException("Unable to look up IP info"))
+        Result.failure(lastError ?: IllegalStateException("Unable to look up IP info"))
     }
 
     suspend fun runSpeedTest(onProgress: (stage: String, currentMbps: Double) -> Unit): Result<SpeedTestRecord> =
@@ -184,14 +202,14 @@ object NetworkApi {
                 onProgress("Measuring latency…", 0.0)
                 val pings = mutableListOf<Double>()
                 for (i in 0..2) {
+                    currentCoroutineContext().ensureActive()
                     val t0 = System.nanoTime()
-                    val conn = (URL("https://speed.cloudflare.com/__down?bytes=0&t=${System.currentTimeMillis()}_$i").openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 6000
-                        readTimeout = 6000
-                        useCaches = false
-                    }
-                    conn.inputStream.use { it.readBytes() }
-                    conn.disconnect()
+                    HttpUtils.getText(
+                        urlStr = "https://speed.cloudflare.com/__down?bytes=0&t=${System.currentTimeMillis()}_$i",
+                        connectTimeoutMs = 6000,
+                        readTimeoutMs = 6000,
+                        useCaches = false,
+                    )
                     pings.add((System.nanoTime() - t0) / 1_000_000.0)
                 }
                 val pingMs = pings.average()
@@ -199,65 +217,73 @@ object NetworkApi {
 
                 // 2. Download (6 MB)
                 onProgress("Testing download…", 0.0)
-                val dlBytesTarget = 6_000_000
                 val dlStart = System.nanoTime()
                 var lastEmit = dlStart
                 var totalRead = 0L
-                val dlConn = (URL("https://speed.cloudflare.com/__down?bytes=$dlBytesTarget&t=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
+                val dlUrl = HttpUtils.parseSafeHttpUrl("https://speed.cloudflare.com/__down?bytes=$SPEED_DL_BYTES&t=${System.currentTimeMillis()}")
+                val dlConn = (dlUrl.openConnection() as HttpURLConnection).apply {
                     connectTimeout = 8000
                     readTimeout = 15000
                     useCaches = false
                 }
-                val buf = ByteArray(16 * 1024)
-                dlConn.inputStream.use { stream ->
-                    while (true) {
-                        val n = stream.read(buf)
-                        if (n <= 0) break
-                        totalRead += n
-                        val now = System.nanoTime()
-                        val sec = (now - dlStart) / 1_000_000_000.0
-                        if (sec > 0.15 && now - lastEmit >= 100_000_000L) {
-                            lastEmit = now
-                            onProgress("Testing download…", (totalRead * 8.0) / (sec * 1_000_000.0))
+                try {
+                    val buf = ByteArray(16 * 1024)
+                    dlConn.inputStream.use { stream ->
+                        while (true) {
+                            currentCoroutineContext().ensureActive()
+                            val n = stream.read(buf)
+                            if (n <= 0) break
+                            totalRead += n
+                            val now = System.nanoTime()
+                            val sec = (now - dlStart) / 1_000_000_000.0
+                            if (sec > 0.15 && now - lastEmit >= 100_000_000L) {
+                                lastEmit = now
+                                onProgress("Testing download…", (totalRead * 8.0) / (sec * 1_000_000.0))
+                            }
                         }
                     }
+                } finally {
+                    dlConn.disconnect()
                 }
-                dlConn.disconnect()
                 val dlSec = ((System.nanoTime() - dlStart) / 1_000_000_000.0).coerceAtLeast(0.01)
                 val dlMbps = (totalRead * 8.0) / (dlSec * 1_000_000.0)
 
-                // 3. Upload (2 MB)
+                // 3. Upload (2 MB streamed via reusable 32 KB chunk to avoid 2 MB heap allocation)
                 onProgress("Testing upload…", dlMbps)
-                val payload = ByteArray(2_000_000)
+                val chunkBuf = ByteArray(UPLOAD_CHUNK_BYTES)
                 val ulStart = System.nanoTime()
                 lastEmit = ulStart
-                val ulConn = (URL("https://speed.cloudflare.com/__up?t=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
+                val ulUrl = HttpUtils.parseSafeHttpUrl("https://speed.cloudflare.com/__up?t=${System.currentTimeMillis()}")
+                val ulConn = (ulUrl.openConnection() as HttpURLConnection).apply {
                     connectTimeout = 8000
                     readTimeout = 15000
                     requestMethod = "POST"
                     doOutput = true
                     useCaches = false
-                    setFixedLengthStreamingMode(payload.size)
+                    setFixedLengthStreamingMode(SPEED_UL_BYTES)
                 }
-                ulConn.outputStream.use { out ->
-                    var offset = 0
-                    val chunk = 32 * 1024
-                    while (offset < payload.size) {
-                        val end = minOf(offset + chunk, payload.size)
-                        out.write(payload, offset, end - offset)
-                        offset = end
-                        val now = System.nanoTime()
-                        val sec = (now - ulStart) / 1_000_000_000.0
-                        if (sec > 0.15 && now - lastEmit >= 100_000_000L) {
-                            lastEmit = now
-                            onProgress("Testing upload…", (offset * 8.0) / (sec * 1_000_000.0))
+                try {
+                    ulConn.outputStream.use { out ->
+                        var sent = 0
+                        while (sent < SPEED_UL_BYTES) {
+                            currentCoroutineContext().ensureActive()
+                            val toWrite = minOf(chunkBuf.size, SPEED_UL_BYTES - sent)
+                            out.write(chunkBuf, 0, toWrite)
+                            sent += toWrite
+                            val now = System.nanoTime()
+                            val sec = (now - ulStart) / 1_000_000_000.0
+                            if (sec > 0.15 && now - lastEmit >= 100_000_000L) {
+                                lastEmit = now
+                                onProgress("Testing upload…", (sent * 8.0) / (sec * 1_000_000.0))
+                            }
                         }
                     }
+                    ulConn.responseCode
+                } finally {
+                    ulConn.disconnect()
                 }
-                ulConn.responseCode
-                ulConn.disconnect()
                 val ulSec = ((System.nanoTime() - ulStart) / 1_000_000_000.0).coerceAtLeast(0.01)
-                val ulMbps = (payload.size * 8.0) / (ulSec * 1_000_000.0)
+                val ulMbps = (SPEED_UL_BYTES * 8.0) / (ulSec * 1_000_000.0)
 
                 Result.success(
                     SpeedTestRecord(
@@ -270,7 +296,7 @@ object NetworkApi {
                         serverName = "Cloudflare Edge",
                     ),
                 )
-            } catch (e: kotlinx.coroutines.CancellationException) {
+            } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Result.failure(e)

@@ -93,13 +93,12 @@ fun AeroButton(
         AeroButtonVariant.SECONDARY -> c.divider
     }
     val shape = RoundedCornerShape(12.dp)
-    val minH = if (compact) 48.dp else 48.dp
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .heightIn(min = minH)
+            .heightIn(min = 48.dp)
             .clip(shape)
             .background(if (enabled) bg else bg.copy(alpha = 0.45f))
             .border(1.dp, if (enabled) borderColor else borderColor.copy(alpha = 0.45f), shape)
@@ -280,10 +279,10 @@ fun AeroCatalogToolCard(
     tool: ToolRegistry.AeroToolItem,
     isFavorite: Boolean,
     isActive: Boolean,
-    openCount: Int = 0,
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
     modifier: Modifier = Modifier,
+    openCount: Int = 0,
 ) {
     val c = AeroTheme.colors
     val badge = ToolRegistry.resolveToolBadge(tool, isFavorite, openCount, isActive)
@@ -568,8 +567,8 @@ fun ToolScreenHeader(
 fun CopyButton(
     text: String,
     onCopy: (String) -> Unit,
-    label: String = "Copy",
     modifier: Modifier = Modifier,
+    label: String = "Copy",
 ) {
     var copied by remember { mutableStateOf(false) }
     LaunchedEffect(copied) {

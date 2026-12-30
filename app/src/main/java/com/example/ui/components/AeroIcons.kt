@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MergeType
+import androidx.compose.material.icons.automirrored.outlined.RotateRight
+import androidx.compose.material.icons.automirrored.outlined.StickyNote2
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -47,17 +50,17 @@ fun toolIcon(toolId: String): ImageVector = when (toolId) {
     "word_counter" -> Icons.Outlined.FormatListNumbered
     "case_converter" -> Icons.Outlined.TextFields
     "text_cleaner" -> Icons.Outlined.CleaningServices
-    "quick_notes" -> Icons.Outlined.StickyNote2
+    "quick_notes" -> Icons.AutoMirrored.Outlined.StickyNote2
     // Image
     "image_compressor" -> Icons.Outlined.Compress
     "image_resizer" -> Icons.Outlined.AspectRatio
     "image_cropper" -> Icons.Outlined.Crop
     "color_picker" -> Icons.Outlined.Colorize
     // PDF
-    "merge_pdf" -> Icons.Outlined.MergeType
+    "merge_pdf" -> Icons.AutoMirrored.Outlined.MergeType
     "split_pdf" -> Icons.Outlined.ContentCut
     "images_to_pdf" -> Icons.Outlined.PhotoLibrary
-    "rotate_pdf" -> Icons.Outlined.RotateRight
+    "rotate_pdf" -> Icons.AutoMirrored.Outlined.RotateRight
     // Network
     "wifi_analyzer" -> Icons.Outlined.Wifi
     "speed_test" -> Icons.Outlined.Speed

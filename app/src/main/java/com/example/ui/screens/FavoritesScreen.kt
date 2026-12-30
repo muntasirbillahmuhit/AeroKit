@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.AppTab
 import com.example.data.ToolRegistry
 import com.example.state.AeroViewModel
@@ -23,21 +24,12 @@ import com.example.ui.theme.AeroTheme
 @Composable
 fun FavoritesScreen(vm: AeroViewModel) {
     val c = AeroTheme.colors
-    val favorites by vm.favoriteIds.collectAsState()
-    val recents by vm.recentEntries.collectAsState()
-    val sw by vm.stopwatch.collectAsState()
-    val cd by vm.countdown.collectAsState()
-    val pm by vm.pomodoro.collectAsState()
+    val favorites by vm.favoriteIds.collectAsStateWithLifecycle()
+    val recents by vm.recentEntries.collectAsStateWithLifecycle()
+    val activeIds by vm.activeToolIds.collectAsStateWithLifecycle()
 
     val favoriteTools = remember(favorites) { favorites.mapNotNull { ToolRegistry.toolById(it) } }
     val openCounts = remember(recents) { recents.associate { it.toolId to it.openCount } }
-    val activeIds = remember(sw.isRunning, cd.isRunning, pm.isRunning) {
-        buildSet {
-            if (sw.isRunning) add("stopwatch")
-            if (cd.isRunning) add("countdown_timer")
-            if (pm.isRunning) add("pomodoro_timer")
-        }
-    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isWide = maxWidth >= 680.dp

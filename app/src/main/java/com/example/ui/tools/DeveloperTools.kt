@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.*
 import com.example.data.logic.DeveloperLogic
 import com.example.data.logic.PasswordConfig
@@ -52,6 +53,9 @@ import com.google.zxing.BinaryBitmap
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
@@ -59,7 +63,7 @@ import kotlin.math.roundToInt
 fun JsonFormatterTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val tool = remember { ToolRegistry.toolById("json_formatter")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var input by remember { mutableStateOf("""{"app":"AeroKit","tools":53,"offline":true}""") }
     var indent by remember { mutableIntStateOf(2) }
@@ -120,28 +124,36 @@ fun JsonFormatterTool(vm: AeroViewModel) {
 fun QrGeneratorTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     val tool = remember { ToolRegistry.toolById("qr_generator")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var selectedId by remember { mutableStateOf("qrcode") }
     var payload by remember { mutableStateOf("https://aerokit.app") }
     val spec = remember(selectedId) { DeveloperLogic.BARCODE_SYMBOLOGIES.firstOrNull { it.id == selectedId } ?: DeveloperLogic.BARCODE_SYMBOLOGIES.first() }
+    var rendered by remember { mutableStateOf<Result<Bitmap>?>(null) }
 
     LaunchedEffect(Unit) {
         AeroSession.consumeHandoff("qr_generator")?.let { payload = it.text }
     }
 
-    val rendered = remember(spec, payload) {
-        if (payload.isBlank()) null else DeveloperLogic.renderBarcodeBitmap(spec, payload)
+    LaunchedEffect(spec, payload) {
+        rendered = if (payload.isBlank()) null
+        else withContext(Dispatchers.Default) { DeveloperLogic.renderBarcodeBitmap(spec, payload) }
     }
 
     val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
         val bmp = rendered?.getOrNull() ?: return@rememberLauncherForActivityResult
         uri ?: return@rememberLauncherForActivityResult
-        runCatching {
-            ctx.contentResolver.openOutputStream(uri)?.use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            vm.showToast("Saved ${spec.label} PNG", ToastTone.OK)
-        }.onFailure { vm.showToast("Failed to save PNG", ToastTone.ERROR) }
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    ctx.contentResolver.openOutputStream(uri)?.use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                        ?: error("Unable to open output stream")
+                }
+                vm.showToast("Saved ${spec.label} PNG", ToastTone.OK)
+            }.onFailure { vm.showToast("Failed to save PNG", ToastTone.ERROR) }
+        }
     }
 
     Column(
@@ -174,11 +186,12 @@ fun QrGeneratorTool(vm: AeroViewModel) {
 
         AeroCard {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                val cur = rendered
                 when {
-                    rendered == null -> Text("Enter payload to render barcode.", color = c.muted, fontFamily = AeroSans, fontSize = 13.sp)
-                    rendered.isFailure -> Text(rendered.exceptionOrNull()?.message ?: "Invalid input for ${spec.label}", color = c.accent, fontFamily = AeroMono, fontSize = 12.sp)
+                    cur == null -> Text("Enter payload to render barcode.", color = c.muted, fontFamily = AeroSans, fontSize = 13.sp)
+                    cur.isFailure -> Text(cur.exceptionOrNull()?.message ?: "Invalid input for ${spec.label}", color = c.accent, fontFamily = AeroMono, fontSize = 12.sp)
                     else -> {
-                        val bmp = rendered.getOrThrow()
+                        val bmp = cur.getOrThrow()
                         Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White).border(1.dp, c.divider, RoundedCornerShape(12.dp)).padding(12.dp)) {
                             Image(bmp.asImageBitmap(), contentDescription = "${spec.label} code", contentScale = ContentScale.Fit, modifier = Modifier.heightIn(max = 260.dp).fillMaxWidth())
                         }
@@ -193,9 +206,10 @@ fun QrGeneratorTool(vm: AeroViewModel) {
 fun QrScannerTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
     val tool = remember { ToolRegistry.toolById("qr_scanner")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var hasCamPerm by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
@@ -210,15 +224,32 @@ fun QrScannerTool(vm: AeroViewModel) {
 
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
-        runCatching {
-            val bmp = ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
-            val result = bmp?.let { DeveloperLogic.decodeBarcodeFromBitmap(it) }
-            if (result != null) {
-                scanned = result
-                vm.haptic(14L)
-                vm.showToast("Decoded ${result.second}", ToastTone.OK)
-            } else vm.showToast("No QR or barcode found in image", ToastTone.ERROR)
-        }.onFailure { vm.showToast("Unable to scan image", ToastTone.ERROR) }
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                    var sample = 1
+                    while (bounds.outWidth / sample > 1600 || bounds.outHeight / sample > 1600) sample *= 2
+                    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                    val bmp = ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+                        ?: return@withContext null
+                    try {
+                        DeveloperLogic.decodeBarcodeFromBitmap(bmp)
+                    } finally {
+                        bmp.recycle()
+                    }
+                }
+            }.onSuccess { result ->
+                if (result != null) {
+                    scanned = result
+                    vm.haptic(14L)
+                    vm.showToast("Decoded ${result.second}", ToastTone.OK)
+                } else {
+                    vm.showToast("No QR or barcode found in image", ToastTone.ERROR)
+                }
+            }.onFailure { vm.showToast("Unable to scan image", ToastTone.ERROR) }
+        }
     }
 
     Column(
@@ -246,41 +277,50 @@ fun QrScannerTool(vm: AeroViewModel) {
             }
 
             if (cameraActive && hasCamPerm) {
+                val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
+                var cameraProviderRef by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+                DisposableEffect(cameraExecutor) {
+                    onDispose {
+                        runCatching { cameraProviderRef?.unbindAll() }
+                        cameraExecutor.shutdown()
+                    }
+                }
                 Spacer(Modifier.height(12.dp))
                 Box(modifier = Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(14.dp)).border(1.dp, c.divider, RoundedCornerShape(14.dp))) {
                     AndroidView(
                         factory = { context ->
                             val previewView = PreviewView(context)
                             val future = ProcessCameraProvider.getInstance(context)
-                            val executor = Executors.newSingleThreadExecutor()
                             future.addListener({
-                                val provider = future.get()
-                                val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
-                                val reader = MultiFormatReader()
-                                val analysis = ImageAnalysis.Builder()
-                                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                                    .build()
-                                    .also { ia ->
-                                        ia.setAnalyzer(executor) { proxy ->
-                                            try {
-                                                val plane = proxy.planes[0]
-                                                val bytes = ByteArray(plane.buffer.remaining())
-                                                plane.buffer.get(bytes)
-                                                val source = PlanarYUVLuminanceSource(bytes, proxy.width, proxy.height, 0, 0, proxy.width, proxy.height, false)
-                                                val res = reader.decode(BinaryBitmap(HybridBinarizer(source)))
-                                                previewView.post {
-                                                    scanned = res.text to res.barcodeFormat.name
-                                                    cameraActive = false
-                                                    vm.haptic(18L)
+                                if (cameraExecutor.isShutdown) return@addListener
+                                runCatching {
+                                    val provider = future.get()
+                                    cameraProviderRef = provider
+                                    val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
+                                    val reader = MultiFormatReader()
+                                    val analysis = ImageAnalysis.Builder()
+                                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                                        .build()
+                                        .also { ia ->
+                                            ia.setAnalyzer(cameraExecutor) { proxy ->
+                                                try {
+                                                    val plane = proxy.planes[0]
+                                                    val bytes = ByteArray(plane.buffer.remaining())
+                                                    plane.buffer.get(bytes)
+                                                    val source = PlanarYUVLuminanceSource(bytes, proxy.width, proxy.height, 0, 0, proxy.width, proxy.height, false)
+                                                    val res = reader.decode(BinaryBitmap(HybridBinarizer(source)))
+                                                    previewView.post {
+                                                        scanned = res.text to res.barcodeFormat.name
+                                                        cameraActive = false
+                                                        vm.haptic(18L)
+                                                    }
+                                                } catch (_: Exception) {
+                                                } finally {
+                                                    reader.reset()
+                                                    proxy.close()
                                                 }
-                                            } catch (_: Exception) {
-                                            } finally {
-                                                reader.reset()
-                                                proxy.close()
                                             }
                                         }
-                                    }
-                                runCatching {
                                     provider.unbindAll()
                                     provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
                                 }
@@ -326,7 +366,7 @@ fun QrScannerTool(vm: AeroViewModel) {
 fun PasswordGeneratorTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val tool = remember { ToolRegistry.toolById("password_generator")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var config by remember { mutableStateOf(PasswordConfig()) }
     var result by remember { mutableStateOf(DeveloperLogic.generatePassword(PasswordConfig())) }
@@ -388,7 +428,7 @@ fun PasswordGeneratorTool(vm: AeroViewModel) {
 fun UuidGeneratorTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val tool = remember { ToolRegistry.toolById("uuid_generator")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var count by remember { mutableIntStateOf(5) }
     var upper by remember { mutableStateOf(false) }
@@ -424,7 +464,7 @@ fun UuidGeneratorTool(vm: AeroViewModel) {
 fun TimestampConverterTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val tool = remember { ToolRegistry.toolById("timestamp_converter")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var input by remember { mutableStateOf((System.currentTimeMillis() / 1000L).toString()) }
     val out = remember(input) { DeveloperLogic.parseEpochTimestamp(input) }
@@ -466,7 +506,7 @@ fun TimestampConverterTool(vm: AeroViewModel) {
 fun Base64EncoderTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val tool = remember { ToolRegistry.toolById("base64_encoder")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var decodeMode by remember { mutableStateOf(false) }
     var urlSafe by remember { mutableStateOf(false) }

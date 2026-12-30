@@ -14,7 +14,6 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
 import android.os.StatFs
-import android.util.DisplayMetrics
 import android.view.Display
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -34,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.*
 import com.example.state.AeroViewModel
 import com.example.ui.components.*
@@ -41,6 +41,9 @@ import com.example.ui.theme.AeroDot
 import com.example.ui.theme.AeroMono
 import com.example.ui.theme.AeroSans
 import com.example.ui.theme.AeroTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 import java.util.TimeZone
 import java.util.UUID
@@ -50,7 +53,7 @@ fun DeviceInfoTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val ctx = LocalContext.current
     val tool = remember { ToolRegistry.toolById("device_info")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     val rows = remember {
         val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
@@ -101,7 +104,7 @@ fun BatteryMonitorTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val ctx = LocalContext.current
     val tool = remember { ToolRegistry.toolById("battery_monitor")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var level by remember { mutableIntStateOf(0) }
     var charging by remember { mutableStateOf(false) }
@@ -175,7 +178,7 @@ fun BatteryMonitorTool(vm: AeroViewModel) {
 fun StorageAnalyzerTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val tool = remember { ToolRegistry.toolById("storage_analyzer")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     val (totalBytes, freeBytes) = remember {
         val stat = StatFs(Environment.getDataDirectory().path)
@@ -183,15 +186,24 @@ fun StorageAnalyzerTool(vm: AeroViewModel) {
     }
     val usedBytes = (totalBytes - freeBytes).coerceAtLeast(0L)
     val usedFrac = if (totalBytes > 0) (usedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f) else 0f
-    var breakdown by remember { mutableStateOf(vm.storage.getBreakdown()) }
+    var breakdown by remember { mutableStateOf<List<StorageEntryInfo>>(emptyList()) }
+    var dupNotes by remember { mutableIntStateOf(0) }
+    var dupTodos by remember { mutableIntStateOf(0) }
 
-    val dupNotes = remember(breakdown) {
-        val notes = vm.storage.loadNotes()
-        notes.groupBy { "${it.title.trim().lowercase()}|${it.content.trim().lowercase()}" }.values.sumOf { (it.size - 1).coerceAtLeast(0) }
-    }
-    val dupTodos = remember(breakdown) {
-        val todos = vm.storage.loadTodos()
-        todos.groupBy { it.text.trim().lowercase() }.values.sumOf { (it.size - 1).coerceAtLeast(0) }
+    LaunchedEffect(Unit) {
+        val (bd, dn, dt) = withContext(Dispatchers.IO) {
+            val entries = vm.storage.getBreakdown()
+            val notesDup = vm.storage.loadNotes()
+                .groupBy { "${it.title.trim().lowercase()}|${it.content.trim().lowercase()}" }
+                .values.sumOf { (it.size - 1).coerceAtLeast(0) }
+            val todosDup = vm.storage.loadTodos()
+                .groupBy { it.text.trim().lowercase() }
+                .values.sumOf { (it.size - 1).coerceAtLeast(0) }
+            Triple(entries, notesDup, todosDup)
+        }
+        breakdown = bd
+        dupNotes = dn
+        dupTodos = dt
     }
 
     Column(
@@ -234,35 +246,70 @@ fun StorageAnalyzerTool(vm: AeroViewModel) {
 fun ClearCacheTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     val tool = remember { ToolRegistry.toolById("clear_cache")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
-    var cacheEntries by remember { mutableStateOf(vm.storage.getBreakdown().filter { it.isCache }) }
-    var history by remember { mutableStateOf(vm.storage.loadCacheHistory()) }
+    var cacheEntries by remember { mutableStateOf<List<StorageEntryInfo>>(emptyList()) }
+    var history by remember { mutableStateOf<List<CacheCleanHistoryItem>>(emptyList()) }
+    var diskCacheBytes by remember { mutableLongStateOf(0L) }
+    var cleaning by remember { mutableStateOf(false) }
 
     fun appCacheBytes(): Long = ctx.cacheDir?.walkTopDown()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L
-    var diskCacheBytes by remember { mutableLongStateOf(appCacheBytes()) }
+
+    LaunchedEffect(Unit) {
+        val (entries, hist, disk) = withContext(Dispatchers.IO) {
+            Triple(
+                vm.storage.getBreakdown().filter { it.isCache },
+                vm.storage.loadCacheHistory(),
+                appCacheBytes(),
+            )
+        }
+        cacheEntries = entries
+        history = hist
+        diskCacheBytes = disk
+    }
+
+    data class CacheCleanResult(
+        val freedBytes: Long,
+        val history: List<CacheCleanHistoryItem>,
+        val entries: List<StorageEntryInfo>,
+        val diskBytes: Long,
+    )
 
     fun cleanAll() {
-        val (prefCount, prefFreed) = vm.storage.clearCachedEntries()
-        val diskFreed = appCacheBytes()
-        runCatching { ctx.cacheDir?.deleteRecursively(); ctx.cacheDir?.mkdirs() }
-        val totalFreed = prefFreed + diskFreed
-        val rec = CacheCleanHistoryItem(
-            id = UUID.randomUUID().toString(),
-            timestampMillis = System.currentTimeMillis(),
-            mode = "Full App Cache",
-            itemsCleared = prefCount + 1,
-            freedBytes = totalFreed,
-            summary = "Cleared $prefCount cached datasets + app temp files",
-        )
-        val next = (listOf(rec) + history).take(50)
-        history = next
-        vm.storage.saveCacheHistory(next)
-        cacheEntries = vm.storage.getBreakdown().filter { it.isCache }
-        diskCacheBytes = appCacheBytes()
-        vm.haptic(14L)
-        vm.showToast("Freed ${formatBytes(totalFreed)}", ToastTone.OK)
+        if (cleaning) return
+        cleaning = true
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                val (prefCount, prefFreed) = vm.storage.clearCachedEntries()
+                val diskFreed = appCacheBytes()
+                runCatching { ctx.cacheDir?.deleteRecursively(); ctx.cacheDir?.mkdirs() }
+                val freed = prefFreed + diskFreed
+                val rec = CacheCleanHistoryItem(
+                    id = UUID.randomUUID().toString(),
+                    timestampMillis = System.currentTimeMillis(),
+                    mode = "Full App Cache",
+                    itemsCleared = prefCount + 1,
+                    freedBytes = freed,
+                    summary = "Cleared $prefCount cached datasets + app temp files",
+                )
+                val next = (listOf(rec) + history).take(50)
+                vm.storage.saveCacheHistory(next)
+                CacheCleanResult(
+                    freedBytes = freed,
+                    history = next,
+                    entries = vm.storage.getBreakdown().filter { it.isCache },
+                    diskBytes = appCacheBytes(),
+                )
+            }
+            history = result.history
+            cacheEntries = result.entries
+            diskCacheBytes = result.diskBytes
+            cleaning = false
+            vm.haptic(14L)
+            vm.showToast("Freed ${formatBytes(result.freedBytes)}", ToastTone.OK)
+        }
     }
 
     Column(
@@ -304,7 +351,7 @@ fun SensorTesterTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val ctx = LocalContext.current
     val tool = remember { ToolRegistry.toolById("sensor_tester")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     val sm = remember { ctx.getSystemService(Context.SENSOR_SERVICE) as SensorManager }
     val sensors = remember { sm.getSensorList(Sensor.TYPE_ALL) }

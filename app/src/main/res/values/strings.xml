@@ -1,15 +1,4 @@
 <resources>
     <string name="app_name">AeroKit</string>
-    <string name="app_tagline">All-in-One Utility Toolbox</string>
-    <string name="nav_home">Home</string>
-    <string name="nav_explore">Explore</string>
-    <string name="nav_favorites">Favorites</string>
-    <string name="nav_history">History</string>
-    <string name="nav_settings">Settings</string>
-    <string name="search_hint_home">Search tools, converters, sensors, DNS, PDF…</string>
-    <string name="search_hint_explore">Filter catalog by name or keyword…</string>
-    <string name="action_back">Go back</string>
-    <string name="action_clear_search">Clear search</string>
-    <string name="action_copy">Copy</string>
-    <string name="action_copied">Copied</string>
 </resources>
+

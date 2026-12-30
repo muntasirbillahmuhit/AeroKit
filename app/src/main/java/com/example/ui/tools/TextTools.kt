@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.StickyNote2
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -18,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.*
 import com.example.data.logic.TextToolsLogic
 import com.example.state.AeroViewModel
@@ -30,7 +32,7 @@ import java.util.UUID
 @Composable
 fun WordCounterTool(vm: AeroViewModel) {
     val tool = remember { ToolRegistry.toolById("word_counter")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
     var text by remember { mutableStateOf("") }
     val stats = remember(text) { TextToolsLogic.analyzeText(text) }
 
@@ -68,7 +70,7 @@ fun WordCounterTool(vm: AeroViewModel) {
 @Composable
 fun CaseConverterTool(vm: AeroViewModel) {
     val tool = remember { ToolRegistry.toolById("case_converter")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
     var input by remember { mutableStateOf("hello world from AeroKit utility toolbox") }
     var mode by remember { mutableStateOf("Title Case") }
     val output = remember(input, mode) { TextToolsLogic.convertCase(input, mode) }
@@ -103,7 +105,7 @@ fun CaseConverterTool(vm: AeroViewModel) {
 @Composable
 fun TextCleanerTool(vm: AeroViewModel) {
     val tool = remember { ToolRegistry.toolById("text_cleaner")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
     var input by remember { mutableStateOf("") }
     var trimSpaces by remember { mutableStateOf(true) }
     var removeBlank by remember { mutableStateOf(true) }
@@ -151,7 +153,7 @@ fun TextCleanerTool(vm: AeroViewModel) {
 fun QuickNotesTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val tool = remember { ToolRegistry.toolById("quick_notes")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var notes by remember { mutableStateOf(vm.storage.loadNotes()) }
     var editingId by remember { mutableStateOf<String?>(null) }
@@ -212,7 +214,7 @@ fun QuickNotesTool(vm: AeroViewModel) {
 
         if (notes.isEmpty()) {
             AeroEmptyState(
-                icon = Icons.Outlined.StickyNote2,
+                icon = Icons.AutoMirrored.Outlined.StickyNote2,
                 title = "No saved notes",
                 message = "Notes stay private and local on your device.",
             )

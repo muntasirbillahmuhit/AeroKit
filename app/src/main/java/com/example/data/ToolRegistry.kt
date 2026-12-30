@@ -143,12 +143,42 @@ object ToolRegistry {
         "wifi_analyzer", "speed_test", "ping_test", "dns_lookup", "ip_info", "network_report", "weather", "currency_converter",
     )
 
+    private val WHITESPACE_REGEX = Regex("\\s+")
+    private val WORD_SPLIT_REGEX = Regex("[\\s\\-&/]+")
+
     private val toolMap = TOOLS.associateBy { it.id }
     private val catMap = CATEGORIES.associateBy { it.id }
+    private val toolsByCategory: Map<String, List<AeroToolItem>> = TOOLS.groupBy { it.categoryId }
+
+    private class IndexedTool(
+        val tool: AeroToolItem,
+        val nameLower: String,
+        val nameWords: List<String>,
+        val subtitleLower: String,
+        val descLower: String,
+        val catNameLower: String,
+        val keywordsLower: List<String>,
+    )
+
+    private val searchIndex: List<IndexedTool> = TOOLS.map { tool ->
+        val nameLower = tool.name.lowercase()
+        IndexedTool(
+            tool = tool,
+            nameLower = nameLower,
+            nameWords = nameLower.split(WORD_SPLIT_REGEX).filter { it.isNotEmpty() },
+            subtitleLower = tool.shortSubtitle.lowercase(),
+            descLower = tool.description.lowercase(),
+            catNameLower = catMap[tool.categoryId]?.name?.lowercase().orEmpty(),
+            keywordsLower = tool.keywords.map { it.lowercase() },
+        )
+    }
+
+    private val sortedCatalog: List<AeroToolItem> = TOOLS.sortedBy { it.name }
 
     fun categoryById(id: String): AeroCategoryInfo? = catMap[id]
     fun toolById(id: String): AeroToolItem? = toolMap[id]
-    fun toolsForCategory(categoryId: String): List<AeroToolItem> = TOOLS.filter { it.categoryId == categoryId }
+    fun toolsForCategory(categoryId: String): List<AeroToolItem> = toolsByCategory[categoryId].orEmpty()
+    fun toolCountForCategory(categoryId: String): Int = toolsByCategory[categoryId]?.size ?: 0
     val FEATURED_TOOLS: List<AeroToolItem> = FEATURED_TOOL_IDS.mapNotNull { toolMap[it] }
 
     fun resolveToolBadge(
@@ -178,40 +208,34 @@ object ToolRegistry {
     }
 
     fun searchTools(query: String, categoryId: String? = null): List<AeroToolItem> {
-        val base = if (categoryId != null) toolsForCategory(categoryId) else TOOLS
         val trimmed = query.trim().lowercase()
-        if (trimmed.isEmpty()) return base
-        val tokens = trimmed.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (trimmed.isEmpty()) return if (categoryId != null) toolsForCategory(categoryId) else TOOLS
+        val tokens = trimmed.split(WHITESPACE_REGEX).filter { it.isNotEmpty() }
 
-        return base.mapNotNull { tool ->
-            val nameLower = tool.name.lowercase()
-            val nameWords = nameLower.split(Regex("[\\s\\-&/]+")).filter { it.isNotEmpty() }
-            val subtitleLower = tool.shortSubtitle.lowercase()
-            val descLower = tool.description.lowercase()
-            val catName = categoryById(tool.categoryId)?.name?.lowercase().orEmpty()
-            val kws = tool.keywords.map { it.lowercase() }
-
+        return searchIndex.mapNotNull { entry ->
+            if (categoryId != null && entry.tool.categoryId != categoryId) return@mapNotNull null
             val score: Int? = when {
-                nameLower == trimmed -> 0
-                nameLower.startsWith(trimmed) -> 1
-                nameWords.any { it.startsWith(trimmed) } -> 2
-                nameLower.contains(trimmed) || kws.any { it == trimmed || it.startsWith(trimmed) } -> 3
-                subtitleLower.contains(trimmed) || kws.any { it.contains(trimmed) } -> 4
-                descLower.contains(trimmed) || tool.categoryId.contains(trimmed) || catName.contains(trimmed) -> 5
+                entry.nameLower == trimmed -> 0
+                entry.nameLower.startsWith(trimmed) -> 1
+                entry.nameWords.any { it.startsWith(trimmed) } -> 2
+                entry.nameLower.contains(trimmed) || entry.keywordsLower.any { it == trimmed || it.startsWith(trimmed) } -> 3
+                entry.subtitleLower.contains(trimmed) || entry.keywordsLower.any { it.contains(trimmed) } -> 4
+                entry.descLower.contains(trimmed) || entry.tool.categoryId.contains(trimmed) || entry.catNameLower.contains(trimmed) -> 5
                 tokens.size > 1 && tokens.all { tk ->
-                    nameLower.contains(tk) || subtitleLower.contains(tk) || descLower.contains(tk) ||
-                        tool.categoryId.contains(tk) || catName.contains(tk) || kws.any { it.contains(tk) }
+                    entry.nameLower.contains(tk) || entry.subtitleLower.contains(tk) || entry.descLower.contains(tk) ||
+                        entry.tool.categoryId.contains(tk) || entry.catNameLower.contains(tk) || entry.keywordsLower.any { it.contains(tk) }
                 } -> 6
                 else -> null
             }
-            score?.let { tool to it }
+            score?.let { entry.tool to it }
         }.sortedWith(compareBy({ it.second }, { it.first.name })).map { it.first }
     }
 
     fun exploreTools(query: String = "", categoryId: String? = null): List<AeroToolItem> {
-        val base = (if (categoryId != null) toolsForCategory(categoryId) else TOOLS).sortedBy { it.name }
+        val base = if (categoryId != null) toolsForCategory(categoryId).sortedBy { it.name } else sortedCatalog
         if (query.isBlank()) return base
-        val matchSet = searchTools(query, categoryId).map { it.id }.toSet()
+        val matchSet = searchTools(query, categoryId).mapTo(HashSet()) { it.id }
         return base.filter { it.id in matchSet }
     }
 }
+

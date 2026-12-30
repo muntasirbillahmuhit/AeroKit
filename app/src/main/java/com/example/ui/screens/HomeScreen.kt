@@ -17,6 +17,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,22 +37,13 @@ import com.example.ui.theme.AeroTheme
 @Composable
 fun HomeScreen(vm: AeroViewModel) {
     val c = AeroTheme.colors
-    val favorites by vm.favoriteIds.collectAsState()
-    val recents by vm.recentEntries.collectAsState()
-    val sw by vm.stopwatch.collectAsState()
-    val cd by vm.countdown.collectAsState()
-    val pm by vm.pomodoro.collectAsState()
+    val favorites by vm.favoriteIds.collectAsStateWithLifecycle()
+    val recents by vm.recentEntries.collectAsStateWithLifecycle()
+    val activeIds by vm.activeToolIds.collectAsStateWithLifecycle()
 
     var query by remember { mutableStateOf("") }
     var searchCatId by remember { mutableStateOf<String?>(null) }
 
-    val activeIds = remember(sw.isRunning, cd.isRunning, pm.isRunning) {
-        buildSet {
-            if (sw.isRunning) add("stopwatch")
-            if (cd.isRunning) add("countdown_timer")
-            if (pm.isRunning) add("pomodoro_timer")
-        }
-    }
     val favoriteSet = remember(favorites) { favorites.toSet() }
     val favoriteTools = remember(favorites) { favorites.mapNotNull { ToolRegistry.toolById(it) } }
     val recentTools = remember(recents) { recents.take(8).mapNotNull { ToolRegistry.toolById(it.toolId) } }

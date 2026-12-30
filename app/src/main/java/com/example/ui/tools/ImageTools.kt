@@ -36,6 +36,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.graphics.get
+import androidx.core.graphics.scale
+import androidx.core.graphics.toColorInt
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.ToastTone
 import com.example.data.ToolRegistry
 import com.example.data.formatBytes
@@ -44,6 +48,10 @@ import com.example.ui.components.*
 import com.example.ui.theme.AeroMono
 import com.example.ui.theme.AeroSans
 import com.example.ui.theme.AeroTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -68,8 +76,9 @@ private fun loadBitmapFromUri(context: android.content.Context, uri: Uri, maxDim
 fun ImageCompressorTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     val tool = remember { ToolRegistry.toolById("image_compressor")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var sourceBmp by remember { mutableStateOf<Bitmap?>(null) }
     var sourceBytes by remember { mutableLongStateOf(0L) }
@@ -80,10 +89,15 @@ fun ImageCompressorTool(vm: AeroViewModel) {
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
-        loadBitmapFromUri(ctx, uri)?.let { (bmp, sz) ->
-            sourceBmp = bmp
-            sourceBytes = sz
-        } ?: vm.showToast("Unable to decode image", ToastTone.ERROR)
+        scope.launch {
+            val loaded = withContext(Dispatchers.IO) { loadBitmapFromUri(ctx, uri) }
+            if (loaded != null) {
+                sourceBmp = loaded.first
+                sourceBytes = loaded.second
+            } else {
+                vm.showToast("Unable to decode image", ToastTone.ERROR)
+            }
+        }
     }
 
     val saveLauncher = rememberLauncherForActivityResult(
@@ -91,23 +105,33 @@ fun ImageCompressorTool(vm: AeroViewModel) {
     ) { uri ->
         val data = outBytes ?: return@rememberLauncherForActivityResult
         uri ?: return@rememberLauncherForActivityResult
-        runCatching {
-            ctx.contentResolver.openOutputStream(uri)?.use { it.write(data) }
-            vm.showToast("Compressed image saved", ToastTone.OK)
-        }.onFailure { vm.showToast("Failed to save image", ToastTone.ERROR) }
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    ctx.contentResolver.openOutputStream(uri)?.use { it.write(data) }
+                        ?: error("Unable to open destination file")
+                }
+                vm.showToast("Compressed image saved", ToastTone.OK)
+            }.onFailure { vm.showToast("Failed to save image", ToastTone.ERROR) }
+        }
     }
 
     LaunchedEffect(sourceBmp, quality, useWebp) {
         val bmp = sourceBmp ?: return@LaunchedEffect
-        val baos = ByteArrayOutputStream()
-        val fmt = if (useWebp) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSY
-            else @Suppress("DEPRECATION") Bitmap.CompressFormat.WEBP
-        } else Bitmap.CompressFormat.JPEG
-        bmp.compress(fmt, quality.roundToInt(), baos)
-        val bytes = baos.toByteArray()
+        delay(80L)
+        val q = quality.roundToInt()
+        val (bytes, decoded) = withContext(Dispatchers.Default) {
+            val baos = ByteArrayOutputStream()
+            val fmt = if (useWebp) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSY
+                else @Suppress("DEPRECATION") Bitmap.CompressFormat.WEBP
+            } else Bitmap.CompressFormat.JPEG
+            bmp.compress(fmt, q, baos)
+            val data = baos.toByteArray()
+            data to BitmapFactory.decodeByteArray(data, 0, data.size)
+        }
         outBytes = bytes
-        previewBmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        previewBmp = decoded
     }
 
     Column(
@@ -175,8 +199,9 @@ fun ImageCompressorTool(vm: AeroViewModel) {
 fun ImageResizerTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     val tool = remember { ToolRegistry.toolById("image_resizer")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var sourceBmp by remember { mutableStateOf<Bitmap?>(null) }
     var widthTxt by remember { mutableStateOf("800") }
@@ -186,11 +211,13 @@ fun ImageResizerTool(vm: AeroViewModel) {
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
-        loadBitmapFromUri(ctx, uri)?.let { (bmp, _) ->
-            sourceBmp = bmp
-            widthTxt = bmp.width.toString()
-            heightTxt = bmp.height.toString()
-            aspect = bmp.width.toDouble() / maxOf(1, bmp.height)
+        scope.launch {
+            withContext(Dispatchers.IO) { loadBitmapFromUri(ctx, uri) }?.let { (bmp, _) ->
+                sourceBmp = bmp
+                widthTxt = bmp.width.toString()
+                heightTxt = bmp.height.toString()
+                aspect = bmp.width.toDouble() / maxOf(1, bmp.height)
+            }
         }
     }
 
@@ -199,11 +226,20 @@ fun ImageResizerTool(vm: AeroViewModel) {
         uri ?: return@rememberLauncherForActivityResult
         val w = (widthTxt.toIntOrNull() ?: bmp.width).coerceIn(1, 4096)
         val h = (heightTxt.toIntOrNull() ?: bmp.height).coerceIn(1, 4096)
-        runCatching {
-            val scaled = Bitmap.createScaledBitmap(bmp, w, h, true)
-            ctx.contentResolver.openOutputStream(uri)?.use { scaled.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            vm.showToast("Saved ${w}×${h} PNG", ToastTone.OK)
-        }.onFailure { vm.showToast("Failed to save resized image", ToastTone.ERROR) }
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val scaled = bmp.scale(w, h)
+                    try {
+                        ctx.contentResolver.openOutputStream(uri)?.use { scaled.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                            ?: error("Unable to open destination file")
+                    } finally {
+                        if (scaled !== bmp) scaled.recycle()
+                    }
+                }
+                vm.showToast("Saved ${w}×${h} PNG", ToastTone.OK)
+            }.onFailure { vm.showToast("Failed to save resized image", ToastTone.ERROR) }
+        }
     }
 
     Column(
@@ -263,10 +299,11 @@ fun ImageResizerTool(vm: AeroViewModel) {
 fun ImageCropperTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     val tool = remember { ToolRegistry.toolById("image_cropper")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
-    val ratios = listOf("1:1" to 1f, "4:3" to 4f / 3f, "16:9" to 16f / 9f, "3:4" to 3f / 4f, "9:16" to 9f / 16f)
+    val ratios = remember { listOf("1:1" to 1f, "4:3" to 4f / 3f, "16:9" to 16f / 9f, "3:4" to 3f / 4f, "9:16" to 9f / 16f) }
     var sourceBmp by remember { mutableStateOf<Bitmap?>(null) }
     var selectedRatio by remember { mutableStateOf("1:1") }
 
@@ -283,16 +320,23 @@ fun ImageCropperTool(vm: AeroViewModel) {
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
-        loadBitmapFromUri(ctx, uri)?.let { sourceBmp = it.first }
+        scope.launch {
+            withContext(Dispatchers.IO) { loadBitmapFromUri(ctx, uri) }?.let { sourceBmp = it.first }
+        }
     }
 
     val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
         val bmp = croppedBmp ?: return@rememberLauncherForActivityResult
         uri ?: return@rememberLauncherForActivityResult
-        runCatching {
-            ctx.contentResolver.openOutputStream(uri)?.use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            vm.showToast("Cropped image saved", ToastTone.OK)
-        }.onFailure { vm.showToast("Failed to save image", ToastTone.ERROR) }
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    ctx.contentResolver.openOutputStream(uri)?.use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                        ?: error("Unable to open destination file")
+                }
+                vm.showToast("Cropped image saved", ToastTone.OK)
+            }.onFailure { vm.showToast("Failed to save image", ToastTone.ERROR) }
+        }
     }
 
     Column(
@@ -329,8 +373,9 @@ fun ImageCropperTool(vm: AeroViewModel) {
 fun ColorPickerTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     val tool = remember { ToolRegistry.toolById("color_picker")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var r by remember { mutableFloatStateOf(215f) }
     var g by remember { mutableFloatStateOf(25f) }
@@ -346,7 +391,9 @@ fun ColorPickerTool(vm: AeroViewModel) {
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
-        loadBitmapFromUri(ctx, uri, 1024)?.let { sampleBmp = it.first }
+        scope.launch {
+            withContext(Dispatchers.IO) { loadBitmapFromUri(ctx, uri, 1024) }?.let { sampleBmp = it.first }
+        }
     }
 
     Column(
@@ -409,7 +456,7 @@ fun ColorPickerTool(vm: AeroViewModel) {
                             detectTapGestures { offset ->
                                 val px = ((offset.x / size.width) * bmp.width).roundToInt().coerceIn(0, bmp.width - 1)
                                 val py = ((offset.y / size.height) * bmp.height).roundToInt().coerceIn(0, bmp.height - 1)
-                                val pixel = bmp.getPixel(px, py)
+                                val pixel = bmp[px, py]
                                 r = AndroidColor.red(pixel).toFloat()
                                 g = AndroidColor.green(pixel).toFloat()
                                 b = AndroidColor.blue(pixel).toFloat()
@@ -426,7 +473,7 @@ fun ColorPickerTool(vm: AeroViewModel) {
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                     swatches.forEach { s ->
-                        val parsed = runCatching { AndroidColor.parseColor(s) }.getOrDefault(AndroidColor.BLACK)
+                        val parsed = runCatching { s.toColorInt() }.getOrDefault(AndroidColor.BLACK)
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier.clickable {

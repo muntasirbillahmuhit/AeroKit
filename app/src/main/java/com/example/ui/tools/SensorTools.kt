@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.ToastTone
 import com.example.data.ToolRegistry
 import com.example.state.AeroViewModel
@@ -78,7 +79,7 @@ fun CompassTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val ctx = LocalContext.current
     val tool = remember { ToolRegistry.toolById("compass")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var heading by remember { mutableStateOf<Float?>(null) }
     var targetBearing by remember { mutableStateOf<Int?>(null) }
@@ -95,11 +96,12 @@ fun CompassTool(vm: AeroViewModel) {
         var hasGrav = false
         var hasMag = false
 
+        val rMat = FloatArray(9)
+        val outR = FloatArray(9)
+        val orient = FloatArray(3)
+
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
-                val rMat = FloatArray(9)
-                val outR = FloatArray(9)
-                val orient = FloatArray(3)
                 if (event.sensor.type == Sensor.TYPE_ROTATION_VECTOR) {
                     SensorManager.getRotationMatrixFromVector(rMat, event.values)
                 } else {
@@ -217,7 +219,7 @@ fun BubbleLevelTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val ctx = LocalContext.current
     val tool = remember { ToolRegistry.toolById("bubble_level")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var pitch by remember { mutableFloatStateOf(0f) }
     var roll by remember { mutableFloatStateOf(0f) }
@@ -284,7 +286,7 @@ fun SoundMeterTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val ctx = LocalContext.current
     val tool = remember { ToolRegistry.toolById("sound_meter")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var hasPerm by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
@@ -369,7 +371,7 @@ fun LightMeterTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val ctx = LocalContext.current
     val tool = remember { ToolRegistry.toolById("light_meter")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var lux by remember { mutableStateOf<Float?>(null) }
     var peak by remember { mutableFloatStateOf(0f) }
@@ -418,7 +420,7 @@ fun MagnetometerTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val ctx = LocalContext.current
     val tool = remember { ToolRegistry.toolById("magnetometer")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var x by remember { mutableFloatStateOf(0f) }
     var y by remember { mutableFloatStateOf(0f) }
@@ -466,7 +468,7 @@ fun AltimeterTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val ctx = LocalContext.current
     val tool = remember { ToolRegistry.toolById("altimeter")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var pressureHpa by remember { mutableStateOf<Float?>(null) }
     var gpsAltM by remember { mutableStateOf<Double?>(null) }
@@ -530,7 +532,7 @@ fun FlashlightTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val ctx = LocalContext.current
     val tool = remember { ToolRegistry.toolById("flashlight")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var mode by remember { mutableStateOf("torch") } // torch, screen, strobe, sos
     var on by remember { mutableStateOf(false) }
@@ -628,7 +630,7 @@ fun VibrationMeterTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val ctx = LocalContext.current
     val tool = remember { ToolRegistry.toolById("haptic_tester")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var accelMag by remember { mutableFloatStateOf(0f) }
     var peakMag by remember { mutableFloatStateOf(0f) }

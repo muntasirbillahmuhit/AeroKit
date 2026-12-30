@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.ToolRegistry
 import com.example.data.logic.ConverterCategory
 import com.example.data.logic.CurrencyRatesSnapshot
@@ -31,7 +32,9 @@ import com.example.ui.theme.AeroDot
 import com.example.ui.theme.AeroMono
 import com.example.ui.theme.AeroSans
 import com.example.ui.theme.AeroTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -42,7 +45,7 @@ fun ConverterTool(vm: AeroViewModel, toolId: String, initialTab: String?) {
     val c = AeroTheme.colors
     val scope = rememberCoroutineScope()
     val tool = remember(toolId) { ToolRegistry.toolById(toolId) ?: ToolRegistry.toolById("length_converter")!! }
-    val favs by vm.favoriteIds.collectAsState()
+    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var tab by remember(toolId) { mutableStateOf(ConverterCategory.fromId(initialTab ?: tool.initialTab)) }
     var amount by remember { mutableStateOf("1") }
@@ -67,16 +70,11 @@ fun ConverterTool(vm: AeroViewModel, toolId: String, initialTab: String?) {
         )
     }
 
-    var ratesSnap by remember {
-        mutableStateOf<CurrencyRatesSnapshot?>(
-            runCatching {
-                val raw = vm.storage.loadCurrencyCacheRaw() ?: return@runCatching null
-                vm.storage.json.decodeFromString<CurrencyRatesSnapshot>(raw)
-            }.getOrNull(),
-        )
-    }
+    var ratesSnap by remember { mutableStateOf<CurrencyRatesSnapshot?>(null) }
+    var cacheLoaded by remember { mutableStateOf(false) }
     var loadingRates by remember { mutableStateOf(false) }
     var rateError by remember { mutableStateOf<String?>(null) }
+    val timeFormatter = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
 
     fun refreshRates() {
         if (loadingRates) return
@@ -85,8 +83,10 @@ fun ConverterTool(vm: AeroViewModel, toolId: String, initialTab: String?) {
         scope.launch {
             UnitConverterLogic.fetchLiveRates("USD").onSuccess { snap ->
                 ratesSnap = snap
-                runCatching {
-                    vm.storage.saveCurrencyCacheRaw(vm.storage.json.encodeToString(snap.copy(source = "Cached Rates")))
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        vm.storage.saveCurrencyCacheRaw(vm.storage.json.encodeToString(snap.copy(source = "Cached Rates")))
+                    }
                 }
             }.onFailure {
                 rateError = "Unable to reach live FX APIs. Using reference rates if no cache exists."
@@ -99,8 +99,19 @@ fun ConverterTool(vm: AeroViewModel, toolId: String, initialTab: String?) {
     }
 
     LaunchedEffect(tab) {
-        if (tab == ConverterCategory.CURRENCY && (ratesSnap == null || ratesSnap?.source == "Offline Reference Rates")) {
-            refreshRates()
+        if (tab == ConverterCategory.CURRENCY) {
+            if (!cacheLoaded) {
+                ratesSnap = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val raw = vm.storage.loadCurrencyCacheRaw() ?: return@runCatching null
+                        vm.storage.json.decodeFromString<CurrencyRatesSnapshot>(raw)
+                    }.getOrNull()
+                }
+                cacheLoaded = true
+            }
+            if (ratesSnap == null || ratesSnap?.source == "Offline Reference Rates") {
+                refreshRates()
+            }
         }
     }
 
@@ -210,7 +221,7 @@ fun ConverterTool(vm: AeroViewModel, toolId: String, initialTab: String?) {
                 ratesSnap?.let { snap ->
                     Spacer(Modifier.height(8.dp))
                     val timeTxt = if (snap.updatedAtMillis > 0L) {
-                        " · " + SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(snap.updatedAtMillis))
+                        " · " + timeFormatter.format(Date(snap.updatedAtMillis))
                     } else ""
                     Text("Source: ${snap.source}$timeTxt", color = c.muted, fontFamily = AeroSans, fontSize = 12.sp)
                 }

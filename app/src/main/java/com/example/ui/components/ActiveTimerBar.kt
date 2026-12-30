@@ -14,8 +14,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,10 +31,10 @@ import com.example.ui.theme.AeroTheme
 @Composable
 fun ActiveTimerBar(vm: AeroViewModel, modifier: Modifier = Modifier) {
     val c = AeroTheme.colors
-    val view by vm.view.collectAsState()
-    val sw by vm.stopwatch.collectAsState()
-    val cd by vm.countdown.collectAsState()
-    val pm by vm.pomodoro.collectAsState()
+    val view by vm.view.collectAsStateWithLifecycle()
+    val sw by vm.stopwatch.collectAsStateWithLifecycle()
+    val cd by vm.countdown.collectAsStateWithLifecycle()
+    val pm by vm.pomodoro.collectAsStateWithLifecycle()
     val currentToolId = (view as? AppView.Tool)?.toolId
 
     val showSw = currentToolId != "stopwatch" && (sw.isRunning || sw.elapsedMs > 0L)

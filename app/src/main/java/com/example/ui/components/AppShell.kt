@@ -17,8 +17,8 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,16 +56,16 @@ fun AppShell(
     content: @Composable () -> Unit,
 ) {
     val c = AeroTheme.colors
-    val view by vm.view.collectAsState()
-    val favorites by vm.favoriteIds.collectAsState()
-    val toast by vm.toast.collectAsState()
+    val view by vm.view.collectAsStateWithLifecycle()
+    val favorites by vm.favoriteIds.collectAsStateWithLifecycle()
+    val toast by vm.toast.collectAsStateWithLifecycle()
     val activeTab = when (val v = view) {
         is AppView.Tab -> v.tab
         is AppView.SettingsSub -> AppTab.SETTINGS
         else -> null
     }
     val activeCatId = (view as? AppView.Category)?.categoryId
-    val isFullScreen = view is AppView.Tool && (view as AppView.Tool).toolId in ToolRegistry.FULLSCREEN_TOOL_IDS
+    val isFullScreen = (view as? AppView.Tool)?.toolId in ToolRegistry.FULLSCREEN_TOOL_IDS
 
     BoxWithConstraints(
         modifier = Modifier
@@ -82,7 +82,6 @@ fun AppShell(
                         .width(248.dp)
                         .fillMaxHeight()
                         .background(c.surface)
-                        .border(width = 0.dp, color = c.divider)
                         .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.navigationBars)),
                 ) {
                     // Brand row
@@ -196,7 +195,7 @@ fun AppShell(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f),
                                 )
-                                Text("${ToolRegistry.toolsForCategory(cat.id).size}", color = c.muted, fontFamily = AeroMono, fontSize = 10.sp)
+                                Text("${ToolRegistry.toolCountForCategory(cat.id)}", color = c.muted, fontFamily = AeroMono, fontSize = 10.sp)
                             }
                         }
                     }

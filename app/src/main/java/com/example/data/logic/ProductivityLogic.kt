@@ -7,11 +7,10 @@ import com.example.data.DailyForecastItem
 import com.example.data.HourlyForecastItem
 import com.example.data.StopwatchLap
 import com.example.data.WeatherReport
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -118,14 +117,21 @@ object ProductivityLogic {
     }
 
     fun playChime() {
+        var tg: ToneGenerator? = null
         try {
-            val tg = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 70)
+            tg = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 70)
             tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 350)
+            val generator = tg
             Thread {
-                Thread.sleep(450)
-                tg.release()
-            }.start()
+                try {
+                    Thread.sleep(450)
+                } catch (_: InterruptedException) {
+                } finally {
+                    runCatching { generator.release() }
+                }
+            }.apply { isDaemon = true }.start()
         } catch (_: Exception) {
+            runCatching { tg?.release() }
         }
     }
 
@@ -161,15 +167,19 @@ object ProductivityLogic {
     }
 
     suspend fun searchWeatherCities(query: String): Result<List<CityCoord>> = withContext(Dispatchers.IO) {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return@withContext Result.success(emptyList())
         try {
-            val enc = URLEncoder.encode(query.trim(), "UTF-8")
-            val conn = (URL("https://geocoding-api.open-meteo.com/v1/search?name=$enc&count=6&language=en&format=json").openConnection() as HttpURLConnection).apply {
-                connectTimeout = 6000
-                readTimeout = 6000
+            val enc = URLEncoder.encode(trimmed, "UTF-8")
+            val resp = HttpUtils.getText(
+                urlStr = "https://geocoding-api.open-meteo.com/v1/search?name=$enc&count=6&language=en&format=json",
+                connectTimeoutMs = 6000,
+                readTimeoutMs = 6000,
+            )
+            if (resp.code !in 200..299) {
+                return@withContext Result.failure(IllegalStateException("Geocoding returned HTTP ${resp.code}"))
             }
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            conn.disconnect()
-            val obj = JSONObject(body)
+            val obj = JSONObject(resp.body)
             val arr = obj.optJSONArray("results") ?: return@withContext Result.success(emptyList())
             val out = mutableListOf<CityCoord>()
             for (i in 0 until arr.length()) {
@@ -186,6 +196,8 @@ object ProductivityLogic {
                 )
             }
             Result.success(out)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -198,13 +210,11 @@ object ProductivityLogic {
                 "&hourly=temperature_2m,weather_code,precipitation_probability" +
                 "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max" +
                 "&timezone=auto&forecast_days=7"
-            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 7000
-                readTimeout = 7000
+            val resp = HttpUtils.getText(urlStr = url, connectTimeoutMs = 7000, readTimeoutMs = 7000)
+            if (resp.code !in 200..299) {
+                return@withContext Result.failure(IllegalStateException("Weather API returned HTTP ${resp.code}"))
             }
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            conn.disconnect()
-            val root = JSONObject(body)
+            val root = JSONObject(resp.body)
             val current = root.getJSONObject("current")
             val wCode = current.optInt("weather_code", 0)
             val hourlyObj = root.optJSONObject("hourly")
@@ -261,7 +271,7 @@ object ProductivityLogic {
                     for (i in 0 until dates.length()) {
                         val dIso = dates.getString(i)
                         val label = if (i == 0) "Today" else try {
-                            dayFmt.format(parser.parse(dIso)!!)
+                            parser.parse(dIso)?.let { dayFmt.format(it) } ?: dIso
                         } catch (_: Exception) { dIso }
                         daily.add(
                             DailyForecastItem(
@@ -296,6 +306,8 @@ object ProductivityLogic {
                     daily = daily,
                 ),
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
