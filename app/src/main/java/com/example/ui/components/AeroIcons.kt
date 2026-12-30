@@ -1,0 +1,128 @@
+package com.example.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.example.data.ToolRegistry
+import com.example.ui.theme.AeroTheme
+
+fun categoryIcon(categoryId: String): ImageVector = when (categoryId) {
+    ToolRegistry.CATEGORY_CALCULATOR -> Icons.Outlined.Calculate
+    ToolRegistry.CATEGORY_CONVERTER -> Icons.Outlined.SwapHoriz
+    ToolRegistry.CATEGORY_TEXT -> Icons.Outlined.TextFields
+    ToolRegistry.CATEGORY_IMAGE -> Icons.Outlined.Image
+    ToolRegistry.CATEGORY_PDF -> Icons.Outlined.PictureAsPdf
+    ToolRegistry.CATEGORY_NETWORK -> Icons.Outlined.Wifi
+    ToolRegistry.CATEGORY_PRODUCTIVITY -> Icons.Outlined.Schedule
+    ToolRegistry.CATEGORY_SENSORS -> Icons.Outlined.Explore
+    ToolRegistry.CATEGORY_DEVELOPER -> Icons.Outlined.Code
+    ToolRegistry.CATEGORY_SYSTEM -> Icons.Outlined.Memory
+    else -> Icons.Outlined.Build
+}
+
+fun toolIcon(toolId: String): ImageVector = when (toolId) {
+    // Calculators
+    "basic_calculator" -> Icons.Outlined.Calculate
+    "scientific_calculator" -> Icons.Outlined.Functions
+    "percentage_calculator" -> Icons.Outlined.Percent
+    "age_calculator" -> Icons.Outlined.Cake
+    // Converters
+    "length_converter" -> Icons.Outlined.Straighten
+    "weight_converter" -> Icons.Outlined.Scale
+    "temperature_converter" -> Icons.Outlined.Thermostat
+    "currency_converter" -> Icons.Outlined.CurrencyExchange
+    // Text
+    "word_counter" -> Icons.Outlined.FormatListNumbered
+    "case_converter" -> Icons.Outlined.TextFields
+    "text_cleaner" -> Icons.Outlined.CleaningServices
+    "quick_notes" -> Icons.Outlined.StickyNote2
+    // Image
+    "image_compressor" -> Icons.Outlined.Compress
+    "image_resizer" -> Icons.Outlined.AspectRatio
+    "image_cropper" -> Icons.Outlined.Crop
+    "color_picker" -> Icons.Outlined.Colorize
+    // PDF
+    "merge_pdf" -> Icons.Outlined.MergeType
+    "split_pdf" -> Icons.Outlined.ContentCut
+    "images_to_pdf" -> Icons.Outlined.PhotoLibrary
+    "rotate_pdf" -> Icons.Outlined.RotateRight
+    // Network
+    "wifi_analyzer" -> Icons.Outlined.Wifi
+    "speed_test" -> Icons.Outlined.Speed
+    "ping_test" -> Icons.Outlined.NetworkPing
+    "dns_lookup" -> Icons.Outlined.Dns
+    "ip_info" -> Icons.Outlined.Public
+    "network_report" -> Icons.Outlined.Description
+    // Productivity
+    "clock" -> Icons.Outlined.Schedule
+    "weather" -> Icons.Outlined.Cloud
+    "stopwatch" -> Icons.Outlined.Timer
+    "countdown_timer" -> Icons.Outlined.HourglassEmpty
+    "pomodoro_timer" -> Icons.Outlined.AutoAwesome
+    "calendar" -> Icons.Outlined.CalendarMonth
+    "daily_tasks" -> Icons.Outlined.CheckBox
+    // Sensors
+    "compass" -> Icons.Outlined.Explore
+    "bubble_level" -> Icons.Outlined.Balance
+    "sound_meter" -> Icons.Outlined.Mic
+    "light_meter" -> Icons.Outlined.LightMode
+    "magnetometer" -> Icons.Outlined.Sensors
+    "altimeter" -> Icons.Outlined.Terrain
+    "flashlight" -> Icons.Outlined.FlashlightOn
+    // Developer
+    "json_formatter" -> Icons.Outlined.DataObject
+    "qr_generator" -> Icons.Outlined.QrCode2
+    "qr_scanner" -> Icons.Outlined.QrCodeScanner
+    "password_generator" -> Icons.Outlined.Key
+    "uuid_generator" -> Icons.Outlined.Fingerprint
+    "timestamp_converter" -> Icons.Outlined.AccessTime
+    "base64_encoder" -> Icons.Outlined.Code
+    "haptic_tester" -> Icons.Outlined.Vibration
+    // System
+    "device_info" -> Icons.Outlined.Smartphone
+    "battery_monitor" -> Icons.Outlined.BatteryChargingFull
+    "storage_analyzer" -> Icons.Outlined.Storage
+    "clear_cache" -> Icons.Outlined.DeleteSweep
+    "sensor_tester" -> Icons.Outlined.Troubleshoot
+    else -> Icons.Outlined.Build
+}
+
+@Composable
+fun AeroToolIconBox(
+    toolId: String,
+    selected: Boolean = false,
+    boxSize: Dp = 36.dp,
+) {
+    val c = AeroTheme.colors
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(boxSize)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) c.accent.copy(alpha = 0.12f) else c.surface2)
+            .border(
+                width = 1.dp,
+                color = if (selected) c.accent.copy(alpha = 0.45f) else c.divider,
+                shape = RoundedCornerShape(10.dp),
+            ),
+    ) {
+        Icon(
+            imageVector = toolIcon(toolId),
+            contentDescription = null,
+            tint = if (selected) c.accent else c.ink,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}

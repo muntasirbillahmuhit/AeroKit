@@ -1,0 +1,217 @@
+package com.example.data
+
+object ToolRegistry {
+    const val CATEGORY_CALCULATOR = "calculator"
+    const val CATEGORY_CONVERTER = "converter"
+    const val CATEGORY_TEXT = "text"
+    const val CATEGORY_IMAGE = "image"
+    const val CATEGORY_PDF = "pdf"
+    const val CATEGORY_NETWORK = "network"
+    const val CATEGORY_PRODUCTIVITY = "productivity"
+    const val CATEGORY_SENSORS = "sensors"
+    const val CATEGORY_DEVELOPER = "developer"
+    const val CATEGORY_SYSTEM = "system"
+
+    data class AeroCategoryInfo(
+        val id: String,
+        val name: String,
+        val description: String,
+    )
+
+    data class AeroToolItem(
+        val id: String,
+        val name: String,
+        val description: String,
+        val categoryId: String,
+        val shortSubtitle: String,
+        val keywords: List<String>,
+        val initialTab: String? = null,
+    )
+
+    data class ToolBadge(val label: String, val highlighted: Boolean)
+
+    val FULLSCREEN_TOOL_IDS = setOf(
+        "basic_calculator",
+        "scientific_calculator",
+        "stopwatch",
+        "countdown_timer",
+        "pomodoro_timer",
+    )
+
+    val CATEGORIES: List<AeroCategoryInfo> = listOf(
+        AeroCategoryInfo(CATEGORY_CALCULATOR, "Calculators", "Everyday arithmetic, scientific math, percentages, and age calculation."),
+        AeroCategoryInfo(CATEGORY_CONVERTER, "Converters", "Convert length, weight, temperature, and live exchange rates."),
+        AeroCategoryInfo(CATEGORY_TEXT, "Text Tools", "Count words, transform letter case, clean text, and save quick notes."),
+        AeroCategoryInfo(CATEGORY_IMAGE, "Image Tools", "Compress, resize, crop images, and extract color values."),
+        AeroCategoryInfo(CATEGORY_PDF, "PDF Tools", "Merge, split, rotate, and convert photos into PDF documents."),
+        AeroCategoryInfo(CATEGORY_NETWORK, "Network", "Wi-Fi analyzer, speed test, ping, DNS lookup, IP info, and diagnostics reports."),
+        AeroCategoryInfo(CATEGORY_PRODUCTIVITY, "Productivity", "World clock, live weather, stopwatch, timers, Pomodoro focus, calendar, and tasks."),
+        AeroCategoryInfo(CATEGORY_SENSORS, "Sensors", "Compass, bubble level, sound meter, light meter, magnetometer, altimeter, and flashlight."),
+        AeroCategoryInfo(CATEGORY_DEVELOPER, "Developer Tools", "JSON, QR codes, passwords, UUIDs, timestamps, Base64, and haptic diagnostics."),
+        AeroCategoryInfo(CATEGORY_SYSTEM, "Device & System", "Explore your device hardware, monitor battery performance, analyze storage, clear cache, and test sensors."),
+    )
+
+    val TOOLS: List<AeroToolItem> = listOf(
+        // CALCULATORS (4)
+        AeroToolItem("basic_calculator", "Basic Calculator", "Fast everyday arithmetic with clear expression display.", CATEGORY_CALCULATOR, "Everyday math", listOf("math", "arithmetic", "add", "subtract", "multiply", "divide")),
+        AeroToolItem("scientific_calculator", "Scientific Calculator", "Advanced AeroSci scientific, matrix, vector, and trigonometric calculator.", CATEGORY_CALCULATOR, "AeroSci engine", listOf("trig", "matrix", "vector", "sin", "cos", "log", "equation", "aerosci")),
+        AeroToolItem("percentage_calculator", "Percentage Calculator", "Compute percentages, percentage change, and discounts.", CATEGORY_CALCULATOR, "Ratios & discounts", listOf("percent", "%", "discount", "markup", "tip", "ratio", "margin")),
+        AeroToolItem("age_calculator", "Age Calculator", "Calculate exact age in years, months, days, and next birthday.", CATEGORY_CALCULATOR, "Date of birth", listOf("birthday", "dob", "birth date", "years", "anniversary")),
+
+        // CONVERTERS (4)
+        AeroToolItem("length_converter", "Length Converter", "Convert meters, kilometers, miles, feet, inches, and more.", CATEGORY_CONVERTER, "Metric & imperial", listOf("distance", "meter", "km", "mile", "feet", "inch", "cm", "mm", "yard", "unit"), "length"),
+        AeroToolItem("weight_converter", "Weight Converter", "Convert kilograms, grams, pounds, ounces, and stones.", CATEGORY_CONVERTER, "Mass & weight", listOf("mass", "kg", "gram", "pound", "lb", "ounce", "oz", "stone", "ton", "unit"), "weight"),
+        AeroToolItem("temperature_converter", "Temperature Converter", "Convert Celsius, Fahrenheit, and Kelvin instantaneously.", CATEGORY_CONVERTER, "°C, °F & K", listOf("celsius", "fahrenheit", "kelvin", "temp", "heat", "unit"), "temperature"),
+        AeroToolItem("currency_converter", "Currency Converter", "Convert 25 global currencies using live market exchange rates.", CATEGORY_CONVERTER, "Live exchange", listOf("fx", "forex", "exchange rate", "usd", "eur", "gbp", "bdt", "money", "dollar"), "currency"),
+
+        // TEXT TOOLS (4)
+        AeroToolItem("word_counter", "Word Counter", "Count words, characters, sentences, lines, and reading time.", CATEGORY_TEXT, "Words & chars", listOf("character", "char", "sentence", "paragraph", "reading time", "word count", "essay")),
+        AeroToolItem("case_converter", "Case Converter", "Switch between UPPER, lower, Title, camelCase, and snake_case.", CATEGORY_TEXT, "Letter case", listOf("uppercase", "lowercase", "title case", "camelcase", "snake_case", "capitalize")),
+        AeroToolItem("text_cleaner", "Text Cleaner", "Trim extra spaces, strip blank lines, deduplicate, and sort lines.", CATEGORY_TEXT, "Clean & sort", listOf("trim", "whitespace", "deduplicate", "remove duplicates", "sort lines", "strip blanks")),
+        AeroToolItem("quick_notes", "Quick Notes", "Write, organize, and save quick local notes.", CATEGORY_TEXT, "Saved notes", listOf("note", "notepad", "memo", "scratchpad", "jot", "write")),
+
+        // IMAGE TOOLS (4)
+        AeroToolItem("image_compressor", "Image Compressor", "Reduce JPEG or WebP image file size with adjustable quality.", CATEGORY_IMAGE, "Shrink file size", listOf("compress", "shrink", "jpeg", "webp", "reduce photo", "kb", "mb", "optimize")),
+        AeroToolItem("image_resizer", "Image Resizer", "Resize images to exact pixel dimensions with aspect lock.", CATEGORY_IMAGE, "Scale pixels", listOf("resize", "dimensions", "pixels", "width", "height", "aspect ratio", "scale")),
+        AeroToolItem("image_cropper", "Image Cropper", "Crop photos to 1:1, 4:3, 16:9, or custom proportions and save.", CATEGORY_IMAGE, "Crop photos", listOf("crop", "trim photo", "aspect", "square", "16:9", "4:3")),
+        AeroToolItem("color_picker", "Color Picker", "Sample any photo pixel or adjust sliders to inspect HEX and RGB.", CATEGORY_IMAGE, "HEX & RGB", listOf("hex", "rgb", "eyedropper", "palette", "swatch", "sample color")),
+
+        // PDF TOOLS (4)
+        AeroToolItem("merge_pdf", "Merge PDF", "Combine two or more PDF documents into a single file.", CATEGORY_PDF, "Combine PDFs", listOf("combine pdf", "join pdf", "append pdf", "document")),
+        AeroToolItem("split_pdf", "Split PDF", "Extract a specific page range from a PDF into a new document.", CATEGORY_PDF, "Extract pages", listOf("extract pages", "cut pdf", "slice pdf", "page range", "document")),
+        AeroToolItem("images_to_pdf", "Images to PDF", "Turn selected photos into a clean multi-page PDF.", CATEGORY_PDF, "Photos to PDF", listOf("photo to pdf", "jpg to pdf", "png to pdf", "scan to pdf", "pictures")),
+        AeroToolItem("rotate_pdf", "Rotate PDF", "Rotate PDF pages by 90°, 180°, or 270° and export.", CATEGORY_PDF, "Fix orientation", listOf("turn pdf", "orientation", "landscape", "portrait", "90 degrees")),
+
+        // NETWORK (6)
+        AeroToolItem("wifi_analyzer", "Wi-Fi Analyzer", "Inspect active connection type, link speed, IP, and network details.", CATEGORY_NETWORK, "Connection & link", listOf("wifi", "wlan", "ssid", "bssid", "channel", "dbm", "signal strength", "router")),
+        AeroToolItem("speed_test", "Internet Speed Test", "Measure download, upload, and ping directly on device.", CATEGORY_NETWORK, "Bandwidth test", listOf("bandwidth", "mbps", "download", "upload", "internet speed")),
+        AeroToolItem("ping_test", "Ping Test", "Measure HTTP latency, jitter, and reachability to any HTTPS endpoint.", CATEGORY_NETWORK, "RTT & packet loss", listOf("latency", "rtt", "icmp", "packet loss", "jitter", "host")),
+        AeroToolItem("dns_lookup", "DNS Lookup", "Resolve A, AAAA, CNAME, MX, TXT, and NS records via DNS-over-HTTPS.", CATEGORY_NETWORK, "DNS records", listOf("domain", "nameserver", "ipv4", "ipv6", "a record", "aaaa", "resolve")),
+        AeroToolItem("ip_info", "IP Information", "Inspect public IPv4/IPv6, ASN, ISP, timezone, and geolocation.", CATEGORY_NETWORK, "Public IP & ASN", listOf("public ip", "local ip", "geolocation", "asn", "isp", "address")),
+        AeroToolItem("network_report", "Network Report", "Generate and export consolidated network diagnostics with privacy controls.", CATEGORY_NETWORK, "Export diagnostics", listOf("diagnostics", "share report", "summary")),
+
+        // PRODUCTIVITY (7)
+        AeroToolItem("clock", "World Clock", "View live local time alongside global city time zones.", CATEGORY_PRODUCTIVITY, "World time", listOf("timezone", "time zone", "utc", "gmt", "cities", "world time")),
+        AeroToolItem("weather", "Weather", "Check live temperature, wind speed, and humidity forecasts via Open-Meteo.", CATEGORY_PRODUCTIVITY, "Live forecast", listOf("forecast", "rain", "humidity", "wind", "climate")),
+        AeroToolItem("stopwatch", "Precision Stopwatch", "Millisecond precision stopwatch with lap splits, best/worst analytics, and export.", CATEGORY_PRODUCTIVITY, "Lap splits & timing", listOf("lap", "chronograph", "elapsed", "split timer")),
+        AeroToolItem("countdown_timer", "Countdown Timer", "Custom H:M:S countdown timer with progress dial, presets, and audio chime.", CATEGORY_PRODUCTIVITY, "Alarms & presets", listOf("alarm", "hourglass", "countdown", "alert")),
+        AeroToolItem("pomodoro_timer", "Pomodoro Timer", "25-minute deep focus timer with break cycles and session controls.", CATEGORY_PRODUCTIVITY, "Focus cycles", listOf("focus", "study", "25 min", "work session", "break")),
+        AeroToolItem("calendar", "Calendar", "Browse months and inspect dates, weekdays, and week numbers.", CATEGORY_PRODUCTIVITY, "Month view", listOf("dates", "month", "week number", "schedule", "day")),
+        AeroToolItem("daily_tasks", "Daily Tasks", "Manage checklists and track completed daily tasks.", CATEGORY_PRODUCTIVITY, "Daily checklist", listOf("todo", "to-do", "checklist", "tasks", "reminder")),
+
+        // SENSORS (7)
+        AeroToolItem("compass", "Digital Compass", "Measure magnetic heading and target bearing lock via orientation sensors.", CATEGORY_SENSORS, "Heading & bearing", listOf("north", "bearing", "azimuth", "heading", "orientation")),
+        AeroToolItem("bubble_level", "Bubble Level", "Measure dual-axis pitch, roll, and surface tilt using motion sensors.", CATEGORY_SENSORS, "Pitch, roll & tilt", listOf("spirit level", "inclinometer", "tilt", "pitch", "roll", "angle", "slope")),
+        AeroToolItem("sound_meter", "Sound Meter", "Measure real-time ambient noise levels in approximate decibels (dB) via microphone.", CATEGORY_SENSORS, "Decibel (dB) meter", listOf("decibel", "db", "noise", "spl", "microphone", "loudness")),
+        AeroToolItem("light_meter", "Light Meter", "Measure ambient illuminance using the device Ambient Light Sensor.", CATEGORY_SENSORS, "Illuminance (lux)", listOf("lux", "illuminance", "brightness", "lumen", "photometer")),
+        AeroToolItem("magnetometer", "Magnetometer", "Measure 3-axis magnetic field strength in µT and mG.", CATEGORY_SENSORS, "3-axis µT & EMF", listOf("emf", "tesla", "gauss", "metal detector", "magnetic field")),
+        AeroToolItem("altimeter", "Altimeter", "Measure elevation and atmospheric pressure using barometer or GPS.", CATEGORY_SENSORS, "Altitude & hPa", listOf("altitude", "barometer", "elevation", "hpa", "pressure", "height")),
+        AeroToolItem("flashlight", "Flashlight", "Torch utility with camera LED, screen light, strobe, and SOS Morse mode.", CATEGORY_SENSORS, "Torch, strobe & SOS", listOf("torch", "led", "strobe", "sos", "morse", "lamp")),
+
+        // DEVELOPER TOOLS (8)
+        AeroToolItem("json_formatter", "JSON Formatter", "Validate, pretty-print, and minify JSON payloads.", CATEGORY_DEVELOPER, "Format & validate", listOf("prettify", "minify", "validate", "pretty print", "lint")),
+        AeroToolItem("qr_generator", "QR Generator", "Generate QR codes and 9 barcode symbologies and export PNG.", CATEGORY_DEVELOPER, "QR & barcodes", listOf("create qr", "qr code", "make barcode", "url to qr", "ean", "code 128")),
+        AeroToolItem("qr_scanner", "QR Scanner & Studio", "Scan QR codes with your camera or uploaded photos and classify payloads.", CATEGORY_DEVELOPER, "Scan & decode", listOf("scan qr", "barcode", "camera scan", "decoder")),
+        AeroToolItem("password_generator", "Password Generator", "Generate cryptographically strong passwords with custom rules and entropy scoring.", CATEGORY_DEVELOPER, "Secure random", listOf("passphrase", "secret", "random password", "keygen", "security")),
+        AeroToolItem("uuid_generator", "UUID Generator", "Generate batch RFC 4122 version-4 unique identifiers.", CATEGORY_DEVELOPER, "UUID v4", listOf("guid", "uuid4", "unique id", "rfc 4122")),
+        AeroToolItem("timestamp_converter", "Timestamp Converter", "Convert Unix epoch seconds/milliseconds to ISO & local dates.", CATEGORY_DEVELOPER, "Unix & ISO", listOf("epoch", "unix", "iso 8601", "millis", "utc date")),
+        AeroToolItem("base64_encoder", "Base64 Encoder", "Encode and decode UTF-8 text and URL-safe Base64 strings.", CATEGORY_DEVELOPER, "Encode & decode", listOf("b64", "encode", "decode", "utf-8", "url safe")),
+        AeroToolItem("haptic_tester", "Vibration Meter", "Measure device acceleration on an analog gauge and test vibration patterns.", CATEGORY_DEVELOPER, "Accelerometer gauge", listOf("vibration", "accelerometer", "tremor", "seismic", "shake")),
+
+        // DEVICE & SYSTEM (5)
+        AeroToolItem("device_info", "Device Information", "Inspect Android OS, model, CPU cores, memory, and display metrics.", CATEGORY_SYSTEM, "Hardware, OS & display", listOf("specs", "cpu", "ram", "model", "android", "hardware")),
+        AeroToolItem("battery_monitor", "Battery Monitor", "Monitor battery level, charging state, voltage, temperature, and health.", CATEGORY_SYSTEM, "Power & charging", listOf("charging", "battery", "level", "power")),
+        AeroToolItem("storage_analyzer", "Storage Analyzer", "Analyze device storage capacity and AeroKit local data breakdown.", CATEGORY_SYSTEM, "Capacity & composition", listOf("disk space", "free space", "quota", "storage", "files")),
+        AeroToolItem("clear_cache", "Clear Cache", "Inspect and clear AeroKit app cache, rates, and cleaning history.", CATEGORY_SYSTEM, "App cache & history", listOf("junk", "app cache", "clean cache", "cleaner", "free space")),
+        AeroToolItem("sensor_tester", "Sensor Tester", "Probe all hardware sensors exposed by Android with live readouts.", CATEGORY_SYSTEM, "Live hardware sensors", listOf("gyro", "gyroscope", "accelerometer", "diagnostics", "probe")),
+    )
+
+    val FEATURED_TOOL_IDS = listOf(
+        "scientific_calculator",
+        "length_converter",
+        "currency_converter",
+        "pomodoro_timer",
+        "speed_test",
+        "json_formatter",
+    )
+
+    private val LIVE_SENSOR_TOOL_IDS = setOf(
+        "compass", "bubble_level", "light_meter", "magnetometer", "altimeter", "sensor_tester", "haptic_tester",
+    )
+
+    private val NETWORK_BADGE_TOOL_IDS = setOf(
+        "wifi_analyzer", "speed_test", "ping_test", "dns_lookup", "ip_info", "network_report", "weather", "currency_converter",
+    )
+
+    private val toolMap = TOOLS.associateBy { it.id }
+    private val catMap = CATEGORIES.associateBy { it.id }
+
+    fun categoryById(id: String): AeroCategoryInfo? = catMap[id]
+    fun toolById(id: String): AeroToolItem? = toolMap[id]
+    fun toolsForCategory(categoryId: String): List<AeroToolItem> = TOOLS.filter { it.categoryId == categoryId }
+    val FEATURED_TOOLS: List<AeroToolItem> = FEATURED_TOOL_IDS.mapNotNull { toolMap[it] }
+
+    fun resolveToolBadge(
+        tool: AeroToolItem,
+        isFavorite: Boolean = false,
+        openCount: Int = 0,
+        isActive: Boolean = false,
+    ): ToolBadge {
+        if (isActive) return ToolBadge("ACTIVE", true)
+        if (isFavorite) return ToolBadge("PINNED", true)
+        if (openCount >= 2) return ToolBadge("${openCount}×", true)
+        if (tool.id == "sound_meter") return ToolBadge("MIC", true)
+        if (tool.id == "flashlight" || tool.id == "qr_scanner") return ToolBadge("CAM", true)
+        if (tool.id in LIVE_SENSOR_TOOL_IDS) return ToolBadge("LIVE", true)
+        if (tool.id in NETWORK_BADGE_TOOL_IDS) return ToolBadge("NET", false)
+        return when (tool.categoryId) {
+            CATEGORY_SYSTEM -> ToolBadge("SYS", false)
+            CATEGORY_CALCULATOR -> ToolBadge("CALC", false)
+            CATEGORY_CONVERTER -> ToolBadge("CONV", false)
+            CATEGORY_TEXT -> ToolBadge("TEXT", false)
+            CATEGORY_IMAGE -> ToolBadge("IMG", false)
+            CATEGORY_PDF -> ToolBadge("PDF", false)
+            CATEGORY_DEVELOPER -> ToolBadge("DEV", false)
+            CATEGORY_PRODUCTIVITY -> ToolBadge("TIME", false)
+            else -> ToolBadge("TOOL", false)
+        }
+    }
+
+    fun searchTools(query: String, categoryId: String? = null): List<AeroToolItem> {
+        val base = if (categoryId != null) toolsForCategory(categoryId) else TOOLS
+        val trimmed = query.trim().lowercase()
+        if (trimmed.isEmpty()) return base
+        val tokens = trimmed.split(Regex("\\s+")).filter { it.isNotEmpty() }
+
+        return base.mapNotNull { tool ->
+            val nameLower = tool.name.lowercase()
+            val nameWords = nameLower.split(Regex("[\\s\\-&/]+")).filter { it.isNotEmpty() }
+            val subtitleLower = tool.shortSubtitle.lowercase()
+            val descLower = tool.description.lowercase()
+            val catName = categoryById(tool.categoryId)?.name?.lowercase().orEmpty()
+            val kws = tool.keywords.map { it.lowercase() }
+
+            val score: Int? = when {
+                nameLower == trimmed -> 0
+                nameLower.startsWith(trimmed) -> 1
+                nameWords.any { it.startsWith(trimmed) } -> 2
+                nameLower.contains(trimmed) || kws.any { it == trimmed || it.startsWith(trimmed) } -> 3
+                subtitleLower.contains(trimmed) || kws.any { it.contains(trimmed) } -> 4
+                descLower.contains(trimmed) || tool.categoryId.contains(trimmed) || catName.contains(trimmed) -> 5
+                tokens.size > 1 && tokens.all { tk ->
+                    nameLower.contains(tk) || subtitleLower.contains(tk) || descLower.contains(tk) ||
+                        tool.categoryId.contains(tk) || catName.contains(tk) || kws.any { it.contains(tk) }
+                } -> 6
+                else -> null
+            }
+            score?.let { tool to it }
+        }.sortedWith(compareBy({ it.second }, { it.first.name })).map { it.first }
+    }
+
+    fun exploreTools(query: String = "", categoryId: String? = null): List<AeroToolItem> {
+        val base = (if (categoryId != null) toolsForCategory(categoryId) else TOOLS).sortedBy { it.name }
+        if (query.isBlank()) return base
+        val matchSet = searchTools(query, categoryId).map { it.id }.toSet()
+        return base.filter { it.id in matchSet }
+    }
+}

@@ -1,0 +1,498 @@
+package com.example.ui.tools
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.data.*
+import com.example.data.logic.DeveloperLogic
+import com.example.data.logic.PasswordConfig
+import com.example.state.AeroViewModel
+import com.example.ui.components.*
+import com.example.ui.theme.AeroMono
+import com.example.ui.theme.AeroSans
+import com.example.ui.theme.AeroTheme
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.MultiFormatReader
+import com.google.zxing.PlanarYUVLuminanceSource
+import com.google.zxing.common.HybridBinarizer
+import java.util.concurrent.Executors
+import kotlin.math.roundToInt
+
+@Composable
+fun JsonFormatterTool(vm: AeroViewModel) {
+    val c = AeroTheme.colors
+    val tool = remember { ToolRegistry.toolById("json_formatter")!! }
+    val favs by vm.favoriteIds.collectAsState()
+
+    var input by remember { mutableStateOf("""{"app":"AeroKit","tools":53,"offline":true}""") }
+    var indent by remember { mutableIntStateOf(2) }
+    var minified by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        AeroSession.consumeHandoff("json_formatter")?.let { input = it.text }
+    }
+
+    val (output, error) = remember(input, indent, minified) { DeveloperLogic.formatJson(input, indent, minified) }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+    ) {
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AeroChip("2 Spaces", !minified && indent == 2, { minified = false; indent = 2 })
+            AeroChip("4 Spaces", !minified && indent == 4, { minified = false; indent = 4 })
+            AeroChip("Minify", minified, { minified = true })
+        }
+
+        AeroCard {
+            AeroTextField(value = input, onValueChange = { input = it }, label = "Input JSON", singleLine = false, minLines = 6, mono = true)
+            Spacer(Modifier.height(8.dp))
+            AeroButton("Clear", variant = AeroButtonVariant.GHOST, compact = true, onClick = { input = "" })
+        }
+
+        AeroCard {
+            AeroSectionHeader(
+                title = "Output",
+                count = when {
+                    input.isBlank() -> "Idle"
+                    error != null -> "Invalid"
+                    else -> "Valid JSON"
+                },
+                highlightCount = error != null,
+            )
+            Spacer(Modifier.height(8.dp))
+            if (error != null) {
+                Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(c.accent.copy(alpha = 0.1f)).border(1.dp, c.accent.copy(alpha = 0.4f), RoundedCornerShape(10.dp)).padding(12.dp)) {
+                    Text(error, color = c.accent, fontFamily = AeroMono, fontSize = 12.sp)
+                }
+            } else {
+                Text(output.ifEmpty { "—" }, color = c.ink, fontFamily = AeroMono, fontSize = 12.sp)
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CopyButton(text = output, onCopy = { vm.copyText(it) })
+                AeroButton("Replace Input", variant = AeroButtonVariant.SECONDARY, compact = true, enabled = output.isNotEmpty(), onClick = { input = output })
+            }
+        }
+    }
+}
+
+@Composable
+fun QrGeneratorTool(vm: AeroViewModel) {
+    val c = AeroTheme.colors
+    val ctx = LocalContext.current
+    val tool = remember { ToolRegistry.toolById("qr_generator")!! }
+    val favs by vm.favoriteIds.collectAsState()
+
+    var selectedId by remember { mutableStateOf("qrcode") }
+    var payload by remember { mutableStateOf("https://aerokit.app") }
+    val spec = remember(selectedId) { DeveloperLogic.BARCODE_SYMBOLOGIES.firstOrNull { it.id == selectedId } ?: DeveloperLogic.BARCODE_SYMBOLOGIES.first() }
+
+    LaunchedEffect(Unit) {
+        AeroSession.consumeHandoff("qr_generator")?.let { payload = it.text }
+    }
+
+    val rendered = remember(spec, payload) {
+        if (payload.isBlank()) null else DeveloperLogic.renderBarcodeBitmap(spec, payload)
+    }
+
+    val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+        val bmp = rendered?.getOrNull() ?: return@rememberLauncherForActivityResult
+        uri ?: return@rememberLauncherForActivityResult
+        runCatching {
+            ctx.contentResolver.openOutputStream(uri)?.use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            vm.showToast("Saved ${spec.label} PNG", ToastTone.OK)
+        }.onFailure { vm.showToast("Failed to save PNG", ToastTone.ERROR) }
+    }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+    ) {
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+            DeveloperLogic.BARCODE_SYMBOLOGIES.forEach { s ->
+                AeroChip(s.label, selectedId == s.id, {
+                    selectedId = s.id
+                    payload = s.sample
+                })
+            }
+        }
+
+        AeroCard {
+            AeroTextField(value = payload, onValueChange = { payload = it }, label = "${spec.label} Payload", placeholder = spec.hint, singleLine = false, minLines = 3, mono = true)
+            Spacer(Modifier.height(6.dp))
+            Text(spec.hint, color = c.muted, fontFamily = AeroSans, fontSize = 12.sp)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AeroButton("Export PNG", icon = Icons.Outlined.Download, variant = AeroButtonVariant.ACCENT, compact = true, enabled = rendered?.isSuccess == true, onClick = {
+                    saveLauncher.launch("aerokit_${spec.id}.png")
+                })
+                AeroButton("Use Sample", variant = AeroButtonVariant.SECONDARY, compact = true, onClick = { payload = spec.sample })
+            }
+        }
+
+        AeroCard {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                when {
+                    rendered == null -> Text("Enter payload to render barcode.", color = c.muted, fontFamily = AeroSans, fontSize = 13.sp)
+                    rendered.isFailure -> Text(rendered.exceptionOrNull()?.message ?: "Invalid input for ${spec.label}", color = c.accent, fontFamily = AeroMono, fontSize = 12.sp)
+                    else -> {
+                        val bmp = rendered.getOrThrow()
+                        Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White).border(1.dp, c.divider, RoundedCornerShape(12.dp)).padding(12.dp)) {
+                            Image(bmp.asImageBitmap(), contentDescription = "${spec.label} code", contentScale = ContentScale.Fit, modifier = Modifier.heightIn(max = 260.dp).fillMaxWidth())
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun QrScannerTool(vm: AeroViewModel) {
+    val c = AeroTheme.colors
+    val ctx = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val tool = remember { ToolRegistry.toolById("qr_scanner")!! }
+    val favs by vm.favoriteIds.collectAsState()
+
+    var hasCamPerm by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+    }
+    var cameraActive by remember { mutableStateOf(false) }
+    var scanned by remember { mutableStateOf<Pair<String, String>?>(null) }
+
+    val camPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        hasCamPerm = granted
+        if (granted) cameraActive = true else vm.showToast("Camera permission denied", ToastTone.ERROR)
+    }
+
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        runCatching {
+            val bmp = ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+            val result = bmp?.let { DeveloperLogic.decodeBarcodeFromBitmap(it) }
+            if (result != null) {
+                scanned = result
+                vm.haptic(14L)
+                vm.showToast("Decoded ${result.second}", ToastTone.OK)
+            } else vm.showToast("No QR or barcode found in image", ToastTone.ERROR)
+        }.onFailure { vm.showToast("Unable to scan image", ToastTone.ERROR) }
+    }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+    ) {
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+
+        AeroCard {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AeroButton(
+                    text = if (cameraActive) "Stop Camera" else "Live Camera Scan",
+                    icon = if (cameraActive) Icons.Outlined.Close else Icons.Outlined.QrCodeScanner,
+                    variant = AeroButtonVariant.ACCENT,
+                    onClick = {
+                        if (cameraActive) cameraActive = false
+                        else if (hasCamPerm) cameraActive = true
+                        else camPermLauncher.launch(Manifest.permission.CAMERA)
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                AeroButton("Scan Photo", icon = Icons.Outlined.Upload, variant = AeroButtonVariant.SECONDARY, onClick = {
+                    photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }, modifier = Modifier.weight(1f))
+            }
+
+            if (cameraActive && hasCamPerm) {
+                Spacer(Modifier.height(12.dp))
+                Box(modifier = Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(14.dp)).border(1.dp, c.divider, RoundedCornerShape(14.dp))) {
+                    AndroidView(
+                        factory = { context ->
+                            val previewView = PreviewView(context)
+                            val future = ProcessCameraProvider.getInstance(context)
+                            val executor = Executors.newSingleThreadExecutor()
+                            future.addListener({
+                                val provider = future.get()
+                                val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
+                                val reader = MultiFormatReader()
+                                val analysis = ImageAnalysis.Builder()
+                                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                                    .build()
+                                    .also { ia ->
+                                        ia.setAnalyzer(executor) { proxy ->
+                                            try {
+                                                val plane = proxy.planes[0]
+                                                val bytes = ByteArray(plane.buffer.remaining())
+                                                plane.buffer.get(bytes)
+                                                val source = PlanarYUVLuminanceSource(bytes, proxy.width, proxy.height, 0, 0, proxy.width, proxy.height, false)
+                                                val res = reader.decode(BinaryBitmap(HybridBinarizer(source)))
+                                                previewView.post {
+                                                    scanned = res.text to res.barcodeFormat.name
+                                                    cameraActive = false
+                                                    vm.haptic(18L)
+                                                }
+                                            } catch (_: Exception) {
+                                            } finally {
+                                                reader.reset()
+                                                proxy.close()
+                                            }
+                                        }
+                                    }
+                                runCatching {
+                                    provider.unbindAll()
+                                    provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+                                }
+                            }, ContextCompat.getMainExecutor(context))
+                            previewView
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+
+        scanned?.let { (text, fmt) ->
+            val cls = DeveloperLogic.classifyScannedPayload(text, fmt)
+            AeroCard {
+                AeroSectionHeader(cls.type, count = fmt, showAccentDot = true)
+                cls.detailHint?.let {
+                    Spacer(Modifier.height(4.dp))
+                    Text(it, color = c.muted, fontFamily = AeroMono, fontSize = 11.5.sp)
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(text, color = c.ink, fontFamily = AeroMono, fontSize = 13.5.sp)
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                    CopyButton(text = text, onCopy = { vm.copyText(it) })
+                    if (AeroSession.looksLikeJson(text)) {
+                        AeroButton("Open in JSON", variant = AeroButtonVariant.SECONDARY, compact = true, onClick = {
+                            AeroSession.publishHandoff(ToolHandoffPayload("json_formatter", text))
+                            vm.openTool("json_formatter")
+                        })
+                    }
+                    AeroButton("Save as Note", variant = AeroButtonVariant.SECONDARY, compact = true, onClick = {
+                        AeroSession.publishHandoff(ToolHandoffPayload("quick_notes", text, "Scanned ${cls.type}"))
+                        vm.openTool("quick_notes")
+                    })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PasswordGeneratorTool(vm: AeroViewModel) {
+    val c = AeroTheme.colors
+    val tool = remember { ToolRegistry.toolById("password_generator")!! }
+    val favs by vm.favoriteIds.collectAsState()
+
+    var config by remember { mutableStateOf(PasswordConfig()) }
+    var result by remember { mutableStateOf(DeveloperLogic.generatePassword(PasswordConfig())) }
+    val (password, strength) = result
+
+    fun regen(next: PasswordConfig = config) {
+        config = next
+        result = DeveloperLogic.generatePassword(next)
+        vm.haptic(8L)
+    }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+    ) {
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+
+        AeroCard {
+            Text(password, color = c.ink, fontFamily = AeroMono, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+            Spacer(Modifier.height(10.dp))
+            Box(modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(c.surface2)) {
+                val barColor = if (strength.entropyBits < 56) c.accent else if (strength.entropyBits < 76) c.warn else c.ok
+                Box(modifier = Modifier.fillMaxWidth(strength.progress).fillMaxHeight().background(barColor))
+            }
+            Spacer(Modifier.height(6.dp))
+            Text("${strength.level} · ${strength.entropyBits.roundToInt()} bits entropy", color = c.muted, fontFamily = AeroMono, fontSize = 11.5.sp)
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AeroButton("Regenerate", icon = Icons.Outlined.Refresh, variant = AeroButtonVariant.ACCENT, onClick = { regen() }, modifier = Modifier.weight(1f))
+                CopyButton(text = password, onCopy = { vm.copyText(it) }, label = "Copy")
+            }
+        }
+
+        AeroCard {
+            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                Text("LENGTH", color = c.muted, fontFamily = AeroMono, fontSize = 11.sp)
+                Text("${config.length}", color = c.ink, fontFamily = AeroMono, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            }
+            Slider(
+                value = config.length.toFloat(),
+                onValueChange = { regen(config.copy(length = it.roundToInt())) },
+                valueRange = 4f..64f,
+                colors = SliderDefaults.colors(thumbColor = c.accent, activeTrackColor = c.accent),
+            )
+            ToggleSwitchRow("Uppercase (A–Z)", config.includeUppercase, { regen(config.copy(includeUppercase = it)) })
+            HorizontalDivider(color = c.divider)
+            ToggleSwitchRow("Lowercase (a–z)", config.includeLowercase, { regen(config.copy(includeLowercase = it)) })
+            HorizontalDivider(color = c.divider)
+            ToggleSwitchRow("Digits (0–9)", config.includeDigits, { regen(config.copy(includeDigits = it)) })
+            HorizontalDivider(color = c.divider)
+            ToggleSwitchRow("Symbols", config.includeSymbols, { regen(config.copy(includeSymbols = it)) })
+            HorizontalDivider(color = c.divider)
+            ToggleSwitchRow("Exclude ambiguous (0, O, 1, l, I)", config.excludeAmbiguous, { regen(config.copy(excludeAmbiguous = it)) })
+        }
+    }
+}
+
+@Composable
+fun UuidGeneratorTool(vm: AeroViewModel) {
+    val c = AeroTheme.colors
+    val tool = remember { ToolRegistry.toolById("uuid_generator")!! }
+    val favs by vm.favoriteIds.collectAsState()
+
+    var count by remember { mutableIntStateOf(5) }
+    var upper by remember { mutableStateOf(false) }
+    var noHyphen by remember { mutableStateOf(false) }
+    var output by remember { mutableStateOf(DeveloperLogic.generateUuids(5, false, false)) }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+    ) {
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        AeroCard {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(1, 5, 10, 25).forEach { n -> AeroChip("$n", count == n, { count = n; output = DeveloperLogic.generateUuids(n, upper, noHyphen) }) }
+            }
+            Spacer(Modifier.height(8.dp))
+            ToggleSwitchRow("Uppercase", upper, { upper = it; output = DeveloperLogic.generateUuids(count, it, noHyphen) })
+            HorizontalDivider(color = c.divider)
+            ToggleSwitchRow("Remove hyphens", noHyphen, { noHyphen = it; output = DeveloperLogic.generateUuids(count, upper, it) })
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AeroButton("Generate", icon = Icons.Outlined.Refresh, variant = AeroButtonVariant.ACCENT, onClick = { output = DeveloperLogic.generateUuids(count, upper, noHyphen) })
+                CopyButton(text = output, onCopy = { vm.copyText(it) })
+            }
+        }
+        AeroCard {
+            Text(output, color = c.ink, fontFamily = AeroMono, fontSize = 12.sp, lineHeight = 20.sp)
+        }
+    }
+}
+
+@Composable
+fun TimestampConverterTool(vm: AeroViewModel) {
+    val c = AeroTheme.colors
+    val tool = remember { ToolRegistry.toolById("timestamp_converter")!! }
+    val favs by vm.favoriteIds.collectAsState()
+
+    var input by remember { mutableStateOf((System.currentTimeMillis() / 1000L).toString()) }
+    val out = remember(input) { DeveloperLogic.parseEpochTimestamp(input) }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+    ) {
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        AeroCard {
+            AeroTextField(value = input, onValueChange = { input = it }, label = "Unix Epoch (sec or ms)", mono = true)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AeroButton("Now (sec)", variant = AeroButtonVariant.SECONDARY, compact = true, onClick = { input = (System.currentTimeMillis() / 1000L).toString() })
+                AeroButton("Now (ms)", variant = AeroButtonVariant.SECONDARY, compact = true, onClick = { input = System.currentTimeMillis().toString() })
+            }
+        }
+        AeroCard {
+            if (out.error != null) Text(out.error, color = c.accent, fontFamily = AeroMono, fontSize = 12.sp)
+            else {
+                Text("DETECTED: ${out.unitDetected.uppercase()}", color = c.muted, fontFamily = AeroMono, fontSize = 10.5.sp)
+                Spacer(Modifier.height(8.dp))
+                Text("UTC (ISO 8601)", color = c.muted, fontFamily = AeroMono, fontSize = 10.5.sp)
+                Text(out.utc, color = c.ink, fontFamily = AeroMono, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Spacer(Modifier.height(8.dp))
+                Text("LOCAL TIME", color = c.muted, fontFamily = AeroMono, fontSize = 10.5.sp)
+                Text(out.local, color = c.ink, fontFamily = AeroMono, fontSize = 14.sp)
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CopyButton(text = out.utc, onCopy = { vm.copyText(it) }, label = "Copy ISO")
+                    CopyButton(text = out.millis.toString(), onCopy = { vm.copyText(it) }, label = "Copy ms")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun Base64EncoderTool(vm: AeroViewModel) {
+    val c = AeroTheme.colors
+    val tool = remember { ToolRegistry.toolById("base64_encoder")!! }
+    val favs by vm.favoriteIds.collectAsState()
+
+    var decodeMode by remember { mutableStateOf(false) }
+    var urlSafe by remember { mutableStateOf(false) }
+    var input by remember { mutableStateOf("AeroKit Utility Toolbox") }
+    val (output, error) = remember(input, decodeMode, urlSafe) { DeveloperLogic.transformBase64(input, decodeMode, urlSafe) }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+    ) {
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AeroChip("Encode", !decodeMode, { decodeMode = false })
+            AeroChip("Decode", decodeMode, { decodeMode = true })
+            AeroChip("URL-Safe", urlSafe, { urlSafe = !urlSafe })
+        }
+        AeroCard {
+            AeroTextField(value = input, onValueChange = { input = it }, label = if (decodeMode) "Base64 Input" else "Plain Text Input", singleLine = false, minLines = 4, mono = true)
+        }
+        AeroCard {
+            AeroSectionHeader("Output")
+            Spacer(Modifier.height(8.dp))
+            if (error != null) Text(error, color = c.accent, fontFamily = AeroMono, fontSize = 12.sp)
+            else Text(output.ifEmpty { "—" }, color = c.ink, fontFamily = AeroMono, fontSize = 13.sp)
+            Spacer(Modifier.height(12.dp))
+            CopyButton(text = output, onCopy = { vm.copyText(it) })
+        }
+    }
+}
