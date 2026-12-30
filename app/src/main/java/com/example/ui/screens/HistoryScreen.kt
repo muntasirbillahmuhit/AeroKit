@@ -71,7 +71,7 @@ fun HistoryScreen(vm: AeroViewModel) {
         } else {
             items(items = grouped, key = { it.first }) { (label, entries) ->
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AeroSectionHeader(label, count = "${entries.size}", showAccentDot = label == "Today")
+                    AeroSectionHeader(label, count = "${entries.size}")
                     AeroCard(contentPadding = PaddingValues(0.dp)) {
                         entries.forEachIndexed { idx, entry ->
                             val tool = ToolRegistry.toolById(entry.toolId) ?: return@forEachIndexed

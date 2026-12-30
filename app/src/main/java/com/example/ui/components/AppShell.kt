@@ -155,8 +155,6 @@ fun AppShell(
                                 )
                                 if (entry.tab == AppTab.FAVORITES && favorites.isNotEmpty()) {
                                     Text("${favorites.size}", color = c.muted, fontFamily = AeroMono, fontSize = 11.sp)
-                                } else if (selected) {
-                                    Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(c.accent))
                                 }
                             }
                         }
@@ -262,13 +260,6 @@ fun AppShell(
                                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                         fontSize = 10.sp,
                                         maxLines = 1,
-                                    )
-                                    Spacer(Modifier.height(2.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .size(4.dp)
-                                            .clip(CircleShape)
-                                            .background(if (selected) c.accent else androidx.compose.ui.graphics.Color.Transparent),
                                     )
                                 }
                             }

@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -191,7 +190,6 @@ fun AeroSectionHeader(
     modifier: Modifier = Modifier,
     count: String? = null,
     leadingIcon: ImageVector? = null,
-    showAccentDot: Boolean = false,
     highlightCount: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
@@ -224,10 +222,6 @@ fun AeroSectionHeader(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (showAccentDot) {
-                Spacer(Modifier.width(6.dp))
-                Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(c.accent))
-            }
             if (count != null) {
                 Spacer(Modifier.width(6.dp))
                 Text(
@@ -346,7 +340,7 @@ fun AeroCatalogToolCard(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(
-                text = if (badge.highlighted) "● ${badge.label}" else badge.label,
+                text = badge.label,
                 color = if (badge.highlighted) c.accent else c.muted,
                 fontFamily = AeroMono,
                 fontWeight = FontWeight.SemiBold,

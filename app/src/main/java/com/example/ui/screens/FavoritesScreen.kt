@@ -71,7 +71,7 @@ fun FavoritesScreen(vm: AeroViewModel) {
                     onAction = { vm.navigateTab(AppTab.EXPLORE) },
                 )
             } else {
-                AeroSectionHeader("Pinned", count = "${favoriteTools.size}", showAccentDot = true)
+                AeroSectionHeader("Pinned", count = "${favoriteTools.size}")
                 favoriteTools.chunked(cols).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                         row.forEach { tool ->

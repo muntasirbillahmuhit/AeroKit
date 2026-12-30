@@ -100,7 +100,6 @@ fun ExploreScreen(vm: AeroViewModel) {
                             title = cat.name,
                             count = if (hasOverflow) "${preview.size}/${catTools.size}" else "${catTools.size}",
                             leadingIcon = categoryIcon(cat.id),
-                            showAccentDot = cat.id == ToolRegistry.CATEGORY_SENSORS,
                             highlightCount = cat.id == ToolRegistry.CATEGORY_SENSORS,
                             trailing = if (hasOverflow) {
                                 {
@@ -139,7 +138,6 @@ fun ExploreScreen(vm: AeroViewModel) {
                         title = selectedCat?.let { ToolRegistry.categoryById(it)?.name } ?: "Matching Tools",
                         count = "${filtered.size}",
                         leadingIcon = selectedCat?.let { categoryIcon(it) },
-                        showAccentDot = selectedCat != null,
                         highlightCount = selectedCat != null,
                         trailing = {
                             Text(

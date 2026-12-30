@@ -422,7 +422,7 @@ fun AgeCalculatorTool(vm: AeroViewModel) {
             }
         } else {
             AeroCard {
-                AeroSectionHeader("Exact Age", showAccentDot = true)
+                AeroSectionHeader("Exact Age")
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     StatTile("Years", "${breakdown.years}", Modifier.weight(1f))

@@ -154,7 +154,7 @@ fun HomeScreen(vm: AeroViewModel) {
                     }
                 }
 
-                AeroSectionHeader("Matching Tools", count = "${searchResults.size}", showAccentDot = searchResults.isNotEmpty())
+                AeroSectionHeader("Matching Tools", count = "${searchResults.size}")
 
                 if (searchResults.isEmpty()) {
                     AeroEmptyState(
@@ -189,7 +189,6 @@ fun HomeScreen(vm: AeroViewModel) {
                         AeroSectionHeader(
                             title = "Favorites",
                             count = "${favoriteTools.size}",
-                            showAccentDot = true,
                             trailing = {
                                 Text(
                                     text = "See All",
@@ -218,10 +217,6 @@ fun HomeScreen(vm: AeroViewModel) {
                                         .padding(horizontal = 14.dp, vertical = 10.dp),
                                 ) {
                                     Text(tool.name, color = c.ink, fontFamily = AeroSans, fontWeight = FontWeight.Medium, fontSize = 13.sp)
-                                    if (isAct) {
-                                        Spacer(Modifier.width(8.dp))
-                                        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(c.accent))
-                                    }
                                 }
                             }
                         }
@@ -233,7 +228,6 @@ fun HomeScreen(vm: AeroViewModel) {
                     AeroSectionHeader(
                         title = "Quick Access",
                         count = if (hasPersonalized) "Most Used" else "2×3",
-                        showAccentDot = true,
                         highlightCount = hasPersonalized,
                         trailing = {
                             Text(

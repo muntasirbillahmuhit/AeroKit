@@ -219,7 +219,7 @@ fun QuickNotesTool(vm: AeroViewModel) {
                 message = "Notes stay private and local on your device.",
             )
         } else {
-            AeroSectionHeader("Saved Notes", count = "${notes.size}", showAccentDot = true)
+            AeroSectionHeader("Saved Notes", count = "${notes.size}")
             AeroCard(contentPadding = PaddingValues(0.dp)) {
                 notes.forEachIndexed { idx, note ->
                     Row(

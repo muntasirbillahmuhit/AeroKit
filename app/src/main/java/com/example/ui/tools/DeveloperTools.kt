@@ -336,7 +336,7 @@ fun QrScannerTool(vm: AeroViewModel) {
         scanned?.let { (text, fmt) ->
             val cls = DeveloperLogic.classifyScannedPayload(text, fmt)
             AeroCard {
-                AeroSectionHeader(cls.type, count = fmt, showAccentDot = true)
+                AeroSectionHeader(cls.type, count = fmt)
                 cls.detailHint?.let {
                     Spacer(Modifier.height(4.dp))
                     Text(it, color = c.muted, fontFamily = AeroMono, fontSize = 11.5.sp)
