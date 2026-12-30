@@ -1,0 +1,98 @@
+name: Android Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Restore release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          SIGNING_DIR: ${{ runner.temp }}/aerokit-signing
+          RELEASE_STORE_FILE: ${{ runner.temp }}/aerokit-signing/aerokit-release.jks
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Configure the KEYSTORE_BASE64 Actions secret."
+            exit 1
+          fi
+          mkdir -p "$SIGNING_DIR"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RELEASE_STORE_FILE"
+          chmod 600 "$RELEASE_STORE_FILE"
+
+      - name: Run tests, lint, and build APKs
+        env:
+          RELEASE_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          RELEASE_STORE_FILE: ${{ runner.temp }}/aerokit-signing/aerokit-release.jks
+        run: ./gradlew clean testDebugUnitTest lint assembleDebug assembleRelease --no-daemon
+
+      - name: Verify APK outputs, release optimization, signature, and metadata
+        run: |
+          set -euo pipefail
+          debug_apk="app/build/outputs/apk/debug/app-debug.apk"
+          release_apk="app/build/outputs/apk/release/app-release.apk"
+          mapping="app/build/outputs/mapping/release/mapping.txt"
+
+          test -s "$debug_apk" || { echo "::error::Debug APK was not generated."; exit 1; }
+          test -s "$release_apk" || { echo "::error::Release APK was not generated."; exit 1; }
+          test -s "$mapping" || { echo "::error::R8 mapping output was not generated."; exit 1; }
+
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$release_apk"
+          package_info=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$release_apk" | grep "^package:")
+          echo "$package_info"
+          case "$package_info" in
+            *"name='com.aistudio.aerokit.kxmpzq'"*"versionCode='1'"*"versionName='1.0.0'"*) ;;
+            *) echo "::error::Release APK package or version metadata did not match app configuration."; exit 1 ;;
+          esac
+
+      - name: Upload Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Debug-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Upload Signed Release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Signed-Release-APK
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+
+      - name: Clean up release keystore
+        if: always()
+        env:
+          SIGNING_DIR: ${{ runner.temp }}/aerokit-signing
+          RELEASE_STORE_FILE: ${{ runner.temp }}/aerokit-signing/aerokit-release.jks
+        run: |
+          rm -f -- "$RELEASE_STORE_FILE"
+          rmdir -- "$SIGNING_DIR" 2>/dev/null || true

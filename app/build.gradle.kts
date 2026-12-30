@@ -4,6 +4,40 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+val releaseStoreFile = providers.environmentVariable("RELEASE_STORE_FILE").orNull
+val releaseStorePassword = providers.environmentVariable("RELEASE_STORE_PASSWORD").orNull
+val releaseKeyAlias = providers.environmentVariable("RELEASE_KEY_ALIAS").orNull
+val releaseKeyPassword = providers.environmentVariable("RELEASE_KEY_PASSWORD").orNull
+
+val validateReleaseSigning = tasks.register("validateReleaseSigning") {
+    doLast {
+        val missing = buildList {
+            if (releaseStoreFile.isNullOrBlank()) add("RELEASE_STORE_FILE")
+            if (releaseStorePassword.isNullOrBlank()) add("RELEASE_STORE_PASSWORD")
+            if (releaseKeyAlias.isNullOrBlank()) add("RELEASE_KEY_ALIAS")
+            if (releaseKeyPassword.isNullOrBlank()) add("RELEASE_KEY_PASSWORD")
+        }
+        if (missing.isNotEmpty()) {
+            throw GradleException(
+                "Release signing credentials are missing: ${missing.joinToString()}. " +
+                    "Set all four RELEASE_* environment variables."
+            )
+        }
+        if (releaseKeyAlias != "aerokit") {
+            throw GradleException("RELEASE_KEY_ALIAS must be the configured alias 'aerokit'.")
+        }
+        if (!file(releaseStoreFile!!).isFile) {
+            throw GradleException("The RELEASE_STORE_FILE does not exist or is not a file.")
+        }
+    }
+}
+
+tasks.configureEach {
+    if (name.startsWith("pre") && name.endsWith("ReleaseBuild")) {
+        dependsOn(validateReleaseSigning)
+    }
+}
+
 android {
     namespace = "com.example"
     compileSdk = 36
@@ -19,11 +53,13 @@ android {
     }
 
     signingConfigs {
-        create("debugConfig") {
-            storeFile = file("${rootDir}/debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+        create("release") {
+            if (!releaseStoreFile.isNullOrBlank()) {
+                storeFile = file(releaseStoreFile)
+            }
+            storePassword = releaseStorePassword
+            keyAlias = releaseKeyAlias
+            keyPassword = releaseKeyPassword
         }
     }
 
@@ -35,10 +71,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("debugConfig")
-        }
-        debug {
-            signingConfig = signingConfigs.getByName("debugConfig")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 

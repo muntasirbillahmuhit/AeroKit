@@ -38,3 +38,5 @@ AeroKit is a local-first, monochrome utility toolbox built natively for **Androi
 ```bash
 ./gradlew :app:assembleDebug
 ```
+
+GitHub Actions also builds separate debug and signed release APK artifacts on pushes to `main`, `v*` tags, and manual runs. Configure the repository Actions secrets `KEYSTORE_BASE64` (Base64-encoded JKS), `KEYSTORE_PASSWORD`, `KEY_ALIAS` (`aerokit`), and `KEY_PASSWORD` to enable release builds. The workflow verifies the signed APK before uploading it.

@@ -15,10 +15,15 @@ captures/
 .externalNativeBuild/
 .cxx/
 
-# Keys & Secrets (keep debug.keystore.base64 for CI consistency)
+# Keys & Secrets
 *.jks
 *.keystore
-!debug.keystore.base64
+*.p12
+*.pfx
+*.keystore.base64
+keystore.properties
+signing.properties
+release-signing.properties
 .env
 .env.*
 !.env.example
