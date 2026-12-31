@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.material.icons.automirrored.outlined.MergeType
 import androidx.compose.material.icons.automirrored.outlined.RotateRight
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -51,11 +53,16 @@ fun toolIcon(toolId: String): ImageVector = when (toolId) {
     "case_converter" -> Icons.Outlined.TextFields
     "text_cleaner" -> Icons.Outlined.CleaningServices
     "quick_notes" -> Icons.AutoMirrored.Outlined.StickyNote2
+    "text_to_speech" -> Icons.AutoMirrored.Outlined.VolumeUp
+    "text_repeater" -> Icons.Outlined.Repeat
+    "text_encryption" -> Icons.Outlined.Lock
+    "translator" -> Icons.Outlined.Translate
     // Image
     "image_compressor" -> Icons.Outlined.Compress
     "image_resizer" -> Icons.Outlined.AspectRatio
     "image_cropper" -> Icons.Outlined.Crop
     "color_picker" -> Icons.Outlined.Colorize
+    "color_blender" -> Icons.Outlined.Palette
     // PDF
     "merge_pdf" -> Icons.AutoMirrored.Outlined.MergeType
     "split_pdf" -> Icons.Outlined.ContentCut
@@ -84,6 +91,8 @@ fun toolIcon(toolId: String): ImageVector = when (toolId) {
     "magnetometer" -> Icons.Outlined.Sensors
     "altimeter" -> Icons.Outlined.Terrain
     "flashlight" -> Icons.Outlined.FlashlightOn
+    "tone_generator" -> Icons.Outlined.GraphicEq
+    "step_tracker" -> Icons.AutoMirrored.Outlined.DirectionsWalk
     // Developer
     "json_formatter" -> Icons.Outlined.DataObject
     "qr_generator" -> Icons.Outlined.QrCode2

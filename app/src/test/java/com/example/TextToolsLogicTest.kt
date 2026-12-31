@@ -44,4 +44,27 @@ class TextToolsLogicTest {
         )
         assertEquals("alpha line\nbeta line\ngamma", cleaned)
     }
+
+    @Test
+    fun repeatText_supportsNewLineInlineEmptyAndTruncation() {
+        val empty = TextToolsLogic.repeatText("", 5, true)
+        assertEquals("", empty.text)
+        assertEquals(0, empty.actualCount)
+
+        val newLine = TextToolsLogic.repeatText("Hi", 3, true)
+        assertEquals("Hi\nHi\nHi", newLine.text)
+        assertEquals(3, newLine.actualCount)
+
+        val inline = TextToolsLogic.repeatText("Hi", 3, false)
+        assertEquals("Hi Hi Hi", inline.text)
+        assertEquals(3, inline.actualCount)
+
+        val clamped = TextToolsLogic.repeatText("A", 5000, false)
+        assertEquals(TextToolsLogic.MAX_REPEAT_COUNT, clamped.requestedCount)
+
+        val capped = TextToolsLogic.repeatText("12345", 10, true, maxOutputChars = 12)
+        assertEquals(true, capped.wasTruncated)
+        assertEquals(2, capped.actualCount)
+        assertEquals("12345\n12345", capped.text)
+    }
 }

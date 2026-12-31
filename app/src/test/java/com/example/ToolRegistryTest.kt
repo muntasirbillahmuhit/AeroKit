@@ -9,8 +9,8 @@ import org.junit.Test
 class ToolRegistryTest {
 
     @Test
-    fun catalog_has55UniqueToolsAcross10Categories() {
-        assertEquals(55, ToolRegistry.TOOLS.size)
+    fun catalog_has62UniqueToolsAcross10Categories() {
+        assertEquals(62, ToolRegistry.TOOLS.size)
         assertEquals(10, ToolRegistry.CATEGORIES.size)
         val uniqueIds = ToolRegistry.TOOLS.map { it.id }.toSet()
         assertEquals(ToolRegistry.TOOLS.size, uniqueIds.size)
@@ -19,6 +19,13 @@ class ToolRegistryTest {
         }
         assertNotNull(ToolRegistry.toolById("root_checker"))
         assertNotNull(ToolRegistry.toolById("location_detector"))
+        assertNotNull(ToolRegistry.toolById("text_to_speech"))
+        assertNotNull(ToolRegistry.toolById("text_repeater"))
+        assertNotNull(ToolRegistry.toolById("text_encryption"))
+        assertNotNull(ToolRegistry.toolById("color_blender"))
+        assertNotNull(ToolRegistry.toolById("tone_generator"))
+        assertNotNull(ToolRegistry.toolById("step_tracker"))
+        assertNotNull(ToolRegistry.toolById("translator"))
     }
 
     @Test
@@ -42,6 +49,27 @@ class ToolRegistryTest {
 
         val loc = ToolRegistry.searchTools("location detector")
         assertEquals("location_detector", loc.firstOrNull()?.id)
+
+        val tts = ToolRegistry.searchTools("text to speech")
+        assertEquals("text_to_speech", tts.firstOrNull()?.id)
+
+        val rep = ToolRegistry.searchTools("text repeater")
+        assertEquals("text_repeater", rep.firstOrNull()?.id)
+
+        val enc = ToolRegistry.searchTools("text encryption")
+        assertEquals("text_encryption", enc.firstOrNull()?.id)
+
+        val blend = ToolRegistry.searchTools("color blender")
+        assertEquals("color_blender", blend.firstOrNull()?.id)
+
+        val tone = ToolRegistry.searchTools("tone generator")
+        assertEquals("tone_generator", tone.firstOrNull()?.id)
+
+        val step = ToolRegistry.searchTools("step tracker")
+        assertEquals("step_tracker", step.firstOrNull()?.id)
+
+        val trans = ToolRegistry.searchTools("translator")
+        assertEquals("translator", trans.firstOrNull()?.id)
 
         val multi = ToolRegistry.searchTools("pdf merge")
         assertTrue(multi.any { it.id == "merge_pdf" })

@@ -158,12 +158,17 @@ private fun ToolRouter(vm: AeroViewModel, toolId: String, initialTab: String?) {
         "case_converter" -> CaseConverterTool(vm)
         "text_cleaner" -> TextCleanerTool(vm)
         "quick_notes" -> QuickNotesTool(vm)
+        "text_to_speech" -> TextToSpeechTool(vm)
+        "text_repeater" -> TextRepeaterTool(vm)
+        "text_encryption" -> TextEncryptionTool(vm)
+        "translator" -> TranslatorTool(vm)
 
         // Image
         "image_compressor" -> ImageCompressorTool(vm)
         "image_resizer" -> ImageResizerTool(vm)
         "image_cropper" -> ImageCropperTool(vm)
         "color_picker" -> ColorPickerTool(vm)
+        "color_blender" -> ColorBlenderTool(vm)
 
         // PDF
         "merge_pdf" -> MergePdfTool(vm)
@@ -196,6 +201,8 @@ private fun ToolRouter(vm: AeroViewModel, toolId: String, initialTab: String?) {
         "magnetometer" -> MagnetometerTool(vm)
         "altimeter" -> AltimeterTool(vm)
         "flashlight" -> FlashlightTool(vm)
+        "tone_generator" -> ToneGeneratorTool(vm)
+        "step_tracker" -> StepTrackerTool(vm)
 
         // Developer
         "json_formatter" -> JsonFormatterTool(vm)

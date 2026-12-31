@@ -66,10 +66,18 @@ jobs:
           test -s "$mapping" || { echo "::error::R8 mapping output was not generated."; exit 1; }
 
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$release_apk"
-          package_info=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$release_apk" | grep "^package:")
-          echo "$package_info"
-          case "$package_info" in
-            *"name='com.aistudio.aerokit.kxmpzq'"*"versionCode='1'"*"versionName='1.0.0'"*) ;;
+
+          debug_package_info=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$debug_apk" | grep "^package:")
+          echo "Debug: $debug_package_info"
+          case "$debug_package_info" in
+            *"name='com.tools.aerokit'"*"versionCode='1'"*"versionName='1.0.0'"*) ;;
+            *) echo "::error::Debug APK package or version metadata did not match app configuration."; exit 1 ;;
+          esac
+
+          release_package_info=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$release_apk" | grep "^package:")
+          echo "Release: $release_package_info"
+          case "$release_package_info" in
+            *"name='com.tools.aerokit'"*"versionCode='1'"*"versionName='1.0.0'"*) ;;
             *) echo "::error::Release APK package or version metadata did not match app configuration."; exit 1 ;;
           esac
 

@@ -29,6 +29,7 @@ object StorageKeys {
     const val WEATHER_CACHE = "aerokit_weather_cache"
     const val BASIC_CALC_HISTORY = "aerokit_basic_calc_history"
     const val COLOR_SWATCHES = "aerokit_color_swatches"
+    const val STEP_TRACKER = "aerokit_step_tracker"
 }
 
 data class StorageEntryInfo(
@@ -111,6 +112,9 @@ class AeroStorage(context: Context) {
 
     fun loadWeatherPrefs(): WeatherPrefs = read(StorageKeys.WEATHER_PREFS, WeatherPrefs())
     fun saveWeatherPrefs(p: WeatherPrefs) = write(StorageKeys.WEATHER_PREFS, p)
+
+    fun loadStepTracker(): StepTrackerState = read(StorageKeys.STEP_TRACKER, StepTrackerState())
+    fun saveStepTracker(state: StepTrackerState) = write(StorageKeys.STEP_TRACKER, state)
 
     fun loadCurrencyCacheRaw(): String? = prefs.getString(StorageKeys.CURRENCY_CACHE, null)
     fun saveCurrencyCacheRaw(raw: String) = prefs.edit { putString(StorageKeys.CURRENCY_CACHE, raw) }
@@ -220,6 +224,7 @@ class AeroStorage(context: Context) {
             StorageKeys.WEATHER_CACHE to ("Cached weather data" to true),
             StorageKeys.BASIC_CALC_HISTORY to ("Calculator tape" to true),
             StorageKeys.COLOR_SWATCHES to ("Saved color swatches" to false),
+            StorageKeys.STEP_TRACKER to ("Daily step tracker" to false),
         )
         return prefs.all.map { (k, v) ->
             val bytes = (k.toByteArray().size + (v?.toString()?.toByteArray()?.size ?: 0)).toLong()

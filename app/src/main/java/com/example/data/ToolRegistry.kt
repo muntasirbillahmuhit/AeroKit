@@ -69,12 +69,17 @@ object ToolRegistry {
         AeroToolItem("case_converter", "Case Converter", "Switch between UPPER, lower, Title, camelCase, and snake_case.", CATEGORY_TEXT, "Letter case", listOf("uppercase", "lowercase", "title case", "camelcase", "snake_case", "capitalize")),
         AeroToolItem("text_cleaner", "Text Cleaner", "Trim extra spaces, strip blank lines, deduplicate, and sort lines.", CATEGORY_TEXT, "Clean & sort", listOf("trim", "whitespace", "deduplicate", "remove duplicates", "sort lines", "strip blanks")),
         AeroToolItem("quick_notes", "Quick Notes", "Write, organize, and save quick local notes.", CATEGORY_TEXT, "Saved notes", listOf("note", "notepad", "memo", "scratchpad", "jot", "write")),
+        AeroToolItem("text_to_speech", "Text to Speech", "Convert text into spoken audio, export WAV, or dictate with Speech to Text.", CATEGORY_TEXT, "TTS & speech input", listOf("tts", "stt", "voice", "speak", "read aloud", "dictate", "speech to text", "bengali", "hindi")),
+        AeroToolItem("text_repeater", "Text Repeater", "Repeat any text up to 1,000 times with line break or inline spacing.", CATEGORY_TEXT, "Repeat & copy", listOf("repeat", "duplicate", "multiply text", "copy spam", "lines")),
+        AeroToolItem("text_encryption", "Text Encryption", "Encrypt and decrypt text with AES-128, AES-256, Base64, or hash with SHA-256.", CATEGORY_TEXT, "AES, Base64 & SHA-256", listOf("encrypt", "decrypt", "aes", "aes-128", "aes-256", "cipher", "hash", "sha-256", "sha256", "base64", "secret key", "security")),
+        AeroToolItem("translator", "Translator", "Translate text between global languages with automatic language detection.", CATEGORY_TEXT, "Multi-language translate", listOf("translate", "translator", "language", "english", "bengali", "hindi", "spanish", "french", "arabic", "auto detect")),
 
-        // IMAGE TOOLS (4)
+        // IMAGE TOOLS (5)
         AeroToolItem("image_compressor", "Image Compressor", "Reduce JPEG or WebP image file size with adjustable quality.", CATEGORY_IMAGE, "Shrink file size", listOf("compress", "shrink", "jpeg", "webp", "reduce photo", "kb", "mb", "optimize")),
         AeroToolItem("image_resizer", "Image Resizer", "Resize images to exact pixel dimensions with aspect lock.", CATEGORY_IMAGE, "Scale pixels", listOf("resize", "dimensions", "pixels", "width", "height", "aspect ratio", "scale")),
         AeroToolItem("image_cropper", "Image Cropper", "Crop photos to 1:1, 4:3, 16:9, or custom proportions and save.", CATEGORY_IMAGE, "Crop photos", listOf("crop", "trim photo", "aspect", "square", "16:9", "4:3")),
         AeroToolItem("color_picker", "Color Picker", "Sample any photo pixel or adjust sliders to inspect HEX and RGB.", CATEGORY_IMAGE, "HEX & RGB", listOf("hex", "rgb", "eyedropper", "palette", "swatch", "sample color")),
+        AeroToolItem("color_blender", "Color Blender", "Blend multiple HEX, RGB, or quick-swatch colors and inspect the mix.", CATEGORY_IMAGE, "Mix HEX & RGB colors", listOf("blend", "mix", "color", "palette", "hex", "rgb", "average", "gradient", "swatch")),
 
         // PDF TOOLS (4)
         AeroToolItem("merge_pdf", "Merge PDF", "Combine two or more PDF documents into a single file.", CATEGORY_PDF, "Combine PDFs", listOf("combine pdf", "join pdf", "append pdf", "document")),
@@ -107,6 +112,8 @@ object ToolRegistry {
         AeroToolItem("magnetometer", "Magnetometer", "Measure 3-axis magnetic field strength in µT and mG.", CATEGORY_SENSORS, "3-axis µT & EMF", listOf("emf", "tesla", "gauss", "metal detector", "magnetic field")),
         AeroToolItem("altimeter", "Altimeter", "Measure elevation and atmospheric pressure using barometer or GPS.", CATEGORY_SENSORS, "Altitude & hPa", listOf("altitude", "barometer", "elevation", "hpa", "pressure", "height")),
         AeroToolItem("flashlight", "Flashlight", "Torch utility with camera LED, screen light, strobe, and SOS Morse mode.", CATEGORY_SENSORS, "Torch, strobe & SOS", listOf("torch", "led", "strobe", "sos", "morse", "lamp")),
+        AeroToolItem("tone_generator", "Tone Generator", "Generate pure sine wave audio tones from 1 Hz to 22 kHz with waveform preview.", CATEGORY_SENSORS, "Frequency sine wave", listOf("frequency", "tone", "generator", "audio", "sound", "hz", "khz", "sine", "wave", "pitch", "a4", "440")),
+        AeroToolItem("step_tracker", "Step Tracker", "Count daily steps, distance, and calories with goals and midnight reset.", CATEGORY_SENSORS, "Daily steps & goal", listOf("steps", "pedometer", "walk", "distance", "calories", "fitness", "goal", "activity", "counter")),
 
         // DEVELOPER TOOLS (8)
         AeroToolItem("json_formatter", "JSON Formatter", "Validate, pretty-print, and minify JSON payloads.", CATEGORY_DEVELOPER, "Format & validate", listOf("prettify", "minify", "validate", "pretty print", "lint")),
@@ -138,11 +145,11 @@ object ToolRegistry {
     )
 
     private val LIVE_SENSOR_TOOL_IDS = setOf(
-        "compass", "bubble_level", "light_meter", "magnetometer", "altimeter", "sensor_tester", "haptic_tester",
+        "compass", "bubble_level", "light_meter", "magnetometer", "altimeter", "sensor_tester", "haptic_tester", "step_tracker",
     )
 
     private val NETWORK_BADGE_TOOL_IDS = setOf(
-        "wifi_analyzer", "speed_test", "ping_test", "dns_lookup", "ip_info", "network_report", "weather", "currency_converter",
+        "wifi_analyzer", "speed_test", "ping_test", "dns_lookup", "ip_info", "network_report", "weather", "currency_converter", "translator",
     )
 
     private val WHITESPACE_REGEX = Regex("\\s+")

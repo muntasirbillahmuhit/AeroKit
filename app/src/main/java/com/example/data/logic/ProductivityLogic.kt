@@ -5,6 +5,7 @@ import android.media.ToneGenerator
 import com.example.data.CityCoord
 import com.example.data.DailyForecastItem
 import com.example.data.HourlyForecastItem
+import com.example.data.StepTrackerState
 import com.example.data.StopwatchLap
 import com.example.data.WeatherReport
 import kotlinx.coroutines.CancellationException
@@ -14,8 +15,11 @@ import org.json.JSONObject
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 data class WorldZoneInfo(val city: String, val timeZoneId: String, val country: String)
 data class CountdownPreset(val label: String, val ms: Long)
@@ -311,5 +315,73 @@ object ProductivityLogic {
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    // Step Tracker helpers
+    val STEP_GOALS = listOf(5_000, 8_000, 10_000, 15_000)
+    const val DEFAULT_STEP_STRIDE_METERS = 0.762
+    const val DEFAULT_KCAL_PER_STEP = 0.04
+
+    fun currentDayIso(
+        nowMillis: Long = System.currentTimeMillis(),
+        timeZone: TimeZone = TimeZone.getDefault(),
+    ): String {
+        val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            this.timeZone = timeZone
+        }
+        return fmt.format(Date(nowMillis))
+    }
+
+    fun normalizeStepStateForDay(
+        state: StepTrackerState,
+        todayIso: String,
+    ): StepTrackerState {
+        return if (state.dateIso != todayIso) {
+            state.copy(
+                dateIso = todayIso,
+                steps = 0,
+                baselineCounter = null,
+            )
+        } else {
+            state
+        }
+    }
+
+    fun applyStepCounterReading(
+        state: StepTrackerState,
+        rawCounter: Float,
+        todayIso: String,
+    ): StepTrackerState {
+        val normalized = normalizeStepStateForDay(state, todayIso)
+        if (!normalized.isTracking) return normalized
+        val baseline = normalized.baselineCounter
+        return if (baseline == null || rawCounter < baseline) {
+            // Re-anchor baseline on start, day rollover, or device reboot (counter reset).
+            normalized.copy(baselineCounter = rawCounter)
+        } else {
+            val delta = (rawCounter - baseline).toInt().coerceAtLeast(0)
+            if (delta <= 0) {
+                normalized
+            } else {
+                normalized.copy(
+                    steps = (normalized.steps + delta).coerceAtLeast(0),
+                    baselineCounter = baseline + delta,
+                )
+            }
+        }
+    }
+
+    fun estimateDistanceKm(steps: Int, strideMeters: Double = DEFAULT_STEP_STRIDE_METERS): Double {
+        return (steps.coerceAtLeast(0) * strideMeters) / 1000.0
+    }
+
+    fun estimateCalories(steps: Int, kcalPerStep: Double = DEFAULT_KCAL_PER_STEP): Int {
+        return (steps.coerceAtLeast(0) * kcalPerStep).roundToInt()
+    }
+
+    fun formatStepGoalLabel(goal: Int): String = if (goal >= 1_000 && goal % 1_000 == 0) {
+        "${goal / 1_000}K"
+    } else {
+        goal.toString()
     }
 }

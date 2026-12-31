@@ -243,3 +243,13 @@ enum class PomodoroPhase(val label: String, val durationSec: Int) {
     SHORT("Short Break", 5 * 60),
     LONG("Long Break", 15 * 60),
 }
+
+@Serializable
+data class StepTrackerState(
+    val dateIso: String = "",
+    val steps: Int = 0,
+    val dailyGoal: Int = 10_000,
+    val isTracking: Boolean = false,
+    val baselineCounter: Float? = null,
+)
+

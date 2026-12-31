@@ -17,7 +17,43 @@ import java.net.URLEncoder
 import java.util.UUID
 import kotlin.math.abs
 
+data class TranslationLanguage(
+    val code: String,
+    val name: String,
+)
+
+data class TranslationResult(
+    val translatedText: String,
+    val detectedSourceCode: String? = null,
+    val providerName: String = "MyMemory",
+)
+
 object NetworkApi {
+    val TRANSLATION_LANGUAGES: List<TranslationLanguage> = listOf(
+        TranslationLanguage("auto", "Auto Detect"),
+        TranslationLanguage("en", "English"),
+        TranslationLanguage("bn", "Bengali"),
+        TranslationLanguage("hi", "Hindi"),
+        TranslationLanguage("es", "Spanish"),
+        TranslationLanguage("fr", "French"),
+        TranslationLanguage("de", "German"),
+        TranslationLanguage("ar", "Arabic"),
+        TranslationLanguage("pt", "Portuguese"),
+        TranslationLanguage("ru", "Russian"),
+        TranslationLanguage("ja", "Japanese"),
+        TranslationLanguage("ko", "Korean"),
+        TranslationLanguage("zh-CN", "Chinese (Simplified)"),
+        TranslationLanguage("it", "Italian"),
+        TranslationLanguage("tr", "Turkish"),
+        TranslationLanguage("id", "Indonesian"),
+        TranslationLanguage("ur", "Urdu"),
+        TranslationLanguage("nl", "Dutch"),
+    )
+
+    val TARGET_TRANSLATION_LANGUAGES: List<TranslationLanguage> =
+        TRANSLATION_LANGUAGES.filterNot { it.code == "auto" }
+
+    private const val MAX_TRANSLATE_CHUNK_BYTES = 400
     private val HTTP_SCHEME_REGEX = Regex("^https?://", RegexOption.IGNORE_CASE)
     private const val SPEED_DL_BYTES = 6_000_000
     private const val SPEED_UL_BYTES = 2_000_000
@@ -302,4 +338,135 @@ object NetworkApi {
                 Result.failure(e)
             }
         }
+
+    fun chunkTextForTranslation(text: String, maxUtf8Bytes: Int = MAX_TRANSLATE_CHUNK_BYTES): List<String> {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return emptyList()
+        if (trimmed.toByteArray(Charsets.UTF_8).size <= maxUtf8Bytes) return listOf(trimmed)
+
+        val chunks = mutableListOf<String>()
+        val paragraphs = trimmed.split('\n')
+        val current = StringBuilder()
+
+        fun flushCurrent() {
+            val s = current.toString().trim()
+            if (s.isNotEmpty()) chunks.add(s)
+            current.setLength(0)
+        }
+
+        for (para in paragraphs) {
+            if (para.isBlank()) {
+                flushCurrent()
+                continue
+            }
+            val words = para.split(Regex("\\s+")).filter { it.isNotEmpty() }
+            for (word in words) {
+                val wordBytes = word.toByteArray(Charsets.UTF_8).size
+                if (wordBytes > maxUtf8Bytes) {
+                    flushCurrent()
+                    val hardBuf = StringBuilder()
+                    for (ch in word) {
+                        val candidate = hardBuf.toString() + ch
+                        if (candidate.toByteArray(Charsets.UTF_8).size > maxUtf8Bytes && hardBuf.isNotEmpty()) {
+                            chunks.add(hardBuf.toString())
+                            hardBuf.setLength(0)
+                        }
+                        hardBuf.append(ch)
+                    }
+                    if (hardBuf.isNotEmpty()) chunks.add(hardBuf.toString())
+                    continue
+                }
+                val candidate = if (current.isEmpty()) word else "${current} $word"
+                if (candidate.toByteArray(Charsets.UTF_8).size > maxUtf8Bytes) {
+                    flushCurrent()
+                    current.append(word)
+                } else {
+                    current.setLength(0)
+                    current.append(candidate)
+                }
+            }
+            flushCurrent()
+        }
+        flushCurrent()
+        return chunks
+    }
+
+    internal fun parseMyMemoryResponse(body: String): Result<TranslationResult> = runCatching {
+        val root = JSONObject(body)
+        val status = root.optInt("responseStatus", 200)
+        val data = root.optJSONObject("responseData")
+        val translated = data?.optString("translatedText")?.trim().orEmpty()
+        if (status !in 200..299 || translated.isEmpty()) {
+            val details = root.optString("responseDetails").ifBlank { "Translation service returned status $status" }
+            throw IllegalStateException(details)
+        }
+        val detected = data?.optString("detectedLanguage")
+            ?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
+        TranslationResult(
+            translatedText = translated,
+            detectedSourceCode = detected,
+            providerName = "MyMemory",
+        )
+    }
+
+    fun languageNameForCode(code: String?): String? {
+        if (code.isNullOrBlank()) return null
+        val norm = code.lowercase()
+        return TRANSLATION_LANGUAGES.firstOrNull {
+            it.code.lowercase() == norm || it.code.substringBefore('-').lowercase() == norm.substringBefore('-')
+        }?.name ?: code.uppercase()
+    }
+
+    suspend fun translateText(
+        text: String,
+        sourceCode: String,
+        targetCode: String,
+    ): Result<TranslationResult> = withContext(Dispatchers.IO) {
+        val cleanText = text.trim()
+        if (cleanText.isEmpty()) {
+            return@withContext Result.failure(IllegalArgumentException("Enter text to translate."))
+        }
+        val src = if (sourceCode == "auto" || sourceCode.isBlank()) "autodetect" else sourceCode
+        val tgt = targetCode.ifBlank { "en" }
+        if (src.equals(tgt, ignoreCase = true)) {
+            return@withContext Result.success(
+                TranslationResult(translatedText = cleanText, detectedSourceCode = tgt, providerName = "Local"),
+            )
+        }
+        val chunks = chunkTextForTranslation(cleanText)
+        val translatedParts = mutableListOf<String>()
+        var detected: String? = null
+        try {
+            for (chunk in chunks) {
+                currentCoroutineContext().ensureActive()
+                val encQ = URLEncoder.encode(chunk, "UTF-8")
+                val encPair = URLEncoder.encode("$src|$tgt", "UTF-8")
+                val url = "https://api.mymemory.translated.net/get?q=$encQ&langpair=$encPair"
+                val resp = HttpUtils.getText(urlStr = url, connectTimeoutMs = 7000, readTimeoutMs = 9000)
+                if (resp.code !in 200..299) {
+                    return@withContext Result.failure(
+                        IllegalStateException("Translation service returned HTTP ${resp.code}"),
+                    )
+                }
+                val parsed = parseMyMemoryResponse(resp.body).getOrElse {
+                    return@withContext Result.failure(it)
+                }
+                if (detected == null && !parsed.detectedSourceCode.isNullOrBlank()) {
+                    detected = parsed.detectedSourceCode
+                }
+                translatedParts.add(parsed.translatedText)
+            }
+            Result.success(
+                TranslationResult(
+                    translatedText = translatedParts.joinToString("\n"),
+                    detectedSourceCode = detected,
+                    providerName = "MyMemory",
+                ),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 }
