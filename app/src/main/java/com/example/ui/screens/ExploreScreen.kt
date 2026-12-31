@@ -84,8 +84,8 @@ fun ExploreScreen(vm: AeroViewModel) {
                     items(items = ToolRegistry.CATEGORIES, key = { it.id }) { cat ->
                         AeroChip(
                             label = cat.name,
-                            selected = selectedCat == cat.id,
-                            onClick = { selectedCat = if (selectedCat == cat.id) null else cat.id },
+                            selected = false,
+                            onClick = { vm.openCategory(cat.id) },
                         )
                     }
                 }
@@ -96,7 +96,6 @@ fun ExploreScreen(vm: AeroViewModel) {
                     val catTools = ToolRegistry.toolsForCategory(cat.id)
                     val preview = remember(cat.id) { catTools.take(6) }
                     val previewRows = remember(preview, cols) { preview.chunked(cols) }
-                    val hasOverflow = catTools.size > 6
                     Column(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.padding(bottom = 6.dp),
@@ -105,18 +104,19 @@ fun ExploreScreen(vm: AeroViewModel) {
                             title = cat.name,
                             leadingIcon = categoryIcon(cat.id),
                             highlightCount = cat.id == ToolRegistry.CATEGORY_SENSORS,
-                            trailing = if (hasOverflow) {
-                                {
-                                    Text(
-                                        text = "See All",
-                                        color = c.accent,
-                                        fontFamily = AeroMono,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 11.5.sp,
-                                        modifier = Modifier.clickable { selectedCat = cat.id }.padding(4.dp),
-                                    )
-                                }
-                            } else null,
+                            modifier = Modifier.clickable { vm.openCategory(cat.id) },
+                            trailing = {
+                                Text(
+                                    text = "See All",
+                                    color = c.accent,
+                                    fontFamily = AeroMono,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 11.5.sp,
+                                    modifier = Modifier
+                                        .clickable { vm.openCategory(cat.id) }
+                                        .padding(4.dp),
+                                )
+                            },
                         )
                         previewRows.forEach { row ->
                             key(row.joinToString("_") { it.id }) {

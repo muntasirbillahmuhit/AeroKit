@@ -43,6 +43,7 @@ fun toolIcon(toolId: String): ImageVector = when (toolId) {
     "scientific_calculator" -> Icons.Outlined.Functions
     "percentage_calculator" -> Icons.Outlined.Percent
     "age_calculator" -> Icons.Outlined.Cake
+    "bmi_calculator" -> Icons.Outlined.MonitorWeight
     // Converters
     "length_converter" -> Icons.Outlined.Straighten
     "weight_converter" -> Icons.Outlined.Scale
@@ -81,6 +82,8 @@ fun toolIcon(toolId: String): ImageVector = when (toolId) {
     "countdown_timer" -> Icons.Outlined.HourglassEmpty
     "calendar" -> Icons.Outlined.CalendarMonth
     "daily_tasks" -> Icons.Outlined.CheckBox
+    "voice_recorder" -> Icons.Outlined.Mic
+    "timezone_converter" -> Icons.Outlined.Public
     // Sensors
     "compass" -> Icons.Outlined.Explore
     "bubble_level" -> Icons.Outlined.Balance

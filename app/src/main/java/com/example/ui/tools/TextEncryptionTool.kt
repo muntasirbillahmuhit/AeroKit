@@ -58,7 +58,6 @@ fun TextEncryptionTool(vm: AeroViewModel) {
             onBack = { vm.goBack() },
             toolId = tool.id,
             isFavorite = tool.id in favs,
-            onToggleFavorite = { vm.toggleFavorite(tool.id) },
             bottomSpacing = 2.dp,
         )
 

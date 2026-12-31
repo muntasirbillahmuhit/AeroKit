@@ -40,7 +40,6 @@ import com.example.state.AeroViewModel
 import com.example.ui.components.*
 import com.example.ui.theme.AeroDot
 import com.example.ui.theme.AeroMono
-import com.example.ui.theme.AeroSans
 import com.example.ui.theme.AeroTheme
 import kotlinx.coroutines.delay
 import java.util.concurrent.atomic.AtomicBoolean
@@ -178,7 +177,6 @@ fun ToneGeneratorTool(vm: AeroViewModel) {
             onBack = { vm.goBack() },
             toolId = tool.id,
             isFavorite = tool.id in favs,
-            onToggleFavorite = { vm.toggleFavorite(tool.id) },
             bottomSpacing = 2.dp,
         )
 

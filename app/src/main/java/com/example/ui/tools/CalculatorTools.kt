@@ -138,13 +138,12 @@ fun BasicCalculatorTool(vm: AeroViewModel) {
     val rows = BASIC_CALC_ROWS
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp)) {
-        ToolScreenHeader(
+        StandardToolHeader(
             title = tool.name,
             subtitle = tool.shortSubtitle,
             onBack = { vm.goBack() },
             toolId = tool.id,
             isFavorite = tool.id in favs,
-            onToggleFavorite = { vm.toggleFavorite(tool.id) },
         )
 
         // Compact Display Area
@@ -378,13 +377,12 @@ fun ScientificCalculatorTool(vm: AeroViewModel) {
     var retryToken by remember { mutableIntStateOf(0) }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp)) {
-        ToolScreenHeader(
+        StandardToolHeader(
             title = tool.name,
             subtitle = "AeroSci Engine",
             onBack = { vm.goBack() },
             toolId = tool.id,
             isFavorite = tool.id in favs,
-            onToggleFavorite = { vm.toggleFavorite(tool.id) },
         )
         Box(
             modifier = Modifier
@@ -612,11 +610,8 @@ fun PercentageCalculatorTool(vm: AeroViewModel) {
         else -> "Initial Value" to "Final Value"
     }
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+    StandardToolScreen(horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
+        StandardToolHeader(title = tool.name, subtitle = tool.shortSubtitle, onBack = { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs)
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
             AeroChip("X% of Y", mode == 0, { mode = 0 })
@@ -665,11 +660,8 @@ fun AgeCalculatorTool(vm: AeroViewModel) {
         CalculatorLogic.calculateAgeBreakdown(y, m, d)
     }
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+    StandardToolScreen(horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
+        StandardToolHeader(title = tool.name, subtitle = tool.shortSubtitle, onBack = { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs)
 
         AeroCard {
             AeroSectionHeader("Date of Birth")

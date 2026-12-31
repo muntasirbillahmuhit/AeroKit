@@ -30,7 +30,7 @@ Permissions are requested only when needed by the specific tool you choose to us
 | --- | --- |
 | `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` | Used only when you invoke network utilities (Weather, Currency, IP Info, Speed Test, Ping, DNS Lookup, Translator). |
 | `CAMERA` | Used only by QR & Barcode Scanner and flashlight control. Camera frames are processed locally on-device and never uploaded. |
-| `RECORD_AUDIO` | Used only by Sound Meter (to compute live decibel levels locally) and Speech to Text (to transcribe speech when you tap Start Listening). |
+| `RECORD_AUDIO` | Used only by Sound Meter (to compute live decibel levels locally), Speech to Text (to transcribe speech when you tap Start Listening), and Voice Recorder (to save M4A audio recordings locally inside app storage). |
 | `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION` | Required by Android to read location coordinates in Location Detector when you request them. Location is never tracked in the background or uploaded by AeroKit. |
 | `ACTIVITY_RECOGNITION` | Used only by Step Tracker to read on-device step sensor counts when tracking is enabled. |
 | `VIBRATE` | Used for optional haptic feedback and the Haptic Tester tool. |

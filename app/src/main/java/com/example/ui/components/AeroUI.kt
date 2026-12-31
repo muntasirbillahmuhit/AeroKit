@@ -15,6 +15,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
@@ -39,7 +40,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.ToolRegistry
-import com.example.ui.theme.AeroDot
 import com.example.ui.theme.AeroMono
 import com.example.ui.theme.AeroSans
 import com.example.ui.theme.AeroTheme
@@ -496,27 +496,6 @@ fun AeroEmptyState(
 }
 
 @Composable
-fun ToolScreenHeader(
-    title: String,
-    subtitle: String?,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-    toolId: String? = null,
-    isFavorite: Boolean? = null,
-    onToggleFavorite: (() -> Unit)? = null,
-) {
-    StandardToolHeader(
-        title = title,
-        onBack = onBack,
-        modifier = modifier,
-        toolId = toolId,
-        subtitle = subtitle,
-        isFavorite = isFavorite,
-        onToggleFavorite = onToggleFavorite,
-    )
-}
-
-@Composable
 fun CopyButton(
     text: String,
     onCopy: (String) -> Unit,
@@ -591,6 +570,7 @@ fun AeroTextField(
     singleLine: Boolean = true,
     minLines: Int = 1,
     mono: Boolean = false,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
 ) {
     val c = AeroTheme.colors
     Column(modifier = modifier) {
@@ -610,6 +590,7 @@ fun AeroTextField(
             placeholder = { Text(placeholder, color = c.muted, fontFamily = if (mono) AeroMono else AeroSans, fontSize = 13.5.sp) },
             singleLine = singleLine,
             minLines = minLines,
+            keyboardOptions = keyboardOptions,
             textStyle = TextStyle(
                 color = c.ink,
                 fontFamily = if (mono) AeroMono else AeroSans,

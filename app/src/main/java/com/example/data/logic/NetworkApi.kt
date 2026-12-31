@@ -339,27 +339,53 @@ object NetworkApi {
             }
         }
 
+    fun sameBaseLanguage(a: String?, b: String?): Boolean {
+        if (a.isNullOrBlank() || b.isNullOrBlank()) return false
+        if (a.equals("auto", ignoreCase = true) || b.equals("auto", ignoreCase = true)) return false
+        val baseA = a.trim().lowercase().substringBefore('-').substringBefore('_')
+        val baseB = b.trim().lowercase().substringBefore('-').substringBefore('_')
+        return baseA.isNotEmpty() && baseA == baseB
+    }
+
     fun chunkTextForTranslation(text: String, maxUtf8Bytes: Int = MAX_TRANSLATE_CHUNK_BYTES): List<String> {
-        val trimmed = text.trim()
-        if (trimmed.isEmpty()) return emptyList()
-        if (trimmed.toByteArray(Charsets.UTF_8).size <= maxUtf8Bytes) return listOf(trimmed)
+        val normalized = text.replace("\r\n", "\n").replace('\r', '\n').trim()
+        if (normalized.isEmpty()) return emptyList()
+        if (normalized.toByteArray(Charsets.UTF_8).size <= maxUtf8Bytes) return listOf(normalized)
 
         val chunks = mutableListOf<String>()
-        val paragraphs = trimmed.split('\n')
+        val lines = normalized.split('\n')
         val current = StringBuilder()
 
         fun flushCurrent() {
-            val s = current.toString().trim()
-            if (s.isNotEmpty()) chunks.add(s)
-            current.setLength(0)
+            if (current.isNotEmpty()) {
+                chunks.add(current.toString())
+                current.setLength(0)
+            }
         }
 
-        for (para in paragraphs) {
-            if (para.isBlank()) {
+        for (rawLine in lines) {
+            if (rawLine.isBlank()) {
                 flushCurrent()
+                chunks.add("")
                 continue
             }
-            val words = para.split(Regex("\\s+")).filter { it.isNotEmpty() }
+            val line = rawLine.trimEnd()
+            val lineBytes = line.toByteArray(Charsets.UTF_8).size
+            if (lineBytes <= maxUtf8Bytes) {
+                val candidate = if (current.isEmpty()) line else "${current}\n$line"
+                if (candidate.toByteArray(Charsets.UTF_8).size <= maxUtf8Bytes) {
+                    current.setLength(0)
+                    current.append(candidate)
+                } else {
+                    flushCurrent()
+                    current.append(line)
+                }
+                continue
+            }
+
+            // Single line exceeds budget: split by words while keeping everything under maxUtf8Bytes.
+            flushCurrent()
+            val words = line.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
             for (word in words) {
                 val wordBytes = word.toByteArray(Charsets.UTF_8).size
                 if (wordBytes > maxUtf8Bytes) {
@@ -444,15 +470,15 @@ object NetworkApi {
         sourceCode: String,
         targetCode: String,
     ): Result<TranslationResult> = withContext(Dispatchers.IO) {
-        val cleanText = text.trim()
+        val cleanText = text.replace("\r\n", "\n").replace('\r', '\n').trim()
         if (cleanText.isEmpty()) {
             return@withContext Result.failure(IllegalArgumentException("Enter text to translate."))
         }
         val src = if (sourceCode.isBlank()) "auto" else sourceCode
         val tgt = targetCode.ifBlank { "en" }
-        if (src != "auto" && src.equals(tgt, ignoreCase = true)) {
+        if (sameBaseLanguage(src, tgt)) {
             return@withContext Result.success(
-                TranslationResult(translatedText = cleanText, detectedSourceCode = tgt, providerName = "Local"),
+                TranslationResult(translatedText = cleanText, detectedSourceCode = tgt, providerName = ""),
             )
         }
 
@@ -466,7 +492,12 @@ object NetworkApi {
             if (resp.code !in 200..299) {
                 throw IllegalStateException("HTTP ${resp.code}")
             }
-            parseGoogleTranslateResponse(resp.body).getOrThrow()
+            val parsed = parseGoogleTranslateResponse(resp.body).getOrThrow()
+            if (sameBaseLanguage(parsed.detectedSourceCode, tgt)) {
+                parsed.copy(translatedText = cleanText)
+            } else {
+                parsed
+            }
         }
         if (primaryResult.isSuccess) {
             return@withContext primaryResult
@@ -482,28 +513,46 @@ object NetworkApi {
         try {
             for (chunk in chunks) {
                 currentCoroutineContext().ensureActive()
+                if (chunk.isEmpty()) {
+                    translatedParts.add("")
+                    continue
+                }
                 val encQ = URLEncoder.encode(chunk, "UTF-8")
                 val encPair = URLEncoder.encode("$src|$tgt", "UTF-8")
                 val url = "https://api.mymemory.translated.net/get?q=$encQ&langpair=$encPair"
                 val resp = HttpUtils.getText(urlStr = url, connectTimeoutMs = 7000, readTimeoutMs = 9000)
+                if (resp.code == 403 && resp.body.contains("DISTINCT LANGUAGES", ignoreCase = true)) {
+                    return@withContext Result.success(
+                        TranslationResult(translatedText = cleanText, detectedSourceCode = src, providerName = ""),
+                    )
+                }
                 if (resp.code !in 200..299) {
                     return@withContext Result.failure(
                         IllegalStateException("Translation service returned HTTP ${resp.code}"),
                     )
                 }
-                val parsed = parseMyMemoryResponse(resp.body).getOrElse {
-                    return@withContext Result.failure(it)
+                val parsed = parseMyMemoryResponse(resp.body).getOrElse { err ->
+                    if (err.message?.contains("DISTINCT LANGUAGES", ignoreCase = true) == true) {
+                        return@withContext Result.success(
+                            TranslationResult(translatedText = cleanText, detectedSourceCode = src, providerName = ""),
+                        )
+                    }
+                    return@withContext Result.failure(err)
                 }
-                if (detected == null && !parsed.detectedSourceCode.isNullOrBlank()) {
-                    detected = parsed.detectedSourceCode
+                if (sameBaseLanguage(parsed.detectedSourceCode, tgt)) {
+                    translatedParts.add(chunk)
+                } else {
+                    if (detected == null && !parsed.detectedSourceCode.isNullOrBlank()) {
+                        detected = parsed.detectedSourceCode
+                    }
+                    translatedParts.add(parsed.translatedText)
                 }
-                translatedParts.add(parsed.translatedText)
             }
             Result.success(
                 TranslationResult(
                     translatedText = translatedParts.joinToString("\n"),
                     detectedSourceCode = detected,
-                    providerName = "MyMemory",
+                    providerName = "",
                 ),
             )
         } catch (e: CancellationException) {

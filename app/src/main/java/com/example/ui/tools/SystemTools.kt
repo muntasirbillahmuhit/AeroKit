@@ -17,9 +17,7 @@ import android.os.StatFs
 import android.view.Display
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.HorizontalDivider
@@ -42,11 +40,9 @@ import com.example.ui.theme.AeroMono
 import com.example.ui.theme.AeroSans
 import com.example.ui.theme.AeroTheme
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 import java.util.TimeZone
-import java.util.UUID
 
 @Composable
 fun DeviceInfoTool(vm: AeroViewModel) {
@@ -78,14 +74,11 @@ fun DeviceInfoTool(vm: AeroViewModel) {
         )
     }
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    ) {
-        ToolScreenHeader(
-            tool.name, tool.shortSubtitle, { vm.goBack() },
+    StandardToolScreen(horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
+        StandardToolHeader(
+            title = tool.name, subtitle = tool.shortSubtitle, onBack = { vm.goBack() },
             toolId = tool.id,
-            isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) },
+            isFavorite = tool.id in favs,
         )
         AeroCard(contentPadding = PaddingValues(0.dp)) {
             rows.forEachIndexed { idx, (k, v) ->
@@ -140,11 +133,8 @@ fun BatteryMonitorTool(vm: AeroViewModel) {
         onDispose { runCatching { ctx.unregisterReceiver(receiver) } }
     }
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+    StandardToolScreen(horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
+        StandardToolHeader(title = tool.name, subtitle = tool.shortSubtitle, onBack = { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs)
 
         AeroCard {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
@@ -207,11 +197,8 @@ fun StorageAnalyzerTool(vm: AeroViewModel) {
         dupTodos = dt
     }
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+    StandardToolScreen(horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
+        StandardToolHeader(title = tool.name, subtitle = tool.shortSubtitle, onBack = { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs)
 
         AeroCard {
             AeroSectionHeader("Device Storage", count = "${(usedFrac * 100).toInt()}% used")
@@ -274,11 +261,8 @@ fun SensorTesterTool(vm: AeroViewModel) {
         onDispose { sm.unregisterListener(listener) }
     }
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    ) {
-        ToolScreenHeader(tool.name, "${sensors.size} sensors detected", { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+    StandardToolScreen(horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
+        StandardToolHeader(title = tool.name, subtitle = "${sensors.size} sensors detected", onBack = { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs)
 
         AeroCard(contentPadding = PaddingValues(0.dp)) {
             sensors.forEachIndexed { idx, s ->

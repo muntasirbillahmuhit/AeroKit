@@ -148,6 +148,7 @@ private fun ToolRouter(vm: AeroViewModel, toolId: String, initialTab: String?) {
         "scientific_calculator" -> ScientificCalculatorTool(vm)
         "percentage_calculator" -> PercentageCalculatorTool(vm)
         "age_calculator" -> AgeCalculatorTool(vm)
+        "bmi_calculator" -> BmiCalculatorTool(vm)
 
         // Converters
         "length_converter", "weight_converter", "temperature_converter", "currency_converter" ->
@@ -190,6 +191,8 @@ private fun ToolRouter(vm: AeroViewModel, toolId: String, initialTab: String?) {
         "countdown_timer" -> CountdownTimerTool(vm)
         "calendar" -> CalendarTool(vm)
         "daily_tasks" -> DailyTasksTool(vm)
+        "voice_recorder" -> VoiceRecorderTool(vm)
+        "timezone_converter" -> TimeZoneConverterTool(vm)
 
         // Sensors
         "compass" -> CompassTool(vm)

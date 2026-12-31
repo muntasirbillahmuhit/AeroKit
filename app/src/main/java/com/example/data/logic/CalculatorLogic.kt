@@ -213,4 +213,39 @@ object CalculatorLogic {
         val daysUntil = floor((nextBday.timeInMillis - now.timeInMillis) / 86_400_000.0).toLong().coerceAtLeast(0L)
         return AgeBreakdown(years, months, days, totalDays, daysUntil)
     }
+
+    enum class BmiCategory(val label: String, val rangeText: String) {
+        UNDERWEIGHT("Underweight", "Below 18.5"),
+        NORMAL("Normal weight", "18.5 – 24.9"),
+        OVERWEIGHT("Overweight", "25.0 – 29.9"),
+        OBESE_CLASS_I("Obesity (Class I)", "30.0 – 34.9"),
+        OBESE_CLASS_II("Obesity (Class II)", "35.0 – 39.9"),
+        OBESE_CLASS_III("Obesity (Class III)", "40.0 and above"),
+    }
+
+    data class BmiResult(
+        val bmi: Double,
+        val category: BmiCategory,
+    )
+
+    /**
+     * Adult WHO BMI calculation: kg / m².
+     * Gender does not change the result.
+     */
+    fun calculateBmi(heightCm: Double, weightKg: Double): BmiResult? {
+        if (!heightCm.isFinite() || !weightKg.isFinite()) return null
+        if (heightCm <= 0.0 || weightKg <= 0.0) return null
+        val heightM = heightCm / 100.0
+        val bmi = weightKg / (heightM * heightM)
+        if (!bmi.isFinite() || bmi <= 0.0) return null
+        val category = when {
+            bmi < 18.5 -> BmiCategory.UNDERWEIGHT
+            bmi < 25.0 -> BmiCategory.NORMAL
+            bmi < 30.0 -> BmiCategory.OVERWEIGHT
+            bmi < 35.0 -> BmiCategory.OBESE_CLASS_I
+            bmi < 40.0 -> BmiCategory.OBESE_CLASS_II
+            else -> BmiCategory.OBESE_CLASS_III
+        }
+        return BmiResult(bmi = bmi, category = category)
+    }
 }

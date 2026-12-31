@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -27,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.AeroDot
 import com.example.ui.theme.AeroMono
+import com.example.ui.theme.AeroSans
 import com.example.ui.theme.AeroTheme
 
 /**
@@ -41,7 +43,6 @@ fun StandardToolHeader(
     toolId: String? = null,
     subtitle: String? = null,
     isFavorite: Boolean? = null,
-    onToggleFavorite: (() -> Unit)? = null,
     bottomSpacing: Dp = 14.dp,
 ) {
     val c = AeroTheme.colors
@@ -142,5 +143,41 @@ fun StandardToolScreen(
                 .padding(horizontal = horizontalPadding, vertical = verticalPadding),
             content = content,
         )
+    }
+}
+
+/**
+ * Shared neutral informational banner used by utility tools (e.g., Root Checker, Location Detector).
+ */
+@Composable
+fun ToolInfoBanner(
+    text: String,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+) {
+    val c = AeroTheme.colors
+    AeroCard(modifier = modifier, contentPadding = PaddingValues(14.dp)) {
+        Row(
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = c.muted,
+                modifier = Modifier
+                    .padding(top = 1.dp)
+                    .size(18.dp),
+            )
+            Text(
+                text = text,
+                color = c.muted,
+                fontFamily = AeroSans,
+                fontSize = 12.5.sp,
+                lineHeight = 18.sp,
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }

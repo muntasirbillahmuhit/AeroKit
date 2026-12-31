@@ -51,11 +51,12 @@ object ToolRegistry {
     )
 
     val TOOLS: List<AeroToolItem> = listOf(
-        // CALCULATORS (4)
+        // CALCULATORS (5)
         AeroToolItem("basic_calculator", "Basic Calculator", "Fast everyday arithmetic with clear expression display.", CATEGORY_CALCULATOR, "Everyday math", listOf("math", "arithmetic", "add", "subtract", "multiply", "divide")),
         AeroToolItem("scientific_calculator", "Scientific Calculator", "Advanced AeroSci scientific, matrix, vector, and trigonometric calculator.", CATEGORY_CALCULATOR, "AeroSci engine", listOf("trig", "matrix", "vector", "sin", "cos", "log", "equation", "aerosci")),
         AeroToolItem("percentage_calculator", "Percentage Calculator", "Compute percentages, percentage change, and discounts.", CATEGORY_CALCULATOR, "Ratios & discounts", listOf("percent", "%", "discount", "markup", "tip", "ratio", "margin")),
         AeroToolItem("age_calculator", "Age Calculator", "Calculate exact age in years, months, days, and next birthday.", CATEGORY_CALCULATOR, "Date of birth", listOf("birthday", "dob", "birth date", "years", "anniversary")),
+        AeroToolItem("bmi_calculator", "BMI Calculator", "Calculate Body Mass Index using height and weight with WHO adult categories.", CATEGORY_CALCULATOR, "Body mass index", listOf("bmi", "body mass", "weight", "height", "health", "who", "obesity")),
 
         // CONVERTERS (4)
         AeroToolItem("length_converter", "Length Converter", "Convert meters, kilometers, miles, feet, inches, and more.", CATEGORY_CONVERTER, "Metric & imperial", listOf("distance", "meter", "km", "mile", "feet", "inch", "cm", "mm", "yard", "unit"), "length"),
@@ -63,7 +64,7 @@ object ToolRegistry {
         AeroToolItem("temperature_converter", "Temperature Converter", "Convert Celsius, Fahrenheit, and Kelvin instantaneously.", CATEGORY_CONVERTER, "°C, °F & K", listOf("celsius", "fahrenheit", "kelvin", "temp", "heat", "unit"), "temperature"),
         AeroToolItem("currency_converter", "Currency Converter", "Convert 25 global currencies using live market exchange rates.", CATEGORY_CONVERTER, "Live exchange", listOf("fx", "forex", "exchange rate", "usd", "eur", "gbp", "bdt", "money", "dollar"), "currency"),
 
-        // TEXT TOOLS (4)
+        // TEXT TOOLS (8)
         AeroToolItem("word_counter", "Word Counter", "Count words, characters, sentences, lines, and reading time.", CATEGORY_TEXT, "Words & chars", listOf("character", "char", "sentence", "paragraph", "reading time", "word count", "essay")),
         AeroToolItem("case_converter", "Case Converter", "Switch between UPPER, lower, Title, camelCase, and snake_case.", CATEGORY_TEXT, "Letter case", listOf("uppercase", "lowercase", "title case", "camelcase", "snake_case", "capitalize")),
         AeroToolItem("text_cleaner", "Text Cleaner", "Trim extra spaces, strip blank lines, deduplicate, and sort lines.", CATEGORY_TEXT, "Clean & sort", listOf("trim", "whitespace", "deduplicate", "remove duplicates", "sort lines", "strip blanks")),
@@ -93,15 +94,17 @@ object ToolRegistry {
         AeroToolItem("ip_info", "IP Information", "Inspect public IPv4/IPv6, ASN, ISP, timezone, and geolocation.", CATEGORY_NETWORK, "Public IP & ASN", listOf("public ip", "local ip", "geolocation", "asn", "isp", "address")),
         AeroToolItem("network_report", "Network Report", "Generate and export consolidated network diagnostics with privacy controls.", CATEGORY_NETWORK, "Export diagnostics", listOf("diagnostics", "share report", "summary")),
 
-        // PRODUCTIVITY (6)
+        // PRODUCTIVITY (8)
         AeroToolItem("clock", "World Clock", "View live local time alongside global city time zones.", CATEGORY_PRODUCTIVITY, "World time", listOf("timezone", "time zone", "utc", "gmt", "cities", "world time")),
         AeroToolItem("weather", "Weather", "Check live temperature, wind speed, and humidity forecasts via Open-Meteo.", CATEGORY_PRODUCTIVITY, "Live forecast", listOf("forecast", "rain", "humidity", "wind", "climate")),
         AeroToolItem("stopwatch", "Precision Stopwatch", "Millisecond precision stopwatch with lap splits, best/worst analytics, and export.", CATEGORY_PRODUCTIVITY, "Lap splits & timing", listOf("lap", "chronograph", "elapsed", "split timer")),
         AeroToolItem("countdown_timer", "Countdown Timer", "Custom H:M:S countdown timer with progress dial, presets, and audio chime.", CATEGORY_PRODUCTIVITY, "Alarms & presets", listOf("alarm", "hourglass", "countdown", "alert")),
         AeroToolItem("calendar", "Calendar", "Browse months and inspect dates, weekdays, and week numbers.", CATEGORY_PRODUCTIVITY, "Month view", listOf("dates", "month", "week number", "schedule", "day")),
         AeroToolItem("daily_tasks", "Daily Tasks", "Manage checklists and track completed daily tasks.", CATEGORY_PRODUCTIVITY, "Daily checklist", listOf("todo", "to-do", "checklist", "tasks", "reminder")),
+        AeroToolItem("voice_recorder", "Voice Recorder", "Record, play back, rename, share, and manage local M4A audio recordings.", CATEGORY_PRODUCTIVITY, "M4A audio recorder", listOf("audio", "mic", "microphone", "record", "voice memo", "m4a", "aac", "sound")),
+        AeroToolItem("timezone_converter", "Time Zone Converter", "Convert dates and times across global IANA time zones with daylight saving support.", CATEGORY_PRODUCTIVITY, "Global time zones", listOf("time zone", "timezone", "dst", "daylight saving", "dhaka", "utc", "gmt", "convert time")),
 
-        // SENSORS (7)
+        // SENSORS (9)
         AeroToolItem("compass", "Digital Compass", "Measure magnetic heading and target bearing lock via orientation sensors.", CATEGORY_SENSORS, "Heading & bearing", listOf("north", "bearing", "azimuth", "heading", "orientation")),
         AeroToolItem("bubble_level", "Bubble Level", "Measure dual-axis pitch, roll, and surface tilt using motion sensors.", CATEGORY_SENSORS, "Pitch, roll & tilt", listOf("spirit level", "inclinometer", "tilt", "pitch", "roll", "angle", "slope")),
         AeroToolItem("sound_meter", "Sound Meter", "Measure real-time ambient noise levels in approximate decibels (dB) via microphone.", CATEGORY_SENSORS, "Decibel (dB) meter", listOf("decibel", "db", "noise", "spl", "microphone", "loudness")),
@@ -122,7 +125,7 @@ object ToolRegistry {
         AeroToolItem("base64_encoder", "Base64 Encoder", "Encode and decode UTF-8 text and URL-safe Base64 strings.", CATEGORY_DEVELOPER, "Encode & decode", listOf("b64", "encode", "decode", "utf-8", "url safe")),
         AeroToolItem("haptic_tester", "Vibration Meter", "Measure device acceleration on an analog gauge and test vibration patterns.", CATEGORY_DEVELOPER, "Accelerometer gauge", listOf("vibration", "accelerometer", "tremor", "seismic", "shake")),
 
-        // DEVICE & SYSTEM (5)
+        // DEVICE & SYSTEM (7)
         AeroToolItem("device_info", "Device Information", "Inspect Android OS, model, CPU cores, memory, and display metrics.", CATEGORY_SYSTEM, "Hardware, OS & display", listOf("specs", "cpu", "ram", "model", "android", "hardware")),
         AeroToolItem("battery_monitor", "Battery Monitor", "Monitor battery level, charging state, voltage, temperature, and health.", CATEGORY_SYSTEM, "Power & charging", listOf("charging", "battery", "level", "power")),
         AeroToolItem("storage_analyzer", "Storage Analyzer", "Analyze device storage capacity and AeroKit local data breakdown.", CATEGORY_SYSTEM, "Capacity & composition", listOf("disk space", "free space", "quota", "storage", "files")),

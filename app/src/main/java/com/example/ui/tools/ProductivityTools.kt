@@ -2,7 +2,6 @@ package com.example.ui.tools
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -62,11 +61,8 @@ fun WorldClockTool(vm: AeroViewModel) {
     val localTime = remember(nowDate) { localTimeFmt.format(nowDate) }
     val localDate = remember(nowDate) { localDateFmt.format(nowDate) }
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+    StandardToolScreen(horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
+        StandardToolHeader(title = tool.name, subtitle = tool.shortSubtitle, onBack = { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs)
 
         AeroCard {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
@@ -134,14 +130,11 @@ fun WeatherTool(vm: AeroViewModel) {
 
     LaunchedEffect(Unit) { load(activeCity) }
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    ) {
-        ToolScreenHeader(
-            tool.name, "Open-Meteo", { vm.goBack() },
+    StandardToolScreen(horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
+        StandardToolHeader(
+            title = tool.name, subtitle = "Open-Meteo", onBack = { vm.goBack() },
             toolId = tool.id,
-            isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) },
+            isFavorite = tool.id in favs,
         )
 
         AeroCard {
@@ -246,14 +239,11 @@ fun StopwatchTool(vm: AeroViewModel) {
     val favs by vm.favoriteIds.collectAsStateWithLifecycle()
     val sw by vm.stopwatch.collectAsStateWithLifecycle()
 
-    Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        ToolScreenHeader(
-            tool.name, tool.shortSubtitle, { vm.goBack() },
+    StandardToolScreen(scrollable = false, horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
+        StandardToolHeader(
+            title = tool.name, subtitle = tool.shortSubtitle, onBack = { vm.goBack() },
             toolId = tool.id,
-            isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) },
+            isFavorite = tool.id in favs,
         )
 
         AeroCard {
@@ -321,11 +311,8 @@ fun CountdownTimerTool(vm: AeroViewModel) {
 
     val progress = if (cd.configuredMs > 0) (cd.remainingMs.toFloat() / cd.configuredMs.toFloat()).coerceIn(0f, 1f) else 0f
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    ) {
-        ToolScreenHeader(tool.name, cd.tag, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+    StandardToolScreen(horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
+        StandardToolHeader(title = tool.name, subtitle = cd.tag, onBack = { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs)
 
         AeroCard {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
@@ -394,11 +381,8 @@ fun CalendarTool(vm: AeroViewModel) {
     var selectedDay by remember { mutableIntStateOf(java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH)) }
     val snap = remember(offset, selectedDay) { ProductivityLogic.buildCalendarMonth(offset, selectedDay) }
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+    StandardToolScreen(horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
+        StandardToolHeader(title = tool.name, subtitle = tool.shortSubtitle, onBack = { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs)
 
         AeroCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
@@ -470,11 +454,8 @@ fun DailyTasksTool(vm: AeroViewModel) {
 
     val doneCount = todos.count { it.isDone }
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    ) {
-        ToolScreenHeader(tool.name, "$doneCount/${todos.size} completed", { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+    StandardToolScreen(horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
+        StandardToolHeader(title = tool.name, subtitle = "$doneCount/${todos.size} completed", onBack = { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs)
 
         AeroCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

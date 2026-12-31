@@ -155,15 +155,19 @@ object TranslatorEngine {
         sourceCode: String,
         targetCode: String,
     ): Result<TranslationResult> = withContext(Dispatchers.IO) {
-        val cleanText = text.trim()
+        val cleanText = text.replace("\r\n", "\n").replace('\r', '\n').trim()
         if (cleanText.isEmpty()) {
             return@withContext Result.failure(IllegalArgumentException(GENERIC_ERROR))
         }
         val tgt = targetCode.ifBlank { "en" }
+        if (NetworkApi.sameBaseLanguage(sourceCode, tgt)) {
+            return@withContext Result.success(
+                TranslationResult(translatedText = cleanText, detectedSourceCode = tgt, providerName = ""),
+            )
+        }
         val online = isConnected(context)
 
         if (online) {
-            // If auto-detecting, also run on-device ID as backup for MyMemory fallback.
             val resolvedSrc = if (sourceCode == "auto" || sourceCode.isBlank()) {
                 "auto"
             } else {
@@ -174,6 +178,15 @@ object TranslatorEngine {
             if (onlineResult.isFailure && resolvedSrc == "auto") {
                 val identified = identifyLanguageCode(cleanText)
                 if (!identified.isNullOrBlank()) {
+                    if (NetworkApi.sameBaseLanguage(identified, tgt)) {
+                        return@withContext Result.success(
+                            TranslationResult(
+                                translatedText = cleanText,
+                                detectedSourceCode = identified,
+                                providerName = "",
+                            ),
+                        )
+                    }
                     onlineResult = NetworkApi.translateText(cleanText, identified, tgt)
                 }
             }

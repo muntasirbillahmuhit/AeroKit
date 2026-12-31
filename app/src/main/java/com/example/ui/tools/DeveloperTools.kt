@@ -1,5 +1,7 @@
 package com.example.ui.tools
 
+import com.example.data.AeroMimeTypes
+
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -19,7 +21,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.HorizontalDivider
@@ -47,7 +48,6 @@ import com.example.data.logic.PasswordConfig
 import com.example.state.AeroViewModel
 import com.example.ui.components.*
 import com.example.ui.theme.AeroMono
-import com.example.ui.theme.AeroSans
 import com.example.ui.theme.AeroTheme
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.MultiFormatReader
@@ -75,11 +75,8 @@ fun JsonFormatterTool(vm: AeroViewModel) {
 
     val (output, error) = remember(input, indent, minified) { DeveloperLogic.formatJson(input, indent, minified) }
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+    StandardToolScreen(horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
+        StandardToolHeader(title = tool.name, subtitle = tool.shortSubtitle, onBack = { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs)
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AeroChip("2 Spaces", !minified && indent == 2, { minified = false; indent = 2 })
@@ -141,7 +138,7 @@ fun QrGeneratorTool(vm: AeroViewModel) {
         else withContext(Dispatchers.Default) { DeveloperLogic.renderBarcodeBitmap(spec, payload) }
     }
 
-    val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+    val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(AeroMimeTypes.PNG)) { uri ->
         val bmp = rendered?.getOrNull() ?: return@rememberLauncherForActivityResult
         uri ?: return@rememberLauncherForActivityResult
         scope.launch {
@@ -155,11 +152,8 @@ fun QrGeneratorTool(vm: AeroViewModel) {
         }
     }
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+    StandardToolScreen(horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
+        StandardToolHeader(title = tool.name, subtitle = tool.shortSubtitle, onBack = { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs)
 
         AeroCard {
             AeroTextField(value = payload, onValueChange = { payload = it }, label = "QR Code Content", placeholder = spec.hint, singleLine = false, minLines = 3, mono = true)
@@ -242,11 +236,8 @@ fun QrScannerTool(vm: AeroViewModel) {
         }
     }
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+    StandardToolScreen(horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
+        StandardToolHeader(title = tool.name, subtitle = tool.shortSubtitle, onBack = { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs)
 
         AeroCard {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -368,11 +359,8 @@ fun PasswordGeneratorTool(vm: AeroViewModel) {
         vm.haptic(8L)
     }
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+    StandardToolScreen(horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
+        StandardToolHeader(title = tool.name, subtitle = tool.shortSubtitle, onBack = { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs)
 
         AeroCard {
             Text(password, color = c.ink, fontFamily = AeroMono, fontWeight = FontWeight.Bold, fontSize = 19.sp)
@@ -425,11 +413,8 @@ fun UuidGeneratorTool(vm: AeroViewModel) {
     var noHyphen by remember { mutableStateOf(false) }
     var output by remember { mutableStateOf(DeveloperLogic.generateUuids(5, false, false)) }
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+    StandardToolScreen(horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
+        StandardToolHeader(title = tool.name, subtitle = tool.shortSubtitle, onBack = { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs)
         AeroCard {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(1, 5, 10, 25).forEach { n -> AeroChip("$n", count == n, { count = n; output = DeveloperLogic.generateUuids(n, upper, noHyphen) }) }
@@ -459,11 +444,8 @@ fun TimestampConverterTool(vm: AeroViewModel) {
     var input by remember { mutableStateOf((System.currentTimeMillis() / 1000L).toString()) }
     val out = remember(input) { DeveloperLogic.parseEpochTimestamp(input) }
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+    StandardToolScreen(horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
+        StandardToolHeader(title = tool.name, subtitle = tool.shortSubtitle, onBack = { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs)
         AeroCard {
             AeroTextField(value = input, onValueChange = { input = it }, label = "Unix Epoch (sec or ms)", mono = true)
             Spacer(Modifier.height(10.dp))
@@ -503,11 +485,8 @@ fun Base64EncoderTool(vm: AeroViewModel) {
     var input by remember { mutableStateOf("") }
     val (output, error) = remember(input, decodeMode, urlSafe) { DeveloperLogic.transformBase64(input, decodeMode, urlSafe) }
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+    StandardToolScreen(horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
+        StandardToolHeader(title = tool.name, subtitle = tool.shortSubtitle, onBack = { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AeroChip("Encode", !decodeMode, { decodeMode = false })
             AeroChip("Decode", decodeMode, { decodeMode = true })

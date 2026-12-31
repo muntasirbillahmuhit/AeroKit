@@ -157,6 +157,25 @@ class NewToolsLogicTest {
     }
 
     @Test
+    fun translator_preservesLineBreaksAndBlankLinesWhenChunking() {
+        val multi = "First line\n\nSecond line\nThird line\n\nFourth paragraph"
+        val chunks = NetworkApi.chunkTextForTranslation(multi, maxUtf8Bytes = 16)
+        assertEquals(multi, chunks.joinToString("\n"))
+        assertTrue(chunks.all { it.toByteArray(Charsets.UTF_8).size <= 16 })
+        assertTrue(chunks.contains(""))
+    }
+
+    @Test
+    fun translator_sameBaseLanguageHandlesRegionsAndAuto() {
+        assertTrue(NetworkApi.sameBaseLanguage("en", "en"))
+        assertTrue(NetworkApi.sameBaseLanguage("en-US", "en"))
+        assertTrue(NetworkApi.sameBaseLanguage("bn_BD", "bn-IN"))
+        assertEquals(false, NetworkApi.sameBaseLanguage("auto", "en"))
+        assertEquals(false, NetworkApi.sameBaseLanguage("en", "bn"))
+        assertEquals(false, NetworkApi.sameBaseLanguage(null, "en"))
+    }
+
+    @Test
     fun translator_languageNameMappingWorks() {
         assertEquals("English", NetworkApi.languageNameForCode("en"))
         assertEquals("Bengali", NetworkApi.languageNameForCode("bn-BD"))

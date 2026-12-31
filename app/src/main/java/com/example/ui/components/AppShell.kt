@@ -74,7 +74,7 @@ fun AppShell(
         else -> null
     }
     val activeCatId = (view as? AppView.Category)?.categoryId
-    val isFullScreen = view is AppView.Tool
+    val isFullScreen = view is AppView.Tool || view is AppView.Category
 
     BoxWithConstraints(
         modifier = Modifier

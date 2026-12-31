@@ -97,6 +97,10 @@ fun ImageUploadArea(
     modifier: Modifier = Modifier,
     title: String = "Tap to select an image",
     minHeight: Dp = ImageToolDefaults.UploadMinHeight,
+    icon: ImageVector = Icons.Outlined.AddPhotoAlternate,
+    iconContentDescription: String = "Select image from gallery",
+    loadingText: String = "Loading image…",
+    testTag: String = "image_upload_area",
 ) {
     val c = AeroTheme.colors
     val shape = RoundedCornerShape(ImageToolDefaults.CardRadius)
@@ -115,7 +119,7 @@ fun ImageUploadArea(
                 enabled = !isLoading,
                 onClick = onClick,
             )
-            .testTag("image_upload_area"),
+            .testTag(testTag),
     ) {
         Canvas(modifier = Modifier.matchParentSize()) {
             drawRoundRect(
@@ -147,15 +151,15 @@ fun ImageUploadArea(
                     )
                 } else {
                     Icon(
-                        imageVector = Icons.Outlined.AddPhotoAlternate,
-                        contentDescription = "Select image from gallery",
+                        imageVector = icon,
+                        contentDescription = iconContentDescription,
                         tint = c.accent,
                         modifier = Modifier.size(28.dp),
                     )
                 }
             }
             Text(
-                text = if (isLoading) "Loading image…" else title,
+                text = if (isLoading) loadingText else title,
                 color = c.ink,
                 fontFamily = AeroSans,
                 fontWeight = FontWeight.SemiBold,
@@ -174,23 +178,24 @@ fun ImageUploadArea(
 }
 
 /**
- * Compact selected-image metadata bar with accessible Replace and Remove actions.
+ * Compact selected-file metadata bar with accessible Replace/Add and Remove/Clear actions.
  */
 @Composable
-fun SelectedImageBar(
+fun SelectedFileBar(
     name: String,
-    width: Int,
-    height: Int,
-    fileSizeBytes: Long,
+    meta: String,
+    icon: ImageVector,
     onReplace: () -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
+    replaceIcon: ImageVector = Icons.Outlined.SwapHoriz,
+    removeIcon: ImageVector = Icons.Outlined.Close,
+    replaceContentDescription: String = "Replace file",
+    removeContentDescription: String = "Remove file",
+    replaceTag: String = "file_replace_button",
+    removeTag: String = "file_remove_button",
 ) {
     val c = AeroTheme.colors
-    val meta = buildString {
-        append("$width × $height px")
-        if (fileSizeBytes > 0L) append(" · ${formatBytes(fileSizeBytes)}")
-    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -207,7 +212,7 @@ fun SelectedImageBar(
                 .background(c.surface2),
         ) {
             Icon(
-                imageVector = Icons.Outlined.Image,
+                imageVector = icon,
                 contentDescription = null,
                 tint = c.accent,
                 modifier = Modifier.size(18.dp),
@@ -236,27 +241,58 @@ fun SelectedImageBar(
         }
         IconButton(
             onClick = onReplace,
-            modifier = Modifier.testTag("image_replace_button"),
+            modifier = Modifier.testTag(replaceTag),
         ) {
             Icon(
-                imageVector = Icons.Outlined.SwapHoriz,
-                contentDescription = "Replace image",
+                imageVector = replaceIcon,
+                contentDescription = replaceContentDescription,
                 tint = c.ink,
                 modifier = Modifier.size(20.dp),
             )
         }
         IconButton(
             onClick = onRemove,
-            modifier = Modifier.testTag("image_remove_button"),
+            modifier = Modifier.testTag(removeTag),
         ) {
             Icon(
-                imageVector = Icons.Outlined.Close,
-                contentDescription = "Remove image",
+                imageVector = removeIcon,
+                contentDescription = removeContentDescription,
                 tint = c.muted,
                 modifier = Modifier.size(20.dp),
             )
         }
     }
+}
+
+/**
+ * Compact selected-image metadata bar with accessible Replace and Remove actions.
+ */
+@Composable
+fun SelectedImageBar(
+    name: String,
+    width: Int,
+    height: Int,
+    fileSizeBytes: Long,
+    onReplace: () -> Unit,
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val meta = buildString {
+        append("$width × $height px")
+        if (fileSizeBytes > 0L) append(" · ${formatBytes(fileSizeBytes)}")
+    }
+    SelectedFileBar(
+        name = name,
+        meta = meta,
+        icon = Icons.Outlined.Image,
+        onReplace = onReplace,
+        onRemove = onRemove,
+        modifier = modifier,
+        replaceContentDescription = "Replace image",
+        removeContentDescription = "Remove image",
+        replaceTag = "image_replace_button",
+        removeTag = "image_remove_button",
+    )
 }
 
 /**

@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.data.AeroMimeTypes
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -180,7 +182,7 @@ fun SettingsSubScreen(vm: AeroViewModel, section: SettingsSection) {
         }
     }
 
-    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(AeroMimeTypes.JSON)) { uri ->
         if (uri != null) {
             scope.launch {
                 runCatching {
@@ -218,7 +220,7 @@ fun SettingsSubScreen(vm: AeroViewModel, section: SettingsSection) {
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
     ) {
-        ToolScreenHeader(title = section.title, subtitle = section.subtitle, onBack = { vm.goBack() })
+        StandardToolHeader(title = section.title, subtitle = section.subtitle, onBack = { vm.goBack() })
 
         when (section) {
             SettingsSection.APPEARANCE -> {
@@ -292,7 +294,7 @@ fun SettingsSubScreen(vm: AeroViewModel, section: SettingsSection) {
                             text = "Import Backup",
                             icon = Icons.Outlined.Upload,
                             variant = AeroButtonVariant.SECONDARY,
-                            onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) },
+                            onClick = { importLauncher.launch(arrayOf(AeroMimeTypes.JSON, AeroMimeTypes.ANY)) },
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -448,7 +450,7 @@ fun SettingsSubScreen(vm: AeroViewModel, section: SettingsSection) {
                         Spacer(Modifier.width(14.dp))
                         Column {
                             Text("AeroKit", color = c.ink, fontFamily = AeroDot, fontWeight = FontWeight.Bold, fontSize = 24.sp)
-                            Text("VERSION 1.0.0 · 53 UTILITIES", color = c.muted, fontFamily = AeroMono, fontSize = 10.5.sp, letterSpacing = 0.8.sp)
+                            Text("VERSION 1.0.0 · ${ToolRegistry.TOOLS.size} UTILITIES", color = c.muted, fontFamily = AeroMono, fontSize = 10.5.sp, letterSpacing = 0.8.sp)
                         }
                     }
                     Spacer(Modifier.height(14.dp))
