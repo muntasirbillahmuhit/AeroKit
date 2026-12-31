@@ -5,6 +5,17 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.runtime.Composable
@@ -16,12 +27,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.AppTab
 import com.example.data.AppView
+import com.example.data.NavDirection
 import com.example.data.stateKey
 import com.example.state.AeroViewModel
 import com.example.ui.components.AeroEmptyState
 import com.example.ui.components.AppShell
 import com.example.ui.screens.*
 import com.example.ui.theme.AeroKitTheme
+import com.example.ui.theme.AeroTheme
 import com.example.ui.tools.*
 
 class MainActivity : ComponentActivity() {
@@ -31,7 +44,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             val vm: AeroViewModel = viewModel()
             val prefs by vm.themePrefs.collectAsStateWithLifecycle()
-            AeroKitTheme(themeMode = prefs.themeMode) {
+            AeroKitTheme(
+                themeMode = prefs.themeMode,
+                reducedMotion = prefs.reducedMotion,
+            ) {
                 AeroApp(vm)
             }
         }
@@ -42,8 +58,12 @@ class MainActivity : ComponentActivity() {
 private fun AeroApp(vm: AeroViewModel) {
     val view by vm.view.collectAsStateWithLifecycle()
     val backStack by vm.backStack.collectAsStateWithLifecycle()
+    val navDirection by vm.navDirection.collectAsStateWithLifecycle()
+    val reducedMotion = AeroTheme.reducedMotion
     val saveableStateHolder = rememberSaveableStateHolder()
     val trackedNonTabKeys = remember { mutableSetOf<String>() }
+
+    val transition = updateTransition(targetState = view, label = "aero_nav_transition")
 
     val activeNonTabKeys = remember(view, backStack) {
         buildSet {
@@ -56,13 +76,16 @@ private fun AeroApp(vm: AeroViewModel) {
         }
     }
 
-    LaunchedEffect(activeNonTabKeys) {
-        val evicted = trackedNonTabKeys.filterNot { it in activeNonTabKeys }
-        evicted.forEach {
-            saveableStateHolder.removeState(it)
-            trackedNonTabKeys.remove(it)
+    // Evict popped non-tab keys only after the exit animation completes so exiting screens keep their state.
+    LaunchedEffect(transition.isRunning, activeNonTabKeys) {
+        if (!transition.isRunning) {
+            val evicted = trackedNonTabKeys.filterNot { it in activeNonTabKeys }
+            evicted.forEach {
+                saveableStateHolder.removeState(it)
+                trackedNonTabKeys.remove(it)
+            }
+            trackedNonTabKeys.addAll(activeNonTabKeys)
         }
-        trackedNonTabKeys.addAll(activeNonTabKeys)
     }
 
     BackHandler(enabled = backStack.isNotEmpty()) {
@@ -70,18 +93,48 @@ private fun AeroApp(vm: AeroViewModel) {
     }
 
     AppShell(vm = vm) {
-        saveableStateHolder.SaveableStateProvider(key = view.stateKey()) {
-            when (val v = view) {
-                is AppView.Tab -> when (v.tab) {
-                    AppTab.HOME -> HomeScreen(vm)
-                    AppTab.EXPLORE -> ExploreScreen(vm)
-                    AppTab.FAVORITES -> FavoritesScreen(vm)
-                    AppTab.HISTORY -> HistoryScreen(vm)
-                    AppTab.SETTINGS -> SettingsScreen(vm)
+        transition.AnimatedContent(
+            contentKey = { it.stateKey() },
+            transitionSpec = {
+                val spec = if (reducedMotion) {
+                    fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                } else {
+                    when (navDirection) {
+                        NavDirection.PUSH -> {
+                            (slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 5 } +
+                                fadeIn(tween(220))) togetherWith
+                                (slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 7 } +
+                                    fadeOut(tween(180)))
+                        }
+                        NavDirection.POP -> {
+                            (slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 7 } +
+                                fadeIn(tween(200))) togetherWith
+                                (slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 5 } +
+                                    fadeOut(tween(180)))
+                        }
+                        NavDirection.TAB -> {
+                            (fadeIn(tween(190, easing = FastOutSlowInEasing)) +
+                                scaleIn(initialScale = 0.985f, animationSpec = tween(210, easing = FastOutSlowInEasing))) togetherWith
+                                fadeOut(tween(130))
+                        }
+                    }
                 }
-                is AppView.Category -> CategoryToolsScreen(vm, v.categoryId)
-                is AppView.SettingsSub -> SettingsSubScreen(vm, v.section)
-                is AppView.Tool -> ToolRouter(vm, v.toolId, v.initialTab)
+                spec.using(SizeTransform(clip = false))
+            },
+        ) { target ->
+            saveableStateHolder.SaveableStateProvider(key = target.stateKey()) {
+                when (target) {
+                    is AppView.Tab -> when (target.tab) {
+                        AppTab.HOME -> HomeScreen(vm)
+                        AppTab.EXPLORE -> ExploreScreen(vm)
+                        AppTab.FAVORITES -> FavoritesScreen(vm)
+                        AppTab.HISTORY -> HistoryScreen(vm)
+                        AppTab.SETTINGS -> SettingsScreen(vm)
+                    }
+                    is AppView.Category -> CategoryToolsScreen(vm, target.categoryId)
+                    is AppView.SettingsSub -> SettingsSubScreen(vm, target.section)
+                    is AppView.Tool -> ToolRouter(vm, target.toolId, target.initialTab)
+                }
             }
         }
     }
@@ -160,6 +213,8 @@ private fun ToolRouter(vm: AeroViewModel, toolId: String, initialTab: String?) {
         "storage_analyzer" -> StorageAnalyzerTool(vm)
         "clear_cache" -> ClearCacheTool(vm)
         "sensor_tester" -> SensorTesterTool(vm)
+        "root_checker" -> RootCheckerTool(vm)
+        "location_detector" -> LocationDetectorTool(vm)
 
         else -> AeroEmptyState(
             icon = Icons.Outlined.Build,

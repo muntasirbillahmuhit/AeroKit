@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -48,6 +49,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -292,6 +294,7 @@ fun SoundMeterTool(vm: AeroViewModel) {
         mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
     }
     var listening by remember { mutableStateOf(false) }
+    var hasMeasured by remember { mutableStateOf(false) }
     var db by remember { mutableDoubleStateOf(0.0) }
     var peakDb by remember { mutableDoubleStateOf(0.0) }
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -318,6 +321,7 @@ fun SoundMeterTool(vm: AeroViewModel) {
                         val rms = sqrt(sum / read)
                         val calcDb = if (rms > 1.0) (20.0 * log10(rms / 32768.0) + 90.0).coerceIn(15.0, 120.0) else 20.0
                         db = calcDb
+                        hasMeasured = true
                         if (calcDb > peakDb) peakDb = calcDb
                     }
                     delay(100L)
@@ -329,38 +333,118 @@ fun SoundMeterTool(vm: AeroViewModel) {
         }
     }
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+    val gaugeSegments = listOf(c.muted, c.ok, c.warn, c.accent)
+    val gaugeProgress = if (hasMeasured) ((db - 15.0) / 105.0).toFloat().coerceIn(0f, 1f) else 0f
+    val (levelLabel, levelColor) = when {
+        !hasMeasured && listening -> "Starting microphone" to c.muted
+        !hasMeasured -> "Ready to measure" to c.muted
+        db < 40.0 -> (if (listening) "Quiet" else "Paused · Quiet") to c.muted
+        db < 65.0 -> (if (listening) "Moderate" else "Paused · Moderate") to c.ok
+        db < 85.0 -> (if (listening) "Loud" else "Paused · Loud") to c.warn
+        else -> (if (listening) "Very loud" else "Paused · Very loud") to c.accent
+    }
+    val readoutColor = when {
+        !hasMeasured -> c.muted
+        db >= 85.0 -> c.accent
+        else -> c.ink
+    }
 
-        AeroCard {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-                Text("${db.roundToInt()} dB", color = if (db > 80) c.accent else c.ink, fontFamily = AeroDot, fontWeight = FontWeight.Bold, fontSize = 54.sp)
-                Text("APPROXIMATE AMBIENT SPL", color = c.muted, fontFamily = AeroMono, fontSize = 10.5.sp)
+    StandardToolScreen(maxContentWidth = 560.dp, sectionSpacing = 14.dp) {
+        StandardToolHeader(
+            title = tool.name,
+            subtitle = tool.shortSubtitle,
+            onBack = { vm.goBack() },
+            toolId = tool.id,
+            isFavorite = tool.id in favs,
+            onToggleFavorite = { vm.toggleFavorite(tool.id) },
+            bottomSpacing = 0.dp,
+        )
+
+        AeroCard(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 22.dp)) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                AeroSemicircularGauge(
+                    progress = gaugeProgress,
+                    segmentColors = gaugeSegments,
+                    minLabel = "15 dB",
+                    maxLabel = "120 dB",
+                    isActive = hasMeasured,
+                    showNeedle = false,
+                    accessibilityLabel = if (hasMeasured) "Sound level ${db.roundToInt()} decibels, $levelLabel" else "Sound meter idle",
+                    centerContent = {
+                        AeroMeterReadout(
+                            valueText = if (hasMeasured) "${db.roundToInt()}" else "—",
+                            unitText = "dB",
+                            valueColor = readoutColor,
+                        )
+                    },
+                )
                 Spacer(Modifier.height(14.dp))
-                Box(modifier = Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)).background(c.surface2)) {
-                    val frac = ((db - 20.0) / 90.0).toFloat().coerceIn(0f, 1f)
-                    Box(modifier = Modifier.fillMaxWidth(frac).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(if (db > 80) c.accent else c.ok))
-                }
-                Spacer(Modifier.height(14.dp))
-                StatTile("Peak Level", "${peakDb.roundToInt()} dB", Modifier.fillMaxWidth())
-                Spacer(Modifier.height(14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AeroMeterConditionBadge(
+                    label = levelLabel,
+                    dotColor = if (listening && hasMeasured) levelColor else levelColor.copy(alpha = 0.65f),
+                )
+                Spacer(Modifier.height(22.dp))
+                AeroButton(
+                    text = if (listening) "Stop Recording" else "Start Recording",
+                    icon = if (listening) Icons.Outlined.MicOff else Icons.Outlined.Mic,
+                    variant = if (listening) AeroButtonVariant.ACCENT else AeroButtonVariant.PRIMARY,
+                    onClick = {
+                        if (listening) listening = false
+                        else if (hasPerm) listening = true
+                        else permLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("sound_meter_toggle_button"),
+                )
+            }
+        }
+
+        AeroCard(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column {
+                        Text(
+                            text = "PEAK LEVEL",
+                            color = c.muted,
+                            fontFamily = AeroMono,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 10.5.sp,
+                            letterSpacing = 0.9.sp,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = if (peakDb > 0.0) "${peakDb.roundToInt()} dB" else "—",
+                            color = if (peakDb >= 85.0) c.accent else c.ink,
+                            fontFamily = AeroDot,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 24.sp,
+                        )
+                    }
                     AeroButton(
-                        text = if (listening) "Stop Mic" else "Start Sound Meter",
-                        icon = if (listening) Icons.Outlined.MicOff else Icons.Outlined.Mic,
-                        variant = AeroButtonVariant.ACCENT,
-                        onClick = {
-                            if (listening) listening = false
-                            else if (hasPerm) listening = true
-                            else permLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                        },
-                        modifier = Modifier.weight(1f),
+                        text = "Reset Peak",
+                        variant = AeroButtonVariant.SECONDARY,
+                        compact = true,
+                        enabled = peakDb > 0.0,
+                        onClick = { peakDb = 0.0 },
+                        modifier = Modifier.testTag("sound_meter_reset_peak_button"),
                     )
-                    AeroButton("Reset Peak", variant = AeroButtonVariant.SECONDARY, onClick = { peakDb = 0.0 })
                 }
+                HorizontalDivider(thickness = 1.dp, color = c.divider)
+                Text(
+                    text = "Approximate ambient sound pressure level from the device microphone (uncalibrated).",
+                    color = c.muted,
+                    fontFamily = AeroSans,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                )
             }
         }
     }
@@ -375,10 +459,12 @@ fun LightMeterTool(vm: AeroViewModel) {
 
     var lux by remember { mutableStateOf<Float?>(null) }
     var peak by remember { mutableFloatStateOf(0f) }
+    var sensorAvailable by remember { mutableStateOf(true) }
 
     DisposableEffect(Unit) {
         val sm = ctx.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val sensor = sm.getDefaultSensor(Sensor.TYPE_LIGHT)
+        sensorAvailable = sensor != null
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
                 lux = event.values[0]
@@ -390,26 +476,131 @@ fun LightMeterTool(vm: AeroViewModel) {
         onDispose { sm.unregisterListener(listener) }
     }
 
+    val currentLux = lux
     val condition = when {
-        lux == null -> "Waiting for light sensor"
-        lux!! < 10f -> "Dark"
-        lux!! < 100f -> "Dim indoor"
-        lux!! < 500f -> "Office / room light"
-        lux!! < 10000f -> "Bright indoor / overcast"
+        !sensorAvailable -> "Light sensor unavailable"
+        currentLux == null -> "Waiting for light sensor"
+        currentLux < 10f -> "Dark"
+        currentLux < 100f -> "Dim indoor"
+        currentLux < 500f -> "Office / room light"
+        currentLux < 10000f -> "Bright indoor / overcast"
         else -> "Direct sunlight"
     }
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
-        AeroCard {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
-                Text(lux?.let { "${it.roundToInt()} lx" } ?: "—", color = c.ink, fontFamily = AeroDot, fontWeight = FontWeight.Bold, fontSize = 52.sp)
-                Text(condition.uppercase(), color = c.muted, fontFamily = AeroMono, fontSize = 11.5.sp)
+    // Perceptual piecewise mapping aligned with the 4 gauge segments
+    val gaugeProgress = when {
+        currentLux == null -> 0f
+        currentLux < 10f -> (currentLux / 10f).coerceIn(0f, 1f) * 0.25f
+        currentLux < 500f -> 0.25f + (((currentLux - 10f) / 490f).coerceIn(0f, 1f) * 0.25f)
+        currentLux < 10000f -> 0.50f + (((currentLux - 500f) / 9500f).coerceIn(0f, 1f) * 0.25f)
+        else -> 0.75f + (((currentLux - 10000f) / 90000f).coerceIn(0f, 1f) * 0.25f)
+    }
+
+    val gaugeSegments = listOf(c.muted, c.ok, c.warn, c.accent)
+    val conditionColor = when {
+        currentLux == null || currentLux < 10f -> c.muted
+        currentLux < 500f -> c.ok
+        currentLux < 10000f -> c.warn
+        else -> c.accent
+    }
+
+    StandardToolScreen(maxContentWidth = 560.dp, sectionSpacing = 14.dp) {
+        StandardToolHeader(
+            title = tool.name,
+            subtitle = tool.shortSubtitle,
+            onBack = { vm.goBack() },
+            toolId = tool.id,
+            isFavorite = tool.id in favs,
+            onToggleFavorite = { vm.toggleFavorite(tool.id) },
+            bottomSpacing = 0.dp,
+        )
+
+        AeroCard(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 22.dp)) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                AeroSemicircularGauge(
+                    progress = gaugeProgress,
+                    segmentColors = gaugeSegments,
+                    minLabel = "0 lx",
+                    maxLabel = "10k+ lx",
+                    isActive = currentLux != null,
+                    showNeedle = true,
+                    accessibilityLabel = if (currentLux != null) "Illuminance ${currentLux.roundToInt()} lux, $condition" else condition,
+                )
                 Spacer(Modifier.height(14.dp))
-                StatTile("Peak Illuminance", "${peak.roundToInt()} lx", Modifier.fillMaxWidth())
+                AeroMeterReadout(
+                    valueText = currentLux?.roundToInt()?.toString() ?: "—",
+                    unitText = "LUX",
+                    valueColor = if (currentLux == null) c.muted else c.ink,
+                )
+                Spacer(Modifier.height(12.dp))
+                AeroMeterConditionBadge(
+                    label = condition,
+                    dotColor = conditionColor,
+                )
+            }
+        }
+
+        AeroCard(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = "PEAK ILLUMINANCE",
+                        color = c.muted,
+                        fontFamily = AeroMono,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 10.5.sp,
+                        letterSpacing = 0.9.sp,
+                    )
+                    Text(
+                        text = if (peak > 0f) "${peak.roundToInt()} lx" else "—",
+                        color = c.ink,
+                        fontFamily = AeroDot,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp,
+                    )
+                }
+                HorizontalDivider(thickness = 1.dp, color = c.divider)
+                Text(
+                    text = "LIGHT LEVEL REFERENCE",
+                    color = c.muted,
+                    fontFamily = AeroMono,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 10.sp,
+                    letterSpacing = 0.9.sp,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    AeroReferenceRow(
+                        dotColor = c.muted,
+                        label = "Dark",
+                        range = "< 10 lux",
+                        highlighted = currentLux != null && currentLux < 10f,
+                    )
+                    AeroReferenceRow(
+                        dotColor = c.ok,
+                        label = "Dim / Office indoor",
+                        range = "10 – 499 lux",
+                        highlighted = currentLux != null && currentLux >= 10f && currentLux < 500f,
+                    )
+                    AeroReferenceRow(
+                        dotColor = c.warn,
+                        label = "Bright / Overcast",
+                        range = "500 – 9,999 lux",
+                        highlighted = currentLux != null && currentLux >= 500f && currentLux < 10000f,
+                    )
+                    AeroReferenceRow(
+                        dotColor = c.accent,
+                        label = "Direct sunlight",
+                        range = "10,000+ lux",
+                        highlighted = currentLux != null && currentLux >= 10000f,
+                    )
+                }
             }
         }
     }
@@ -425,6 +616,7 @@ fun MagnetometerTool(vm: AeroViewModel) {
     var x by remember { mutableFloatStateOf(0f) }
     var y by remember { mutableFloatStateOf(0f) }
     var z by remember { mutableFloatStateOf(0f) }
+    var hasReading by remember { mutableStateOf(false) }
     var supported by remember { mutableStateOf(true) }
 
     DisposableEffect(Unit) {
@@ -434,6 +626,7 @@ fun MagnetometerTool(vm: AeroViewModel) {
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
                 x = event.values[0]; y = event.values[1]; z = event.values[2]
+                hasReading = true
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
         }
@@ -442,20 +635,127 @@ fun MagnetometerTool(vm: AeroViewModel) {
     }
 
     val mag = sqrt(x * x + y * y + z * z)
-    Column(
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
-        AeroCard {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-                Text(if (supported) String.format(Locale.US, "%.1f µT", mag) else "N/A", color = if (mag > 120f) c.accent else c.ink, fontFamily = AeroDot, fontWeight = FontWeight.Bold, fontSize = 46.sp)
-                Text(if (supported) String.format(Locale.US, "%.0f mG", mag * 10f) else "No hardware magnetometer", color = c.muted, fontFamily = AeroMono, fontSize = 12.sp)
+    val gaugeSegments = listOf(c.ok, c.warn, c.accent)
+    // Align needle transitions directly with the 3 detection status zones
+    val gaugeProgress = when {
+        !supported || !hasReading -> 0f
+        mag <= 65f -> (mag / 65f).coerceIn(0f, 1f) * (1f / 3f)
+        mag <= 120f -> (1f / 3f) + (((mag - 65f) / 55f).coerceIn(0f, 1f) * (1f / 3f))
+        else -> (2f / 3f) + (((mag - 120f) / 80f).coerceIn(0f, 1f) * (1f / 3f))
+    }
+    val (statusLabel, statusColor) = when {
+        !supported -> "No hardware magnetometer" to c.muted
+        !hasReading -> "Waiting for sensor" to c.muted
+        mag <= 65f -> "No Metal" to c.ok
+        mag <= 120f -> "Metal Detected" to c.warn
+        else -> "High Magnetic Field" to c.accent
+    }
+    val readoutColor = when {
+        !supported || !hasReading -> c.muted
+        mag > 120f -> c.accent
+        else -> c.ink
+    }
+
+    StandardToolScreen(maxContentWidth = 560.dp, sectionSpacing = 14.dp) {
+        StandardToolHeader(
+            title = tool.name,
+            subtitle = tool.shortSubtitle,
+            onBack = { vm.goBack() },
+            toolId = tool.id,
+            isFavorite = tool.id in favs,
+            onToggleFavorite = { vm.toggleFavorite(tool.id) },
+            bottomSpacing = 0.dp,
+        )
+
+        AeroCard(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 22.dp)) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                AeroSemicircularGauge(
+                    progress = gaugeProgress,
+                    segmentColors = gaugeSegments,
+                    minLabel = "0 µT",
+                    maxLabel = "200+ µT",
+                    isActive = supported && hasReading,
+                    showNeedle = true,
+                    showProgressArcWithNeedle = true,
+                    accessibilityLabel = if (supported && hasReading) {
+                        "Magnetic field ${String.format(Locale.US, "%.1f", mag)} microtesla, $statusLabel"
+                    } else {
+                        statusLabel
+                    },
+                )
                 Spacer(Modifier.height(14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatTile("X (µT)", "%.1f".format(x), Modifier.weight(1f))
-                    StatTile("Y (µT)", "%.1f".format(y), Modifier.weight(1f))
-                    StatTile("Z (µT)", "%.1f".format(z), Modifier.weight(1f))
+                AeroMeterReadout(
+                    valueText = if (supported && hasReading) String.format(Locale.US, "%.1f", mag) else "—",
+                    unitText = "µT",
+                    valueColor = readoutColor,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = if (supported && hasReading) String.format(Locale.US, "%.0f mG", mag * 10f) else "— mG",
+                    color = c.muted,
+                    fontFamily = AeroMono,
+                    fontSize = 11.sp,
+                )
+                Spacer(Modifier.height(12.dp))
+                AeroMeterConditionBadge(
+                    label = statusLabel,
+                    dotColor = statusColor,
+                )
+                Spacer(Modifier.height(18.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    StatTile("X (µT)", String.format(Locale.US, "%.1f", x), Modifier.weight(1f))
+                    StatTile("Y (µT)", String.format(Locale.US, "%.1f", y), Modifier.weight(1f))
+                    StatTile("Z (µT)", String.format(Locale.US, "%.1f", z), Modifier.weight(1f))
+                }
+            }
+        }
+
+        AeroCard(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "HOW TO USE",
+                    color = c.muted,
+                    fontFamily = AeroMono,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 10.sp,
+                    letterSpacing = 0.9.sp,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    AeroGuideRow("Move your device slowly near objects.")
+                    AeroGuideRow("Higher values indicate magnetic field changes.")
+                    AeroGuideRow("Values above 120 µT indicate a high magnetic field.")
+                }
+                HorizontalDivider(thickness = 1.dp, color = c.divider)
+                Text(
+                    text = "DETECTION THRESHOLDS",
+                    color = c.muted,
+                    fontFamily = AeroMono,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 10.sp,
+                    letterSpacing = 0.9.sp,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    AeroReferenceRow(
+                        dotColor = c.ok,
+                        label = "No Metal",
+                        range = "≤ 65 µT",
+                        highlighted = supported && hasReading && mag <= 65f,
+                    )
+                    AeroReferenceRow(
+                        dotColor = c.warn,
+                        label = "Metal Detected",
+                        range = "66 – 120 µT",
+                        highlighted = supported && hasReading && mag > 65f && mag <= 120f,
+                    )
+                    AeroReferenceRow(
+                        dotColor = c.accent,
+                        label = "High Magnetic Field",
+                        range = "> 120 µT",
+                        highlighted = supported && hasReading && mag > 120f,
+                    )
                 }
             }
         }
@@ -634,15 +934,19 @@ fun VibrationMeterTool(vm: AeroViewModel) {
 
     var accelMag by remember { mutableFloatStateOf(0f) }
     var peakMag by remember { mutableFloatStateOf(0f) }
+    var hasReading by remember { mutableStateOf(false) }
+    var sensorAvailable by remember { mutableStateOf(true) }
 
     DisposableEffect(Unit) {
         val sm = ctx.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val sensor = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        sensorAvailable = sensor != null
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
                 val x = event.values[0]; val y = event.values[1]; val z = event.values[2]
                 val total = abs(sqrt(x * x + y * y + z * z) - SensorManager.GRAVITY_EARTH)
                 accelMag = total
+                hasReading = true
                 if (total > peakMag) peakMag = total
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
@@ -660,35 +964,168 @@ fun VibrationMeterTool(vm: AeroViewModel) {
         else v?.vibrate(pattern, -1)
     }
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+    val gaugeSegments = listOf(c.ok, c.warn, c.accent)
+    // Align needle transitions directly with Low / Moderate / High vibration thresholds
+    val gaugeProgress = when {
+        !sensorAvailable || !hasReading -> 0f
+        accelMag < 0.8f -> (accelMag / 0.8f).coerceIn(0f, 1f) * (1f / 3f)
+        accelMag <= 3.0f -> (1f / 3f) + (((accelMag - 0.8f) / 2.2f).coerceIn(0f, 1f) * (1f / 3f))
+        else -> (2f / 3f) + (((accelMag - 3.0f) / 12.0f).coerceIn(0f, 1f) * (1f / 3f))
+    }
+    val (statusLabel, statusColor) = when {
+        !sensorAvailable -> "Accelerometer unavailable" to c.muted
+        !hasReading -> "Waiting for sensor" to c.muted
+        accelMag < 0.8f -> "Low Vibration" to c.ok
+        accelMag <= 3.0f -> "Moderate Vibration" to c.warn
+        else -> "High Vibration" to c.accent
+    }
+    val readoutColor = when {
+        !sensorAvailable || !hasReading -> c.muted
+        accelMag > 3.0f -> c.accent
+        else -> c.ink
+    }
 
-        AeroCard {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                Text(String.format(Locale.US, "%.2f m/s²", accelMag), color = if (accelMag > 3f) c.accent else c.ink, fontFamily = AeroDot, fontWeight = FontWeight.Bold, fontSize = 44.sp)
-                Text("NET ACCELERATION", color = c.muted, fontFamily = AeroMono, fontSize = 10.5.sp)
+    StandardToolScreen(maxContentWidth = 560.dp, sectionSpacing = 14.dp) {
+        StandardToolHeader(
+            title = tool.name,
+            subtitle = tool.shortSubtitle,
+            onBack = { vm.goBack() },
+            toolId = tool.id,
+            isFavorite = tool.id in favs,
+            onToggleFavorite = { vm.toggleFavorite(tool.id) },
+            bottomSpacing = 0.dp,
+        )
+
+        AeroCard(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 22.dp)) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                AeroSemicircularGauge(
+                    progress = gaugeProgress,
+                    segmentColors = gaugeSegments,
+                    minLabel = "0 m/s²",
+                    maxLabel = "15+ m/s²",
+                    isActive = sensorAvailable && hasReading,
+                    showNeedle = true,
+                    showProgressArcWithNeedle = true,
+                    accessibilityLabel = if (sensorAvailable && hasReading) {
+                        "Vibration ${String.format(Locale.US, "%.2f", accelMag)} meters per second squared, $statusLabel"
+                    } else {
+                        statusLabel
+                    },
+                )
+                Spacer(Modifier.height(14.dp))
+                AeroMeterReadout(
+                    valueText = if (sensorAvailable && hasReading) String.format(Locale.US, "%.2f", accelMag) else "—",
+                    unitText = "M/S²",
+                    valueColor = readoutColor,
+                )
                 Spacer(Modifier.height(12.dp))
-                Box(modifier = Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)).background(c.surface2)) {
-                    Box(modifier = Modifier.fillMaxWidth((accelMag / 15f).coerceIn(0f, 1f)).fillMaxHeight().background(c.accent))
+                AeroMeterConditionBadge(
+                    label = statusLabel,
+                    dotColor = statusColor,
+                )
+            }
+        }
+
+        AeroCard(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column {
+                        Text(
+                            text = "PEAK ACCELERATION",
+                            color = c.muted,
+                            fontFamily = AeroMono,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 10.sp,
+                            letterSpacing = 0.9.sp,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = if (peakMag > 0f) String.format(Locale.US, "%.2f m/s²", peakMag) else "—",
+                            color = if (peakMag > 3.0f) c.accent else c.ink,
+                            fontFamily = AeroDot,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 22.sp,
+                        )
+                    }
+                    AeroButton(
+                        text = "Reset Peak",
+                        variant = AeroButtonVariant.SECONDARY,
+                        compact = true,
+                        enabled = peakMag > 0f,
+                        onClick = { peakMag = 0f },
+                        modifier = Modifier.testTag("vibration_reset_peak_button"),
+                    )
                 }
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    StatTile("Peak", "%.2f m/s²".format(peakMag), Modifier.weight(1f))
-                    AeroButton("Reset Peak", variant = AeroButtonVariant.SECONDARY, onClick = { peakMag = 0f }, modifier = Modifier.weight(1f))
+                HorizontalDivider(thickness = 1.dp, color = c.divider)
+                Text(
+                    text = "HOW TO USE",
+                    color = c.muted,
+                    fontFamily = AeroMono,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 10.sp,
+                    letterSpacing = 0.9.sp,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    AeroGuideRow("Place the device on a stable surface.")
+                    AeroGuideRow("Avoid touching or moving the device during measurement.")
+                    AeroGuideRow("Monitor real-time vibration levels.")
+                }
+                HorizontalDivider(thickness = 1.dp, color = c.divider)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    AeroReferenceRow(
+                        dotColor = c.ok,
+                        label = "Low Vibration",
+                        range = "< 0.8 m/s²",
+                        highlighted = sensorAvailable && hasReading && accelMag < 0.8f,
+                    )
+                    AeroReferenceRow(
+                        dotColor = c.warn,
+                        label = "Moderate Vibration",
+                        range = "0.8 – 3.0 m/s²",
+                        highlighted = sensorAvailable && hasReading && accelMag in 0.8f..3.0f,
+                    )
+                    AeroReferenceRow(
+                        dotColor = c.accent,
+                        label = "High Vibration",
+                        range = "> 3.0 m/s²",
+                        highlighted = sensorAvailable && hasReading && accelMag > 3.0f,
+                    )
                 }
             }
         }
 
-        AeroCard {
+        AeroCard(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)) {
             AeroSectionHeader("Test Haptic Patterns")
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AeroButton("Tap", variant = AeroButtonVariant.SECONDARY, compact = true, onClick = { pulse(longArrayOf(0, 25)) }, modifier = Modifier.weight(1f))
-                AeroButton("Double", variant = AeroButtonVariant.SECONDARY, compact = true, onClick = { pulse(longArrayOf(0, 40, 60, 40)) }, modifier = Modifier.weight(1f))
-                AeroButton("SOS", variant = AeroButtonVariant.ACCENT, compact = true, onClick = { pulse(longArrayOf(0, 60, 60, 60, 60, 180, 60, 180)) }, modifier = Modifier.weight(1f))
+                AeroButton(
+                    text = "Tap",
+                    variant = AeroButtonVariant.SECONDARY,
+                    compact = true,
+                    onClick = { pulse(longArrayOf(0, 25)) },
+                    modifier = Modifier.weight(1f).testTag("haptic_tap_button"),
+                )
+                AeroButton(
+                    text = "Double",
+                    variant = AeroButtonVariant.SECONDARY,
+                    compact = true,
+                    onClick = { pulse(longArrayOf(0, 40, 60, 40)) },
+                    modifier = Modifier.weight(1f).testTag("haptic_double_button"),
+                )
+                AeroButton(
+                    text = "SOS",
+                    variant = AeroButtonVariant.ACCENT,
+                    compact = true,
+                    onClick = { pulse(longArrayOf(0, 60, 60, 60, 60, 180, 60, 180)) },
+                    modifier = Modifier.weight(1f).testTag("haptic_sos_button"),
+                )
             }
         }
     }

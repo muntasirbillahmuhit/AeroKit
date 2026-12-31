@@ -232,6 +232,8 @@ fun AppView.stateKey(): String = when (this) {
     is AppView.Tool -> "tool_${toolId}_${initialTab.orEmpty()}"
 }
 
+enum class NavDirection { PUSH, POP, TAB }
+
 enum class ToastTone { DEFAULT, OK, ERROR }
 
 data class ToastMessage(val message: String, val tone: ToastTone = ToastTone.DEFAULT, val id: Long = System.nanoTime())

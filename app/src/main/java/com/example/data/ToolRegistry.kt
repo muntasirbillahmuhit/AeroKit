@@ -124,6 +124,8 @@ object ToolRegistry {
         AeroToolItem("storage_analyzer", "Storage Analyzer", "Analyze device storage capacity and AeroKit local data breakdown.", CATEGORY_SYSTEM, "Capacity & composition", listOf("disk space", "free space", "quota", "storage", "files")),
         AeroToolItem("clear_cache", "Clear Cache", "Inspect and clear AeroKit app cache, rates, and cleaning history.", CATEGORY_SYSTEM, "App cache & history", listOf("junk", "app cache", "clean cache", "cleaner", "free space")),
         AeroToolItem("sensor_tester", "Sensor Tester", "Probe all hardware sensors exposed by Android with live readouts.", CATEGORY_SYSTEM, "Live hardware sensors", listOf("gyro", "gyroscope", "accelerometer", "diagnostics", "probe")),
+        AeroToolItem("root_checker", "Root Checker", "Run safe read-only checks to inspect root indicators on this device.", CATEGORY_SYSTEM, "Security & root check", listOf("root", "magisk", "kernelsu", "apatch", "su", "busybox", "superuser", "security")),
+        AeroToolItem("location_detector", "Location Detector", "Detect live GPS or network coordinates with accuracy, altitude, and map links.", CATEGORY_SYSTEM, "GPS & coordinates", listOf("gps", "location", "coordinates", "latitude", "longitude", "map", "position")),
     )
 
     val FEATURED_TOOL_IDS = listOf(

@@ -1,8 +1,15 @@
 package com.example.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -15,8 +22,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
@@ -88,16 +97,23 @@ fun AeroButton(
         AeroButtonVariant.SECONDARY -> c.divider
     }
     val shape = RoundedCornerShape(12.dp)
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
         modifier = modifier
+            .pressScale(interactionSource, pressedScale = 0.96f, enabled = enabled)
             .minimumInteractiveComponentSize()
             .heightIn(min = 48.dp)
             .clip(shape)
             .background(if (enabled) bg else bg.copy(alpha = 0.45f))
             .border(1.dp, if (enabled) borderColor else borderColor.copy(alpha = 0.45f), shape)
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
+                enabled = enabled,
+                onClick = onClick,
+            )
             .padding(horizontal = if (compact) 12.dp else 16.dp, vertical = 10.dp),
     ) {
         if (icon != null) {
@@ -241,26 +257,63 @@ fun AeroChip(
     modifier: Modifier = Modifier,
 ) {
     val c = AeroTheme.colors
+    val reducedMotion = AeroTheme.reducedMotion
+    val colorSpec = if (reducedMotion) tween<androidx.compose.ui.graphics.Color>(0) else tween(180)
+    val bg by animateColorAsState(if (selected) c.ink else c.surface, colorSpec, label = "chip_bg")
+    val border by animateColorAsState(if (selected) c.ink else c.divider, colorSpec, label = "chip_border")
+    val fg by animateColorAsState(if (selected) c.bg else c.muted, colorSpec, label = "chip_fg")
     val shape = RoundedCornerShape(10.dp)
+    val interactionSource = remember { MutableInteractionSource() }
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
+            .pressScale(interactionSource, pressedScale = 0.94f)
             .minimumInteractiveComponentSize()
             .heightIn(min = 38.dp)
             .clip(shape)
-            .background(if (selected) c.ink else c.surface)
-            .border(1.dp, if (selected) c.ink else c.divider, shape)
-            .clickable(onClick = onClick)
+            .background(bg)
+            .border(1.dp, border, shape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
+                onClick = onClick,
+            )
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Text(
             text = label,
-            color = if (selected) c.bg else c.muted,
+            color = fg,
             fontFamily = AeroMono,
             fontWeight = FontWeight.Medium,
             fontSize = 11.5.sp,
             maxLines = 1,
         )
+    }
+}
+
+/**
+ * Subtle tactile press-scale feedback shared across clickable cards, buttons, and chips.
+ * Automatically becomes a no-op when Reduced Motion is enabled in AeroKit settings.
+ */
+fun Modifier.pressScale(
+    interactionSource: MutableInteractionSource,
+    pressedScale: Float = 0.97f,
+    enabled: Boolean = true,
+): Modifier = composed {
+    val reducedMotion = AeroTheme.reducedMotion
+    if (reducedMotion || !enabled) return@composed this
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) pressedScale else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "press_scale",
+    )
+    this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
     }
 }
 
@@ -280,14 +333,20 @@ fun AeroCatalogToolCard(
         else -> c.divider
     }
     val shape = RoundedCornerShape(16.dp)
+    val interactionSource = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
+            .pressScale(interactionSource, pressedScale = 0.965f)
             .fillMaxWidth()
             .height(148.dp)
             .clip(shape)
             .background(c.surface)
             .border(1.dp, borderColor, shape)
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
+                onClick = onClick,
+            )
             .padding(12.dp)
             .testTag("tool_card_${tool.id}"),
     ) {
@@ -330,12 +389,18 @@ fun AeroToolRow(
     subtitle: String? = null,
 ) {
     val c = AeroTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
+            .pressScale(interactionSource, pressedScale = 0.985f)
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
+                onClick = onClick,
+            )
             .padding(horizontal = 14.dp, vertical = 10.dp)
             .testTag("tool_row_${tool.id}"),
     ) {

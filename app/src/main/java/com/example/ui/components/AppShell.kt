@@ -1,8 +1,15 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,6 +29,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -126,28 +135,42 @@ fun AppShell(
                             .verticalScroll(rememberScrollState())
                             .padding(horizontal = 10.dp, vertical = 10.dp),
                     ) {
+                        val reducedMotion = AeroTheme.reducedMotion
+                        val colorSpec = if (reducedMotion) tween<Color>(0) else tween(180)
                         NAV_ENTRIES.forEach { entry ->
                             val selected = activeTab == entry.tab
+                            val rowBg by animateColorAsState(if (selected) c.surface2 else Color.Transparent, colorSpec, label = "side_bg")
+                            val contentTint by animateColorAsState(if (selected) c.ink else c.muted, colorSpec, label = "side_tint")
+                            val iconScale by animateFloatAsState(
+                                targetValue = if (selected) 1.1f else 1f,
+                                animationSpec = if (reducedMotion) tween(0) else spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium),
+                                label = "side_scale",
+                            )
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(if (selected) c.surface2 else androidx.compose.ui.graphics.Color.Transparent)
+                                    .background(rowBg)
                                     .clickable { vm.navigateTab(entry.tab) }
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                             ) {
                                 Icon(
                                     imageVector = if (selected) entry.activeIcon else entry.icon,
                                     contentDescription = entry.label,
-                                    tint = if (selected) c.ink else c.muted,
-                                    modifier = Modifier.size(18.dp),
+                                    tint = contentTint,
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .graphicsLayer {
+                                            scaleX = iconScale
+                                            scaleY = iconScale
+                                        },
                                 )
                                 Spacer(Modifier.width(10.dp))
                                 Text(
                                     text = entry.label,
-                                    color = if (selected) c.ink else c.muted,
+                                    color = contentTint,
                                     fontFamily = AeroSans,
                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                     fontSize = 14.sp,
@@ -234,8 +257,16 @@ fun AppShell(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth().height(64.dp),
                         ) {
+                            val reducedMotion = AeroTheme.reducedMotion
+                            val colorSpec = if (reducedMotion) tween<Color>(0) else tween(180)
                             NAV_ENTRIES.filter { it.tab != AppTab.HISTORY }.forEach { entry ->
                                 val selected = activeTab == entry.tab
+                                val itemTint by animateColorAsState(if (selected) c.ink else c.muted, colorSpec, label = "nav_tint")
+                                val iconScale by animateFloatAsState(
+                                    targetValue = if (selected) 1.12f else 1f,
+                                    animationSpec = if (reducedMotion) tween(0) else spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium),
+                                    label = "nav_scale",
+                                )
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center,
@@ -248,13 +279,18 @@ fun AppShell(
                                     Icon(
                                         imageVector = if (selected) entry.activeIcon else entry.icon,
                                         contentDescription = entry.label,
-                                        tint = if (selected) c.ink else c.muted,
-                                        modifier = Modifier.size(20.dp),
+                                        tint = itemTint,
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .graphicsLayer {
+                                                scaleX = iconScale
+                                                scaleY = iconScale
+                                            },
                                     )
                                     Spacer(Modifier.height(2.dp))
                                     Text(
                                         text = entry.label,
-                                        color = if (selected) c.ink else c.muted,
+                                        color = itemTint,
                                         fontFamily = AeroMono,
                                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                         fontSize = 10.sp,
@@ -269,10 +305,11 @@ fun AppShell(
         }
 
         // Toast Overlay
+        val reducedMotion = AeroTheme.reducedMotion
         AnimatedVisibility(
             visible = toast != null,
-            enter = fadeIn(),
-            exit = fadeOut(),
+            enter = if (reducedMotion) fadeIn(tween(0)) else fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 2 },
+            exit = if (reducedMotion) fadeOut(tween(0)) else fadeOut(tween(160)) + slideOutVertically(tween(180)) { it / 2 },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .windowInsetsPadding(WindowInsets.navigationBars)

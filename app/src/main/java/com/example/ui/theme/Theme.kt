@@ -58,6 +58,7 @@ private val DarkExtra = AeroExtraColors(
 )
 
 val LocalAeroColors = staticCompositionLocalOf { LightExtra }
+val LocalReducedMotion = staticCompositionLocalOf { false }
 
 private val LightColorScheme = lightColorScheme(
     primary = AeroLightAccent,
@@ -103,11 +104,14 @@ private val AeroShapes = Shapes(
 object AeroTheme {
     val colors: AeroExtraColors
         @Composable get() = LocalAeroColors.current
+    val reducedMotion: Boolean
+        @Composable get() = LocalReducedMotion.current
 }
 
 @Composable
 fun AeroKitTheme(
     themeMode: ThemeMode = ThemeMode.LIGHT,
+    reducedMotion: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -119,7 +123,10 @@ fun AeroKitTheme(
     val extra = if (useDark) DarkExtra else LightExtra
     val scheme = if (useDark) DarkColorScheme else LightColorScheme
 
-    CompositionLocalProvider(LocalAeroColors provides extra) {
+    CompositionLocalProvider(
+        LocalAeroColors provides extra,
+        LocalReducedMotion provides reducedMotion,
+    ) {
         MaterialTheme(
             colorScheme = scheme,
             typography = AeroTypography,

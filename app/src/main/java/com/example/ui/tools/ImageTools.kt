@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color as AndroidColor
+import android.graphics.Matrix
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
@@ -23,11 +24,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.RotateLeft
+import androidx.compose.material.icons.automirrored.outlined.RotateRight
 import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -35,12 +36,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
@@ -82,6 +81,17 @@ private data class LoadedImage(
     val displayName: String,
 )
 
+private enum class CompressFormat(
+    val label: String,
+    val mime: String,
+    val ext: String,
+    val isLossy: Boolean,
+) {
+    JPG("JPG", "image/jpeg", "jpg", true),
+    PNG("PNG", "image/png", "png", false),
+    WEBP("WEBP", "image/webp", "webp", true),
+}
+
 private fun loadImageFromUri(context: Context, uri: Uri, maxDim: Int = 2048): LoadedImage? {
     return runCatching {
         var fileSize = 0L
@@ -111,6 +121,23 @@ private fun loadImageFromUri(context: Context, uri: Uri, maxDim: Int = 2048): Lo
         } ?: return null
         LoadedImage(bmp, fileSize, name)
     }.getOrNull()
+}
+
+private fun applyImageTransform(
+    source: Bitmap,
+    rotationDeg: Int,
+    flipH: Boolean,
+    flipV: Boolean,
+): Bitmap {
+    val normRot = ((rotationDeg % 360) + 360) % 360
+    if (normRot == 0 && !flipH && !flipV) return source
+    val matrix = Matrix().apply {
+        val sx = if (flipH) -1f else 1f
+        val sy = if (flipV) -1f else 1f
+        postScale(sx, sy)
+        if (normRot != 0) postRotate(normRot.toFloat())
+    }
+    return Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
 }
 
 private fun rgbToHslString(r: Int, g: Int, b: Int): String {
@@ -159,244 +186,6 @@ private fun computeCropRect(
 }
 
 @Composable
-private fun ImageUploadArea(
-    title: String,
-    subtitle: String,
-    isLoading: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val c = AeroTheme.colors
-    val shape = RoundedCornerShape(16.dp)
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 172.dp)
-            .clip(shape)
-            .background(c.surface)
-            .clickable(enabled = !isLoading, onClick = onClick)
-            .testTag("image_upload_area"),
-    ) {
-        Canvas(modifier = Modifier.matchParentSize()) {
-            drawRoundRect(
-                color = c.divider,
-                cornerRadius = CornerRadius(16.dp.toPx(), 16.dp.toPx()),
-                style = Stroke(
-                    width = 1.5.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f), 0f),
-                ),
-            )
-        }
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.padding(24.dp),
-        ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(c.accent.copy(alpha = 0.12f))
-                    .border(1.dp, c.accent.copy(alpha = 0.35f), RoundedCornerShape(16.dp)),
-            ) {
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        color = c.accent,
-                        strokeWidth = 2.5.dp,
-                        modifier = Modifier.size(24.dp),
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Outlined.AddPhotoAlternate,
-                        contentDescription = null,
-                        tint = c.accent,
-                        modifier = Modifier.size(26.dp),
-                    )
-                }
-            }
-            Text(
-                text = if (isLoading) "Loading image…" else title,
-                color = c.ink,
-                fontFamily = AeroSans,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 15.sp,
-            )
-            Text(
-                text = subtitle,
-                color = c.muted,
-                fontFamily = AeroSans,
-                fontSize = 12.5.sp,
-            )
-        }
-    }
-}
-
-@Composable
-private fun SelectedImageBar(
-    name: String,
-    width: Int,
-    height: Int,
-    fileSizeBytes: Long,
-    onReplace: () -> Unit,
-    onRemove: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val c = AeroTheme.colors
-    val meta = buildString {
-        append("$width × $height px")
-        if (fileSizeBytes > 0L) append(" · ${formatBytes(fileSizeBytes)}")
-    }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(c.surface)
-            .border(1.dp, c.divider, RoundedCornerShape(14.dp))
-            .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(c.surface2)
-                .border(1.dp, c.divider, RoundedCornerShape(10.dp)),
-        ) {
-            Icon(Icons.Outlined.Image, contentDescription = null, tint = c.accent, modifier = Modifier.size(18.dp))
-        }
-        Spacer(Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = name,
-                color = c.ink,
-                fontFamily = AeroSans,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 13.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = meta,
-                color = c.muted,
-                fontFamily = AeroMono,
-                fontSize = 10.5.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        IconButton(onClick = onReplace) {
-            Icon(Icons.Outlined.SwapHoriz, contentDescription = "Replace image", tint = c.ink, modifier = Modifier.size(19.dp))
-        }
-        IconButton(onClick = onRemove) {
-            Icon(Icons.Outlined.Close, contentDescription = "Remove image", tint = c.muted, modifier = Modifier.size(19.dp))
-        }
-    }
-}
-
-@Composable
-private fun SegmentedOptionBar(
-    options: List<String>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val c = AeroTheme.colors
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(c.surface2)
-            .border(1.dp, c.divider, RoundedCornerShape(12.dp))
-            .padding(4.dp),
-    ) {
-        options.forEachIndexed { idx, label ->
-            val selected = idx == selectedIndex
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 42.dp)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(if (selected) c.surface else Color.Transparent)
-                    .border(
-                        width = if (selected) 1.dp else 0.dp,
-                        color = if (selected) c.divider else Color.Transparent,
-                        shape = RoundedCornerShape(9.dp),
-                    )
-                    .clickable { onSelect(idx) }
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-            ) {
-                Text(
-                    text = label,
-                    color = if (selected) c.ink else c.muted,
-                    fontFamily = AeroMono,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    fontSize = 11.5.sp,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ImageMetricTile(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-    valueColor: Color = AeroTheme.colors.ink,
-) {
-    val c = AeroTheme.colors
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(c.surface2)
-            .border(1.dp, c.divider, RoundedCornerShape(12.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-    ) {
-        Text(
-            text = label.uppercase(),
-            color = c.muted,
-            fontFamily = AeroMono,
-            fontSize = 9.5.sp,
-            letterSpacing = 0.6.sp,
-            maxLines = 1,
-        )
-        Spacer(Modifier.height(3.dp))
-        Text(
-            text = value,
-            color = valueColor,
-            fontFamily = AeroMono,
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.5.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun ProcessingPill(label: String, modifier: Modifier = Modifier) {
-    val c = AeroTheme.colors
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(c.surface.copy(alpha = 0.92f))
-            .border(1.dp, c.divider, RoundedCornerShape(20.dp))
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-    ) {
-        CircularProgressIndicator(color = c.accent, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
-        Text(label, color = c.ink, fontFamily = AeroMono, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-    }
-}
-
-@Composable
 fun ImageCompressorTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val ctx = LocalContext.current
@@ -409,7 +198,7 @@ fun ImageCompressorTool(vm: AeroViewModel) {
     var isCompressing by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
     var quality by remember { mutableFloatStateOf(72f) }
-    var useWebp by remember { mutableStateOf(false) }
+    var format by remember { mutableStateOf(CompressFormat.JPG) }
     var showOriginal by remember { mutableStateOf(false) }
     var outBytes by remember { mutableStateOf<ByteArray?>(null) }
     var previewBmp by remember { mutableStateOf<Bitmap?>(null) }
@@ -431,36 +220,42 @@ fun ImageCompressorTool(vm: AeroViewModel) {
         }
     }
 
-    val saveLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument(if (useWebp) "image/webp" else "image/jpeg"),
-    ) { uri ->
-        val data = outBytes ?: return@rememberLauncherForActivityResult
-        uri ?: return@rememberLauncherForActivityResult
-        scope.launch {
-            isSaving = true
-            runCatching {
-                withContext(Dispatchers.IO) {
-                    ctx.contentResolver.openOutputStream(uri)?.use { it.write(data) }
-                        ?: error("Unable to open destination file")
-                }
-                vm.showToast("Compressed image saved", ToastTone.OK)
-            }.onFailure { vm.showToast("Failed to save image", ToastTone.ERROR) }
-            isSaving = false
+    val saveLauncher = key(format) {
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.CreateDocument(format.mime),
+        ) { uri ->
+            val data = outBytes ?: return@rememberLauncherForActivityResult
+            uri ?: return@rememberLauncherForActivityResult
+            scope.launch {
+                isSaving = true
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        ctx.contentResolver.openOutputStream(uri)?.use { it.write(data) }
+                            ?: error("Unable to open destination file")
+                    }
+                    vm.showToast("Compressed ${format.label} saved", ToastTone.OK)
+                }.onFailure { vm.showToast("Failed to save image", ToastTone.ERROR) }
+                isSaving = false
+            }
         }
     }
 
-    LaunchedEffect(loaded?.bitmap, quality, useWebp) {
+    LaunchedEffect(loaded?.bitmap, quality, format) {
         val bmp = loaded?.bitmap ?: return@LaunchedEffect
         isCompressing = true
         delay(80L)
         val q = quality.roundToInt()
         val (bytes, decoded) = withContext(Dispatchers.Default) {
             val baos = ByteArrayOutputStream()
-            val fmt = if (useWebp) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSY
-                else @Suppress("DEPRECATION") Bitmap.CompressFormat.WEBP
-            } else Bitmap.CompressFormat.JPEG
-            bmp.compress(fmt, q, baos)
+            val fmt = when (format) {
+                CompressFormat.JPG -> Bitmap.CompressFormat.JPEG
+                CompressFormat.PNG -> Bitmap.CompressFormat.PNG
+                CompressFormat.WEBP -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSY
+                    else @Suppress("DEPRECATION") Bitmap.CompressFormat.WEBP
+                }
+            }
+            bmp.compress(fmt, if (format.isLossy) q else 100, baos)
             val data = baos.toByteArray()
             data to BitmapFactory.decodeByteArray(data, 0, data.size)
         }
@@ -471,7 +266,7 @@ fun ImageCompressorTool(vm: AeroViewModel) {
 
     val openPicker = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
-    StandardToolScreen {
+    StandardToolScreen(maxContentWidth = 600.dp) {
         StandardToolHeader(
             title = tool.name,
             subtitle = tool.shortSubtitle,
@@ -479,21 +274,19 @@ fun ImageCompressorTool(vm: AeroViewModel) {
             toolId = tool.id,
             isFavorite = tool.id in favs,
             onToggleFavorite = { vm.toggleFavorite(tool.id) },
+            bottomSpacing = 0.dp,
         )
 
         val current = loaded
         if (current == null) {
             ImageUploadArea(
-                title = "Select an image to compress",
-                subtitle = "Tap to choose JPEG, PNG, or WebP from your gallery",
+                subtitle = "Choose JPG, PNG, or WebP from your gallery",
                 isLoading = isLoading,
                 onClick = openPicker,
             )
-            AeroCard {
-                AeroSectionHeader("How It Works")
-                Spacer(Modifier.height(6.dp))
+            ImageSettingsCard(title = "How It Works") {
                 Text(
-                    "Choose a photo, compare JPEG vs. WebP file size in real time, inspect before and after quality, and save directly to your device.",
+                    "Pick an image, switch between JPG, PNG, and WebP formats, tune quality with the slider, and save the compressed result.",
                     color = c.muted,
                     fontFamily = AeroSans,
                     fontSize = 13.sp,
@@ -514,8 +307,7 @@ fun ImageCompressorTool(vm: AeroViewModel) {
                 },
             )
 
-            // Before / After Preview Card
-            AeroCard(contentPadding = PaddingValues(12.dp)) {
+            ImageSettingsCard(contentPadding = PaddingValues(12.dp)) {
                 SegmentedOptionBar(
                     options = listOf("Compressed", "Original"),
                     selectedIndex = if (showOriginal) 1 else 0,
@@ -523,20 +315,12 @@ fun ImageCompressorTool(vm: AeroViewModel) {
                 )
                 Spacer(Modifier.height(10.dp))
                 val displayed = if (showOriginal) current.bitmap else (previewBmp ?: current.bitmap)
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 200.dp, max = 320.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(c.bg)
-                        .border(1.dp, c.divider, RoundedCornerShape(12.dp)),
-                ) {
+                ImagePreviewFrame(minHeight = 190.dp, maxHeight = 290.dp) {
                     Image(
                         bitmap = displayed.asImageBitmap(),
                         contentDescription = if (showOriginal) "Original image preview" else "Compressed image preview",
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 290.dp),
                     )
                     val tagText = if (showOriginal) {
                         if (current.fileSizeBytes > 0L) "BEFORE · ${formatBytes(current.fileSizeBytes)}" else "BEFORE"
@@ -555,12 +339,11 @@ fun ImageCompressorTool(vm: AeroViewModel) {
                         Text(tagText, color = c.bg, fontFamily = AeroMono, fontWeight = FontWeight.SemiBold, fontSize = 10.sp)
                     }
                     if (isCompressing) {
-                        ProcessingPill("Compressing…", modifier = Modifier.align(Alignment.Center))
+                        ImageProcessingPill("Compressing…", modifier = Modifier.align(Alignment.Center))
                     }
                 }
             }
 
-            // Stats Row
             val ob = outBytes
             if (ob != null) {
                 val orig = current.fileSizeBytes
@@ -587,35 +370,38 @@ fun ImageCompressorTool(vm: AeroViewModel) {
                 }
             }
 
-            // Controls Card
-            AeroCard {
-                AeroSectionHeader("Output Format")
-                Spacer(Modifier.height(8.dp))
+            ImageSettingsCard(title = "Output Settings") {
                 SegmentedOptionBar(
-                    options = listOf("JPEG", "WebP"),
-                    selectedIndex = if (useWebp) 1 else 0,
-                    onSelect = { useWebp = it == 1 },
+                    options = CompressFormat.entries.map { it.label },
+                    selectedIndex = CompressFormat.entries.indexOf(format),
+                    onSelect = { format = CompressFormat.entries[it] },
+                    tagPrefix = "compress_format",
                 )
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(14.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("QUALITY", color = c.muted, fontFamily = AeroMono, fontSize = 11.sp, letterSpacing = 0.6.sp)
+                    Text(
+                        text = "QUALITY",
+                        color = if (format.isLossy) c.muted else c.muted.copy(alpha = 0.55f),
+                        fontFamily = AeroMono,
+                        fontSize = 11.sp,
+                        letterSpacing = 0.6.sp,
+                    )
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .background(c.accent.copy(alpha = 0.12f))
-                            .border(1.dp, c.accent.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
+                            .background(if (format.isLossy) c.accent.copy(alpha = 0.12f) else c.surface2)
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                     ) {
                         Text(
-                            "${quality.roundToInt()}%",
-                            color = c.accent,
+                            text = if (format.isLossy) "${quality.roundToInt()}%" else "LOSSLESS",
+                            color = if (format.isLossy) c.accent else c.muted,
                             fontFamily = AeroMono,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 12.5.sp,
+                            fontSize = 12.sp,
                         )
                     }
                 }
@@ -623,26 +409,40 @@ fun ImageCompressorTool(vm: AeroViewModel) {
                     value = quality,
                     onValueChange = { quality = it },
                     valueRange = 10f..98f,
+                    enabled = format.isLossy,
                     colors = SliderDefaults.colors(
                         thumbColor = c.accent,
                         activeTrackColor = c.accent,
                         inactiveTrackColor = c.surface2,
+                        disabledThumbColor = c.muted.copy(alpha = 0.45f),
+                        disabledActiveTrackColor = c.muted.copy(alpha = 0.3f),
                     ),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                    listOf("Low · 45%" to 45f, "Balanced · 72%" to 72f, "High · 90%" to 90f).forEach { (label, valF) ->
-                        AeroChip(label, abs(quality - valF) < 2f, { quality = valF })
+                if (format.isLossy) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                        listOf("Low · 45%" to 45f, "Balanced · 72%" to 72f, "High · 90%" to 90f).forEach { (label, valF) ->
+                            AeroChip(label, abs(quality - valF) < 2f, { quality = valF })
+                        }
                     }
+                } else {
+                    Text(
+                        text = "PNG uses lossless compression — quality slider applies to JPG and WebP.",
+                        color = c.muted,
+                        fontFamily = AeroSans,
+                        fontSize = 12.sp,
+                    )
                 }
             }
 
             AeroButton(
-                text = if (isSaving) "Saving…" else "Save Compressed Image",
+                text = if (isSaving) "Saving…" else "Compress & Save ${format.label}",
                 icon = Icons.Outlined.Download,
                 variant = AeroButtonVariant.ACCENT,
                 enabled = ob != null && !isCompressing && !isSaving,
-                onClick = { saveLauncher.launch("aerokit_compressed.${if (useWebp) "webp" else "jpg"}") },
-                modifier = Modifier.fillMaxWidth(),
+                onClick = { saveLauncher.launch("aerokit_compressed.${format.ext}") },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("compress_save_button"),
             )
         }
     }
@@ -707,7 +507,7 @@ fun ImageResizerTool(vm: AeroViewModel) {
 
     val openPicker = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
-    StandardToolScreen {
+    StandardToolScreen(maxContentWidth = 600.dp) {
         StandardToolHeader(
             title = tool.name,
             subtitle = tool.shortSubtitle,
@@ -715,21 +515,19 @@ fun ImageResizerTool(vm: AeroViewModel) {
             toolId = tool.id,
             isFavorite = tool.id in favs,
             onToggleFavorite = { vm.toggleFavorite(tool.id) },
+            bottomSpacing = 0.dp,
         )
 
         val current = loaded
         if (current == null) {
             ImageUploadArea(
-                title = "Select an image to resize",
-                subtitle = "Tap to pick a photo and set exact pixel dimensions",
+                subtitle = "Pick a photo to set exact pixel dimensions",
                 isLoading = isLoading,
                 onClick = openPicker,
             )
-            AeroCard {
-                AeroSectionHeader("Exact Scaling")
-                Spacer(Modifier.height(6.dp))
+            ImageSettingsCard(title = "Exact Scaling") {
                 Text(
-                    "Set custom width and height values, lock the aspect ratio to prevent distortion, or apply quick percentage presets before exporting as PNG.",
+                    "Set custom width and height values, lock the aspect ratio to prevent distortion, or apply quick dimension presets before exporting.",
                     color = c.muted,
                     fontFamily = AeroSans,
                     fontSize = 13.sp,
@@ -749,36 +547,23 @@ fun ImageResizerTool(vm: AeroViewModel) {
                 onRemove = { loaded = null },
             )
 
-            // Preview card
-            AeroCard(contentPadding = PaddingValues(12.dp)) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 180.dp, max = 260.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(c.bg)
-                        .border(1.dp, c.divider, RoundedCornerShape(12.dp)),
-                ) {
+            ImageSettingsCard(contentPadding = PaddingValues(12.dp)) {
+                ImagePreviewFrame(minHeight = 180.dp, maxHeight = 250.dp) {
                     Image(
                         bitmap = current.bitmap.asImageBitmap(),
                         contentDescription = "Source image preview",
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 250.dp),
                     )
                 }
             }
 
-            // Original -> Output summary
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 ImageMetricTile("Original", "${current.bitmap.width} × ${current.bitmap.height}", Modifier.weight(1f))
                 ImageMetricTile("Output", "$outW × $outH", Modifier.weight(1f), valueColor = c.accent)
             }
 
-            // Dimensions & Lock control
-            AeroCard {
-                AeroSectionHeader("Dimensions (px)")
-                Spacer(Modifier.height(10.dp))
+            ImageSettingsCard(title = "Dimensions (px)") {
                 Row(
                     verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -801,13 +586,8 @@ fun ImageResizerTool(vm: AeroViewModel) {
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .size(48.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(ImageToolDefaults.InnerRadius))
                             .background(if (lockAspect) c.accent.copy(alpha = 0.12f) else c.surface2)
-                            .border(
-                                1.dp,
-                                if (lockAspect) c.accent.copy(alpha = 0.5f) else c.divider,
-                                RoundedCornerShape(12.dp),
-                            )
                             .clickable {
                                 lockAspect = !lockAspect
                                 if (lockAspect) {
@@ -841,7 +621,13 @@ fun ImageResizerTool(vm: AeroViewModel) {
                     )
                 }
                 Spacer(Modifier.height(14.dp))
-                Text("QUICK PRESETS", color = c.muted, fontFamily = AeroMono, fontSize = 10.sp, letterSpacing = 0.6.sp)
+                Text(
+                    text = "DIMENSION PRESETS",
+                    color = c.muted,
+                    fontFamily = AeroMono,
+                    fontSize = 10.sp,
+                    letterSpacing = 0.6.sp,
+                )
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                     val scalePresets = listOf(0.25, 0.5, 0.75, 1.0)
@@ -874,12 +660,14 @@ fun ImageResizerTool(vm: AeroViewModel) {
             }
 
             AeroButton(
-                text = if (isSaving) "Exporting…" else "Export Resized PNG ($outW × $outH)",
-                icon = Icons.Outlined.Download,
+                text = if (isSaving) "Resizing…" else "Resize & Save ($outW × $outH)",
+                icon = Icons.Outlined.AspectRatio,
                 variant = AeroButtonVariant.ACCENT,
                 enabled = !isSaving,
                 onClick = { saveLauncher.launch("aerokit_${outW}x${outH}.png") },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("resize_save_button"),
             )
         }
     }
@@ -910,8 +698,14 @@ fun ImageCropperTool(vm: AeroViewModel) {
     var selectedRatio by remember { mutableStateOf("1:1") }
     var panX by remember { mutableFloatStateOf(0.5f) }
     var panY by remember { mutableFloatStateOf(0.5f) }
+    var rotationDeg by remember { mutableIntStateOf(0) }
+    var flipH by remember { mutableStateOf(false) }
+    var flipV by remember { mutableStateOf(false) }
 
     val targetAspect = ratios.find { it.first == selectedRatio }?.second
+    val transformedBmp = remember(loaded?.bitmap, rotationDeg, flipH, flipV) {
+        loaded?.bitmap?.let { applyImageTransform(it, rotationDeg, flipH, flipV) }
+    }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
@@ -923,6 +717,9 @@ fun ImageCropperTool(vm: AeroViewModel) {
                 loaded = result
                 panX = 0.5f
                 panY = 0.5f
+                rotationDeg = 0
+                flipH = false
+                flipV = false
             } else {
                 vm.showToast("Unable to decode image", ToastTone.ERROR)
             }
@@ -930,7 +727,7 @@ fun ImageCropperTool(vm: AeroViewModel) {
     }
 
     val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
-        val bmp = loaded?.bitmap ?: return@rememberLauncherForActivityResult
+        val bmp = transformedBmp ?: return@rememberLauncherForActivityResult
         uri ?: return@rememberLauncherForActivityResult
         val rect = computeCropRect(bmp.width, bmp.height, targetAspect, panX, panY)
         scope.launch {
@@ -957,7 +754,7 @@ fun ImageCropperTool(vm: AeroViewModel) {
 
     val openPicker = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
-    StandardToolScreen {
+    StandardToolScreen(maxContentWidth = 600.dp) {
         StandardToolHeader(
             title = tool.name,
             subtitle = tool.shortSubtitle,
@@ -965,21 +762,20 @@ fun ImageCropperTool(vm: AeroViewModel) {
             toolId = tool.id,
             isFavorite = tool.id in favs,
             onToggleFavorite = { vm.toggleFavorite(tool.id) },
+            bottomSpacing = 0.dp,
         )
 
         val current = loaded
-        if (current == null) {
+        val bmp = transformedBmp
+        if (current == null || bmp == null) {
             ImageUploadArea(
-                title = "Select an image to crop",
-                subtitle = "Drag the crop boundary to frame your exact shot",
+                subtitle = "Pick a photo to crop, rotate, and flip",
                 isLoading = isLoading,
                 onClick = openPicker,
             )
-            AeroCard {
-                AeroSectionHeader("Precision Cropping")
-                Spacer(Modifier.height(6.dp))
+            ImageSettingsCard(title = "Precision Cropping") {
                 Text(
-                    "Pick any aspect ratio preset, drag the highlighted crop box directly on your image, and export a crisp lossless PNG.",
+                    "Choose an aspect ratio, rotate or flip as needed, drag the highlighted crop frame directly on the photo, and save a crisp lossless PNG.",
                     color = c.muted,
                     fontFamily = AeroSans,
                     fontSize = 13.sp,
@@ -987,7 +783,6 @@ fun ImageCropperTool(vm: AeroViewModel) {
                 )
             }
         } else {
-            val bmp = current.bitmap
             val cropRect = remember(bmp, targetAspect, panX, panY) {
                 computeCropRect(bmp.width, bmp.height, targetAspect, panX, panY)
             }
@@ -1001,18 +796,22 @@ fun ImageCropperTool(vm: AeroViewModel) {
                 height = bmp.height,
                 fileSizeBytes = current.fileSizeBytes,
                 onReplace = openPicker,
-                onRemove = { loaded = null },
+                onRemove = {
+                    loaded = null
+                    rotationDeg = 0
+                    flipH = false
+                    flipV = false
+                },
             )
 
-            // Interactive Crop Workspace
-            AeroCard(contentPadding = PaddingValues(12.dp)) {
+            ImageSettingsCard(contentPadding = PaddingValues(12.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 ) {
                     Text(
-                        "DRAG FRAME TO ADJUST",
+                        text = "DRAG FRAME TO ADJUST",
                         color = c.muted,
                         fontFamily = AeroMono,
                         fontSize = 10.sp,
@@ -1032,15 +831,14 @@ fun ImageCropperTool(vm: AeroViewModel) {
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(c.bg)
-                        .border(1.dp, c.divider, RoundedCornerShape(12.dp)),
+                        .clip(RoundedCornerShape(ImageToolDefaults.InnerRadius))
+                        .background(c.bg),
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(imgRatio)
-                            .heightIn(max = 360.dp)
+                            .heightIn(max = 340.dp)
                             .pointerInput(bmp, targetAspect) {
                                 detectDragGestures { change, dragAmount ->
                                     change.consume()
@@ -1072,14 +870,12 @@ fun ImageCropperTool(vm: AeroViewModel) {
                             val r = cropRect.right * sx
                             val b = cropRect.bottom * sy
                             val scrim = Color.Black.copy(alpha = 0.52f)
-                            // Outer darkened scrim
                             if (t > 0f) drawRect(scrim, Offset.Zero, Size(size.width, t))
                             if (b < size.height) drawRect(scrim, Offset(0f, b), Size(size.width, size.height - b))
                             if (l > 0f) drawRect(scrim, Offset(0f, t), Size(l, b - t))
                             if (r < size.width) drawRect(scrim, Offset(r, t), Size(size.width - r, b - t))
 
-                            // Rule of thirds lines
-                            val gridColor = Color.White.copy(alpha = 0.38f)
+                            val gridColor = Color.White.copy(alpha = 0.42f)
                             val w = r - l
                             val h = b - t
                             val gridStroke = 1.dp.toPx()
@@ -1089,15 +885,13 @@ fun ImageCropperTool(vm: AeroViewModel) {
                                 drawLine(gridColor, Offset(gx, t), Offset(gx, b), gridStroke)
                                 drawLine(gridColor, Offset(l, gy), Offset(r, gy), gridStroke)
                             }
-                            // Crop boundary border
                             drawRect(
                                 color = Color.White,
                                 topLeft = Offset(l, t),
                                 size = Size(w, h),
                                 style = Stroke(width = 2.dp.toPx()),
                             )
-                            // Corner handles
-                            val handleLen = min(20.dp.toPx(), min(w, h) * 0.25f)
+                            val handleLen = min(22.dp.toPx(), min(w, h) * 0.26f)
                             val handleW = 3.5.dp.toPx()
                             drawLine(accentColor, Offset(l, t), Offset(l + handleLen, t), handleW)
                             drawLine(accentColor, Offset(l, t), Offset(l, t + handleLen), handleW)
@@ -1112,10 +906,7 @@ fun ImageCropperTool(vm: AeroViewModel) {
                 }
             }
 
-            // Aspect ratios & output stats
-            AeroCard {
-                AeroSectionHeader("Aspect Ratio", count = "$outW × $outH px")
-                Spacer(Modifier.height(10.dp))
+            ImageSettingsCard(title = "Aspect Ratio & Transform", count = "$outW × $outH px") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                     ratios.forEach { (label, _) ->
                         AeroChip(
@@ -1129,15 +920,62 @@ fun ImageCropperTool(vm: AeroViewModel) {
                         )
                     }
                 }
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    ImageTransformButton(
+                        label = "Rotate L",
+                        icon = Icons.AutoMirrored.Outlined.RotateLeft,
+                        onClick = {
+                            rotationDeg = (rotationDeg - 90) % 360
+                            panX = 0.5f
+                            panY = 0.5f
+                        },
+                        modifier = Modifier.weight(1f).testTag("crop_rotate_left_button"),
+                    )
+                    ImageTransformButton(
+                        label = "Rotate R",
+                        icon = Icons.AutoMirrored.Outlined.RotateRight,
+                        onClick = {
+                            rotationDeg = (rotationDeg + 90) % 360
+                            panX = 0.5f
+                            panY = 0.5f
+                        },
+                        modifier = Modifier.weight(1f).testTag("crop_rotate_right_button"),
+                    )
+                    ImageTransformButton(
+                        label = "Flip H",
+                        icon = Icons.Outlined.Flip,
+                        active = flipH,
+                        onClick = {
+                            flipH = !flipH
+                            panX = 0.5f
+                            panY = 0.5f
+                        },
+                        modifier = Modifier.weight(1f).testTag("crop_flip_h_button"),
+                    )
+                    ImageTransformButton(
+                        label = "Flip V",
+                        icon = Icons.Outlined.SwapVert,
+                        active = flipV,
+                        onClick = {
+                            flipV = !flipV
+                            panX = 0.5f
+                            panY = 0.5f
+                        },
+                        modifier = Modifier.weight(1f).testTag("crop_flip_v_button"),
+                    )
+                }
             }
 
             AeroButton(
-                text = if (isSaving) "Saving…" else "Save Cropped PNG ($outW × $outH)",
-                icon = Icons.Outlined.Download,
+                text = if (isSaving) "Saving…" else "Crop & Save PNG ($outW × $outH)",
+                icon = Icons.Outlined.Crop,
                 variant = AeroButtonVariant.ACCENT,
                 enabled = !isSaving,
                 onClick = { saveLauncher.launch("aerokit_crop_${selectedRatio.lowercase().replace(":", "x")}.png") },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("crop_save_button"),
             )
         }
     }
@@ -1184,7 +1022,7 @@ fun ColorPickerTool(vm: AeroViewModel) {
     }
     val openPicker = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
-    StandardToolScreen {
+    StandardToolScreen(maxContentWidth = 600.dp) {
         StandardToolHeader(
             title = tool.name,
             subtitle = tool.shortSubtitle,
@@ -1192,17 +1030,16 @@ fun ColorPickerTool(vm: AeroViewModel) {
             toolId = tool.id,
             isFavorite = tool.id in favs,
             onToggleFavorite = { vm.toggleFavorite(tool.id) },
+            bottomSpacing = 0.dp,
         )
 
-        // Hero Preview Card
-        AeroCard(contentPadding = PaddingValues(12.dp)) {
+        ImageSettingsCard(contentPadding = PaddingValues(12.dp)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(148.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .height(144.dp)
+                    .clip(RoundedCornerShape(ImageToolDefaults.InnerRadius))
                     .background(color)
-                    .border(1.dp, c.divider, RoundedCornerShape(14.dp))
                     .clickable { vm.copyText(hex) }
                     .padding(16.dp),
             ) {
@@ -1226,46 +1063,25 @@ fun ColorPickerTool(vm: AeroViewModel) {
             AeroButton(
                 text = "Save Swatch",
                 icon = Icons.Outlined.BookmarkBorder,
-                variant = AeroButtonVariant.SECONDARY,
+                variant = AeroButtonVariant.ACCENT,
                 onClick = {
                     val next = (listOf(hex) + swatches.filterNot { it == hex }).take(20)
                     swatches = next
                     vm.storage.saveColorSwatches(next)
                     vm.showToast("Saved $hex", ToastTone.OK)
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testTag("color_save_swatch_button"),
             )
         }
 
-        // Color Values Card (HEX, RGB, HSL)
-        AeroCard(contentPadding = PaddingValues(0.dp)) {
-            ColorValueRow("HEX", hex) { vm.copyText(it) }
-            HorizontalDivider(color = c.divider)
-            ColorValueRow("RGB", rgb) { vm.copyText(it) }
-            HorizontalDivider(color = c.divider)
-            ColorValueRow("HSL", hsl) { vm.copyText(it) }
-        }
-
-        // RGB Sliders
-        AeroCard {
-            AeroSectionHeader("Adjust Channels")
-            Spacer(Modifier.height(8.dp))
-            ColorChannelSlider("R", r, { r = it }, Color(0xFFD71920))
-            ColorChannelSlider("G", g, { g = it }, Color(0xFF15803D))
-            ColorChannelSlider("B", b, { b = it }, Color(0xFF2563EB))
-        }
-
-        // Sample from Photo
-        AeroCard {
-            AeroSectionHeader("Sample from Photo")
-            Spacer(Modifier.height(10.dp))
+        ImageSettingsCard(title = "Sample from Photo") {
             val photo = sampleLoaded
             if (photo == null) {
                 ImageUploadArea(
-                    title = "Pick a photo to sample",
                     subtitle = "Tap any pixel to extract its exact color",
                     isLoading = isLoadingPhoto,
                     onClick = openPicker,
+                    minHeight = 156.dp,
                 )
             } else {
                 val bmp = photo.bitmap
@@ -1294,8 +1110,7 @@ fun ColorPickerTool(vm: AeroViewModel) {
                         .fillMaxWidth()
                         .aspectRatio(photoRatio)
                         .heightIn(max = 280.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .border(1.dp, c.divider, RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(ImageToolDefaults.InnerRadius))
                         .pointerInput(bmp) {
                             detectTapGestures { offset ->
                                 val nx = (offset.x / size.width).coerceIn(0f, 1f)
@@ -1329,29 +1144,40 @@ fun ColorPickerTool(vm: AeroViewModel) {
             }
         }
 
-        // Saved Swatches
+        ImageSettingsCard(contentPadding = PaddingValues(0.dp)) {
+            ColorValueRow("HEX", hex) { vm.copyText(it) }
+            HorizontalDivider(color = c.divider)
+            ColorValueRow("RGB", rgb) { vm.copyText(it) }
+            HorizontalDivider(color = c.divider)
+            ColorValueRow("HSL", hsl) { vm.copyText(it) }
+        }
+
+        ImageSettingsCard(title = "Adjust Channels") {
+            ColorChannelSlider("R", r, { r = it }, Color(0xFFD71920))
+            ColorChannelSlider("G", g, { g = it }, Color(0xFF15803D))
+            ColorChannelSlider("B", b, { b = it }, Color(0xFF2563EB))
+        }
+
         if (swatches.isNotEmpty()) {
-            AeroCard {
-                AeroSectionHeader(
-                    title = "Saved Swatches",
-                    count = "${swatches.size}",
-                    trailing = {
-                        Text(
-                            text = "Clear",
-                            color = c.muted,
-                            fontFamily = AeroMono,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 11.5.sp,
-                            modifier = Modifier
-                                .clickable {
-                                    swatches = emptyList()
-                                    vm.storage.saveColorSwatches(emptyList())
-                                }
-                                .padding(horizontal = 6.dp, vertical = 4.dp),
-                        )
-                    },
-                )
-                Spacer(Modifier.height(10.dp))
+            ImageSettingsCard(
+                title = "Saved Swatches",
+                count = "${swatches.size}",
+                trailing = {
+                    Text(
+                        text = "Clear",
+                        color = c.muted,
+                        fontFamily = AeroMono,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 11.5.sp,
+                        modifier = Modifier
+                            .clickable {
+                                swatches = emptyList()
+                                vm.storage.saveColorSwatches(emptyList())
+                            }
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                    )
+                },
+            ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                     swatches.forEach { s ->
                         val parsed = runCatching { s.toColorInt() }.getOrDefault(AndroidColor.BLACK)

@@ -1,8 +1,14 @@
 package com.example.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -14,10 +20,14 @@ import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,6 +55,7 @@ fun StandardToolHeader(
     bottomSpacing: Dp = 14.dp,
 ) {
     val c = AeroTheme.colors
+    val backInteraction = remember { MutableInteractionSource() }
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -55,11 +66,16 @@ fun StandardToolHeader(
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
+                    .pressScale(backInteraction, pressedScale = 0.92f)
                     .size(48.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(c.surface)
                     .border(1.dp, c.divider, RoundedCornerShape(12.dp))
-                    .clickable(onClick = onBack)
+                    .clickable(
+                        interactionSource = backInteraction,
+                        indication = ripple(),
+                        onClick = onBack,
+                    )
                     .testTag("back_button"),
             ) {
                 Icon(
@@ -102,21 +118,45 @@ fun StandardToolHeader(
             }
             if (isFavorite != null && onToggleFavorite != null) {
                 Spacer(Modifier.width(8.dp))
+                val favInteraction = remember { MutableInteractionSource() }
+                val reducedMotion = AeroTheme.reducedMotion
+                val colorSpec = if (reducedMotion) tween<androidx.compose.ui.graphics.Color>(0) else tween(200)
+                val favBg by animateColorAsState(if (isFavorite) c.accent.copy(alpha = 0.12f) else c.surface, colorSpec, label = "fav_bg")
+                val favBorder by animateColorAsState(if (isFavorite) c.accent.copy(alpha = 0.45f) else c.divider, colorSpec, label = "fav_border")
+                val favTint by animateColorAsState(if (isFavorite) c.accent else c.muted, colorSpec, label = "fav_tint")
+                val starScale by animateFloatAsState(
+                    targetValue = if (isFavorite) 1.12f else 1f,
+                    animationSpec = if (reducedMotion) tween(0) else spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMedium,
+                    ),
+                    label = "fav_star_scale",
+                )
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
+                        .pressScale(favInteraction, pressedScale = 0.9f)
                         .size(48.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(if (isFavorite) c.accent.copy(alpha = 0.12f) else c.surface)
-                        .border(1.dp, if (isFavorite) c.accent.copy(alpha = 0.45f) else c.divider, RoundedCornerShape(12.dp))
-                        .clickable(onClick = onToggleFavorite)
+                        .background(favBg)
+                        .border(1.dp, favBorder, RoundedCornerShape(12.dp))
+                        .clickable(
+                            interactionSource = favInteraction,
+                            indication = ripple(),
+                            onClick = onToggleFavorite,
+                        )
                         .testTag("header_fav_button"),
                 ) {
                     Icon(
                         imageVector = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
                         contentDescription = if (isFavorite) "Unpin $title" else "Pin $title",
-                        tint = if (isFavorite) c.accent else c.muted,
-                        modifier = Modifier.size(18.dp),
+                        tint = favTint,
+                        modifier = Modifier
+                            .size(18.dp)
+                            .graphicsLayer {
+                                scaleX = starScale
+                                scaleY = starScale
+                            },
                     )
                 }
             }

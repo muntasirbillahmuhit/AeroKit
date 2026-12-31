@@ -14,6 +14,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.AeroStorage
 import com.example.data.AppTab
 import com.example.data.AppView
+import com.example.data.NavDirection
 import com.example.data.PomodoroPhase
 import com.example.data.RecentToolEntry
 import com.example.data.SettingsSection
@@ -70,6 +71,9 @@ class AeroViewModel(application: Application) : AndroidViewModel(application) {
     private val _backStack = MutableStateFlow<List<AppView>>(emptyList())
     val backStack: StateFlow<List<AppView>> = _backStack.asStateFlow()
 
+    private val _navDirection = MutableStateFlow(NavDirection.TAB)
+    val navDirection: StateFlow<NavDirection> = _navDirection.asStateFlow()
+
     private val _themePrefs = MutableStateFlow(storage.loadThemePrefs())
     val themePrefs: StateFlow<ThemePreferences> = _themePrefs.asStateFlow()
 
@@ -116,6 +120,7 @@ class AeroViewModel(application: Application) : AndroidViewModel(application) {
     fun navigateTab(tab: AppTab) {
         val target = AppView.Tab(tab)
         if (_view.value == target && _backStack.value.isEmpty()) return
+        _navDirection.value = NavDirection.TAB
         _backStack.value = emptyList()
         _view.value = target
     }
@@ -123,6 +128,7 @@ class AeroViewModel(application: Application) : AndroidViewModel(application) {
     fun openCategory(categoryId: String) {
         val target = AppView.Category(categoryId)
         if (_view.value == target) return
+        _navDirection.value = NavDirection.PUSH
         _backStack.update { (it + _view.value).takeLast(MAX_BACK_STACK_SIZE) }
         _view.value = target
     }
@@ -130,6 +136,7 @@ class AeroViewModel(application: Application) : AndroidViewModel(application) {
     fun openSettingsSection(section: SettingsSection) {
         val target = AppView.SettingsSub(section)
         if (_view.value == target) return
+        _navDirection.value = NavDirection.PUSH
         _backStack.update { (it + _view.value).takeLast(MAX_BACK_STACK_SIZE) }
         _view.value = target
     }
@@ -139,6 +146,7 @@ class AeroViewModel(application: Application) : AndroidViewModel(application) {
         val target = AppView.Tool(toolId, initialTab ?: tool.initialTab)
         if (_view.value == target) return
         recordToolOpened(toolId)
+        _navDirection.value = NavDirection.PUSH
         _backStack.update { (it + _view.value).takeLast(MAX_BACK_STACK_SIZE) }
         _view.value = target
     }
@@ -146,6 +154,7 @@ class AeroViewModel(application: Application) : AndroidViewModel(application) {
     fun goBack(): Boolean {
         val stack = _backStack.value
         if (stack.isEmpty()) return false
+        _navDirection.value = NavDirection.POP
         _view.value = stack.last()
         _backStack.value = stack.dropLast(1)
         return true

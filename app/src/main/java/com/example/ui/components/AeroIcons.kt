@@ -99,6 +99,8 @@ fun toolIcon(toolId: String): ImageVector = when (toolId) {
     "storage_analyzer" -> Icons.Outlined.Storage
     "clear_cache" -> Icons.Outlined.DeleteSweep
     "sensor_tester" -> Icons.Outlined.Troubleshoot
+    "root_checker" -> Icons.Outlined.Shield
+    "location_detector" -> Icons.Outlined.MyLocation
     else -> Icons.Outlined.Build
 }
 
