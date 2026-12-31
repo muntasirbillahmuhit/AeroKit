@@ -1,18 +1,20 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,17 +30,25 @@ import com.example.ui.theme.AeroTheme
 fun HistoryScreen(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val recents by vm.recentEntries.collectAsStateWithLifecycle()
+    val listState = rememberLazyListState()
 
-    val grouped = remember(recents) {
+    val uniqueRecents = remember(recents) {
+        recents
+            .filter { ToolRegistry.toolById(it.toolId) != null }
+            .sortedByDescending { it.timestampMillis }
+            .distinctBy { it.toolId }
+    }
+
+    val grouped = remember(uniqueRecents) {
         val map = linkedMapOf("Today" to mutableListOf<RecentToolEntry>(), "Yesterday" to mutableListOf(), "Earlier" to mutableListOf())
-        recents.forEach { e ->
-            if (ToolRegistry.toolById(e.toolId) != null) map[groupLabel(e.timestampMillis)]?.add(e)
+        uniqueRecents.forEach { e ->
+            map[groupLabel(e.timestampMillis)]?.add(e)
         }
         map.entries.filter { it.value.isNotEmpty() }.map { it.key to it.value.toList() }
     }
 
     LazyColumn(
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        state = listState,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
@@ -46,13 +56,13 @@ fun HistoryScreen(vm: AeroViewModel) {
             Row(
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp),
             ) {
                 Column {
                     Text("History", color = c.ink, fontFamily = AeroDot, fontWeight = FontWeight.Bold, fontSize = 24.sp)
-                    Text("${recents.size} RECENTLY USED", color = c.muted, fontFamily = AeroMono, fontSize = 10.5.sp, letterSpacing = 0.8.sp)
+                    Text("${uniqueRecents.size} RECENTLY USED", color = c.muted, fontFamily = AeroMono, fontSize = 10.5.sp, letterSpacing = 0.8.sp)
                 }
-                if (recents.isNotEmpty()) {
+                if (uniqueRecents.isNotEmpty()) {
                     AeroButton(text = "Clear History", onClick = { vm.clearRecents() }, variant = AeroButtonVariant.SECONDARY, compact = true)
                 }
             }
@@ -69,24 +79,38 @@ fun HistoryScreen(vm: AeroViewModel) {
                 )
             }
         } else {
-            items(items = grouped, key = { it.first }) { (label, entries) ->
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AeroSectionHeader(label, count = "${entries.size}")
-                    AeroCard(contentPadding = PaddingValues(0.dp)) {
-                        entries.forEachIndexed { idx, entry ->
-                            val tool = ToolRegistry.toolById(entry.toolId) ?: return@forEachIndexed
-                            AeroToolRow(
-                                tool = tool,
-                                subtitle = "${formatMinimalTimestamp(entry.timestampMillis)} · ${entry.openCount}× opened",
-                                onClick = { vm.openTool(tool.id) },
-                                trailing = {
-                                    IconButton(onClick = { vm.removeRecent(tool.id) }) {
-                                        Icon(Icons.Outlined.DeleteOutline, contentDescription = "Remove ${tool.name}", tint = c.muted, modifier = Modifier.size(18.dp))
-                                    }
-                                },
-                            )
-                            if (idx < entries.lastIndex) HorizontalDivider(color = c.divider)
-                        }
+            grouped.forEachIndexed { groupIdx, (label, entries) ->
+                item(key = "section_$label") {
+                    Box(modifier = Modifier.padding(top = if (groupIdx == 0) 0.dp else 18.dp, bottom = 8.dp)) {
+                        AeroSectionHeader(label, count = "${entries.size}")
+                    }
+                }
+                itemsIndexed(
+                    items = entries,
+                    key = { _, entry -> entry.toolId },
+                ) { idx, entry ->
+                    val tool = ToolRegistry.toolById(entry.toolId) ?: return@itemsIndexed
+                    val isFirst = idx == 0
+                    val isLast = idx == entries.lastIndex
+                    val shape = RoundedCornerShape(
+                        topStart = if (isFirst) 16.dp else 0.dp,
+                        topEnd = if (isFirst) 16.dp else 0.dp,
+                        bottomStart = if (isLast) 16.dp else 0.dp,
+                        bottomEnd = if (isLast) 16.dp else 0.dp,
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(shape)
+                            .background(c.surface)
+                            .border(1.dp, c.divider, shape),
+                    ) {
+                        AeroToolRow(
+                            tool = tool,
+                            subtitle = formatMinimalTimestamp(entry.timestampMillis),
+                            onClick = { vm.openTool(tool.id) },
+                        )
+                        if (!isLast) HorizontalDivider(color = c.divider)
                     }
                 }
             }

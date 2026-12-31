@@ -1,8 +1,9 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Text
@@ -25,65 +26,74 @@ import com.example.ui.theme.AeroTheme
 fun FavoritesScreen(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val favorites by vm.favoriteIds.collectAsStateWithLifecycle()
-    val recents by vm.recentEntries.collectAsStateWithLifecycle()
     val activeIds by vm.activeToolIds.collectAsStateWithLifecycle()
 
-    val favoriteTools = remember(favorites) { favorites.mapNotNull { ToolRegistry.toolById(it) } }
-    val openCounts = remember(recents) { recents.associate { it.toolId to it.openCount } }
+    val listState = rememberLazyListState()
+    val favoriteTools = remember(favorites) { favorites.distinct().mapNotNull { ToolRegistry.toolById(it) } }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isWide = maxWidth >= 680.dp
         val cols = if (isWide) 3 else 2
+        val horizontalPad = if (isWide) 28.dp else 16.dp
+        val rows = remember(favoriteTools, cols) { favoriteTools.chunked(cols) }
 
-        Column(
+        LazyColumn(
+            state = listState,
             verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = if (isWide) 28.dp else 16.dp, vertical = 18.dp),
+            contentPadding = PaddingValues(horizontal = horizontalPad, vertical = 18.dp),
+            modifier = Modifier.fillMaxSize(),
         ) {
-            Row(
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column {
-                    Text("Favorites", color = c.ink, fontFamily = AeroDot, fontWeight = FontWeight.Bold, fontSize = if (isWide) 28.sp else 24.sp)
-                    Text(
-                        "${favoriteTools.size} PINNED ${if (favoriteTools.size == 1) "UTILITY" else "UTILITIES"}",
-                        color = c.muted,
-                        fontFamily = AeroMono,
-                        fontSize = 10.5.sp,
-                        letterSpacing = 0.8.sp,
-                    )
-                }
-                if (favoriteTools.isNotEmpty()) {
-                    AeroButton(text = "Clear All", onClick = { vm.clearFavorites() }, variant = AeroButtonVariant.SECONDARY, compact = true)
+            item(key = "header") {
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column {
+                        Text("Favorites", color = c.ink, fontFamily = AeroDot, fontWeight = FontWeight.Bold, fontSize = if (isWide) 28.sp else 24.sp)
+                        Text(
+                            "${favoriteTools.size} PINNED ${if (favoriteTools.size == 1) "UTILITY" else "UTILITIES"}",
+                            color = c.muted,
+                            fontFamily = AeroMono,
+                            fontSize = 10.5.sp,
+                            letterSpacing = 0.8.sp,
+                        )
+                    }
+                    if (favoriteTools.isNotEmpty()) {
+                        AeroButton(text = "Clear All", onClick = { vm.clearFavorites() }, variant = AeroButtonVariant.SECONDARY, compact = true)
+                    }
                 }
             }
 
             if (favoriteTools.isEmpty()) {
-                AeroEmptyState(
-                    icon = Icons.Outlined.StarOutline,
-                    title = "No pinned tools yet",
-                    message = "Tap the star icon on any tool card or inside a tool header to pin it here for quick access.",
-                    actionLabel = "Explore Tools",
-                    onAction = { vm.navigateTab(AppTab.EXPLORE) },
-                )
+                item(key = "empty") {
+                    AeroEmptyState(
+                        icon = Icons.Outlined.StarOutline,
+                        title = "No pinned tools yet",
+                        message = "Tap the star icon on any tool card or inside a tool header to pin it here for quick access.",
+                        actionLabel = "Explore Tools",
+                        onAction = { vm.navigateTab(AppTab.EXPLORE) },
+                    )
+                }
             } else {
-                AeroSectionHeader("Pinned", count = "${favoriteTools.size}")
-                favoriteTools.chunked(cols).forEach { row ->
+                item(key = "pinned_header") {
+                    AeroSectionHeader("Pinned", count = "${favoriteTools.size}")
+                }
+                items(
+                    items = rows,
+                    key = { row -> "fav_${row.joinToString("_") { it.id }}" },
+                ) { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                         row.forEach { tool ->
-                            AeroCatalogToolCard(
-                                tool = tool,
-                                isFavorite = true,
-                                isActive = tool.id in activeIds,
-                                openCount = openCounts[tool.id] ?: 0,
-                                onClick = { vm.openTool(tool.id) },
-                                onToggleFavorite = { vm.toggleFavorite(tool.id) },
-                                modifier = Modifier.weight(1f),
-                            )
+                            key(tool.id) {
+                                AeroCatalogToolCard(
+                                    tool = tool,
+                                    isFavorite = true,
+                                    isActive = tool.id in activeIds,
+                                    onClick = { vm.openTool(tool.id) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
                         }
                         repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
                     }

@@ -8,7 +8,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
@@ -274,12 +273,10 @@ fun AeroCatalogToolCard(
     isFavorite: Boolean,
     isActive: Boolean,
     onClick: () -> Unit,
-    onToggleFavorite: () -> Unit,
     modifier: Modifier = Modifier,
-    openCount: Int = 0,
 ) {
     val c = AeroTheme.colors
-    val badge = ToolRegistry.resolveToolBadge(tool, isFavorite, openCount, isActive)
+    val badge = ToolRegistry.resolveToolBadge(tool, isFavorite, isActive)
     val borderColor = when {
         isActive -> c.accent.copy(alpha = 0.65f)
         isFavorite -> c.accent.copy(alpha = 0.35f)
@@ -297,25 +294,8 @@ fun AeroCatalogToolCard(
             .padding(12.dp)
             .testTag("tool_card_${tool.id}"),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            AeroToolIconBox(toolId = tool.id, selected = isActive || isFavorite)
-            IconButton(
-                onClick = onToggleFavorite,
-                modifier = Modifier.testTag("fav_${tool.id}"),
-            ) {
-                Icon(
-                    imageVector = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                    contentDescription = if (isFavorite) "Unpin ${tool.name}" else "Pin ${tool.name}",
-                    tint = if (isFavorite) c.accent else c.muted,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-        }
-        Spacer(Modifier.height(6.dp))
+        AeroToolIconBox(toolId = tool.id, selected = isActive || isFavorite)
+        Spacer(Modifier.height(14.dp))
         Text(
             text = tool.name,
             color = c.ink,
@@ -334,26 +314,14 @@ fun AeroCatalogToolCard(
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.weight(1f))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(
-                text = badge.label,
-                color = if (badge.highlighted) c.accent else c.muted,
-                fontFamily = AeroMono,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 10.sp,
-                letterSpacing = 0.6.sp,
-            )
-            Icon(
-                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                contentDescription = null,
-                tint = c.muted,
-                modifier = Modifier.size(16.dp),
-            )
-        }
+        Text(
+            text = badge.label,
+            color = if (badge.highlighted) c.accent else c.muted,
+            fontFamily = AeroMono,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 10.sp,
+            letterSpacing = 0.6.sp,
+        )
     }
 }
 
@@ -363,9 +331,6 @@ fun AeroToolRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
-    isFavorite: Boolean? = null,
-    onToggleFavorite: (() -> Unit)? = null,
-    trailing: (@Composable () -> Unit)? = null,
 ) {
     val c = AeroTheme.colors
     Row(
@@ -374,7 +339,8 @@ fun AeroToolRow(
             .fillMaxWidth()
             .heightIn(min = 64.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .testTag("tool_row_${tool.id}"),
     ) {
         AeroToolIconBox(toolId = tool.id)
         Spacer(Modifier.width(12.dp))
@@ -397,23 +363,6 @@ fun AeroToolRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (trailing != null) trailing()
-        if (onToggleFavorite != null && isFavorite != null) {
-            IconButton(onClick = onToggleFavorite) {
-                Icon(
-                    imageVector = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                    contentDescription = if (isFavorite) "Unpin ${tool.name}" else "Pin ${tool.name}",
-                    tint = if (isFavorite) c.accent else c.muted,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-        }
-        Icon(
-            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-            contentDescription = null,
-            tint = c.muted,
-            modifier = Modifier.size(18.dp),
-        )
     }
 }
 

@@ -1,15 +1,16 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -26,14 +27,15 @@ import com.example.ui.theme.AeroTheme
 fun ExploreScreen(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val favorites by vm.favoriteIds.collectAsStateWithLifecycle()
-    val recents by vm.recentEntries.collectAsStateWithLifecycle()
     val activeIds by vm.activeToolIds.collectAsStateWithLifecycle()
 
-    var query by remember { mutableStateOf("") }
-    var selectedCat by remember { mutableStateOf<String?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var selectedCat by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val listState = rememberLazyListState()
+    val chipRowState = rememberLazyListState()
 
     val favoriteSet = remember(favorites) { favorites.toSet() }
-    val openCounts = remember(recents) { recents.associate { it.toolId to it.openCount } }
 
     val isGrouped = query.isBlank() && selectedCat == null
     val filtered = remember(query, selectedCat) { ToolRegistry.exploreTools(query, selectedCat) }
@@ -45,6 +47,7 @@ fun ExploreScreen(vm: AeroViewModel) {
         val filteredRows = remember(filtered, cols) { filtered.chunked(cols) }
 
         LazyColumn(
+            state = listState,
             verticalArrangement = Arrangement.spacedBy(16.dp),
             contentPadding = PaddingValues(horizontal = horizontalPad, vertical = 18.dp),
             modifier = Modifier.fillMaxSize(),
@@ -71,14 +74,16 @@ fun ExploreScreen(vm: AeroViewModel) {
             }
 
             item(key = "chips") {
-                Row(
+                LazyRow(
+                    state = chipRowState,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
                 ) {
-                    AeroChip("All (${ToolRegistry.TOOLS.size})", selectedCat == null, { selectedCat = null })
-                    ToolRegistry.CATEGORIES.forEach { cat ->
+                    item(key = "all") {
+                        AeroChip("All", selectedCat == null, { selectedCat = null })
+                    }
+                    items(items = ToolRegistry.CATEGORIES, key = { it.id }) { cat ->
                         AeroChip(
-                            label = "${cat.name} (${ToolRegistry.toolCountForCategory(cat.id)})",
+                            label = cat.name,
                             selected = selectedCat == cat.id,
                             onClick = { selectedCat = if (selectedCat == cat.id) null else cat.id },
                         )
@@ -98,13 +103,12 @@ fun ExploreScreen(vm: AeroViewModel) {
                     ) {
                         AeroSectionHeader(
                             title = cat.name,
-                            count = if (hasOverflow) "${preview.size}/${catTools.size}" else "${catTools.size}",
                             leadingIcon = categoryIcon(cat.id),
                             highlightCount = cat.id == ToolRegistry.CATEGORY_SENSORS,
                             trailing = if (hasOverflow) {
                                 {
                                     Text(
-                                        text = "All ${catTools.size}",
+                                        text = "See All",
                                         color = c.accent,
                                         fontFamily = AeroMono,
                                         fontWeight = FontWeight.SemiBold,
@@ -115,19 +119,21 @@ fun ExploreScreen(vm: AeroViewModel) {
                             } else null,
                         )
                         previewRows.forEach { row ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                                row.forEach { tool ->
-                                    AeroCatalogToolCard(
-                                        tool = tool,
-                                        isFavorite = tool.id in favoriteSet,
-                                        isActive = tool.id in activeIds,
-                                        openCount = openCounts[tool.id] ?: 0,
-                                        onClick = { vm.openTool(tool.id) },
-                                        onToggleFavorite = { vm.toggleFavorite(tool.id) },
-                                        modifier = Modifier.weight(1f),
-                                    )
+                            key(row.joinToString("_") { it.id }) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                                    row.forEach { tool ->
+                                        key(tool.id) {
+                                            AeroCatalogToolCard(
+                                                tool = tool,
+                                                isFavorite = tool.id in favoriteSet,
+                                                isActive = tool.id in activeIds,
+                                                onClick = { vm.openTool(tool.id) },
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                        }
+                                    }
+                                    repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
                                 }
-                                repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                     }
@@ -136,7 +142,6 @@ fun ExploreScreen(vm: AeroViewModel) {
                 item(key = "filtered_header") {
                     AeroSectionHeader(
                         title = selectedCat?.let { ToolRegistry.categoryById(it)?.name } ?: "Matching Tools",
-                        count = "${filtered.size}",
                         leadingIcon = selectedCat?.let { categoryIcon(it) },
                         highlightCount = selectedCat != null,
                         trailing = {
@@ -174,15 +179,15 @@ fun ExploreScreen(vm: AeroViewModel) {
                     ) { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                             row.forEach { tool ->
-                                AeroCatalogToolCard(
-                                    tool = tool,
-                                    isFavorite = tool.id in favoriteSet,
-                                    isActive = tool.id in activeIds,
-                                    openCount = openCounts[tool.id] ?: 0,
-                                    onClick = { vm.openTool(tool.id) },
-                                    onToggleFavorite = { vm.toggleFavorite(tool.id) },
-                                    modifier = Modifier.weight(1f),
-                                )
+                                key(tool.id) {
+                                    AeroCatalogToolCard(
+                                        tool = tool,
+                                        isFavorite = tool.id in favoriteSet,
+                                        isActive = tool.id in activeIds,
+                                        onClick = { vm.openTool(tool.id) },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
                             }
                             repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
                         }

@@ -162,13 +162,14 @@ fun AppShell(
                         Spacer(Modifier.height(12.dp))
                         HorizontalDivider(color = c.divider)
                         Spacer(Modifier.height(12.dp))
-                        Row(
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                        Text(
+                            text = "CATEGORIES",
+                            color = c.muted,
+                            fontFamily = AeroMono,
+                            fontSize = 10.sp,
+                            letterSpacing = 1.sp,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-                        ) {
-                            Text("CATEGORIES", color = c.muted, fontFamily = AeroMono, fontSize = 10.sp, letterSpacing = 1.sp)
-                            Text("${ToolRegistry.TOOLS.size}", color = c.muted, fontFamily = AeroMono, fontSize = 10.sp)
-                        }
+                        )
                         ToolRegistry.CATEGORIES.forEach { cat ->
                             val selected = activeCatId == cat.id
                             Row(
@@ -193,7 +194,6 @@ fun AppShell(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f),
                                 )
-                                Text("${ToolRegistry.toolCountForCategory(cat.id)}", color = c.muted, fontFamily = AeroMono, fontSize = 10.sp)
                             }
                         }
                     }

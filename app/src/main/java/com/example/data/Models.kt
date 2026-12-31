@@ -19,7 +19,6 @@ data class ThemePreferences(
 data class RecentToolEntry(
     val toolId: String,
     val timestampMillis: Long,
-    val openCount: Int = 1,
 )
 
 @Serializable
@@ -224,6 +223,13 @@ sealed interface AppView {
     data class Category(val categoryId: String) : AppView
     data class SettingsSub(val section: SettingsSection) : AppView
     data class Tool(val toolId: String, val initialTab: String? = null) : AppView
+}
+
+fun AppView.stateKey(): String = when (this) {
+    is AppView.Tab -> "tab_${tab.name}"
+    is AppView.Category -> "cat_$categoryId"
+    is AppView.SettingsSub -> "settings_${section.name}"
+    is AppView.Tool -> "tool_${toolId}_${initialTab.orEmpty()}"
 }
 
 enum class ToastTone { DEFAULT, OK, ERROR }

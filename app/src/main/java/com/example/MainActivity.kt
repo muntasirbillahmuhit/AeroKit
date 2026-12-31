@@ -8,11 +8,15 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.AppTab
 import com.example.data.AppView
+import com.example.data.stateKey
 import com.example.state.AeroViewModel
 import com.example.ui.components.AeroEmptyState
 import com.example.ui.components.AppShell
@@ -38,23 +42,47 @@ class MainActivity : ComponentActivity() {
 private fun AeroApp(vm: AeroViewModel) {
     val view by vm.view.collectAsStateWithLifecycle()
     val backStack by vm.backStack.collectAsStateWithLifecycle()
+    val saveableStateHolder = rememberSaveableStateHolder()
+    val trackedNonTabKeys = remember { mutableSetOf<String>() }
+
+    val activeNonTabKeys = remember(view, backStack) {
+        buildSet {
+            val curKey = view.stateKey()
+            if (!curKey.startsWith("tab_")) add(curKey)
+            backStack.forEach {
+                val k = it.stateKey()
+                if (!k.startsWith("tab_")) add(k)
+            }
+        }
+    }
+
+    LaunchedEffect(activeNonTabKeys) {
+        val evicted = trackedNonTabKeys.filterNot { it in activeNonTabKeys }
+        evicted.forEach {
+            saveableStateHolder.removeState(it)
+            trackedNonTabKeys.remove(it)
+        }
+        trackedNonTabKeys.addAll(activeNonTabKeys)
+    }
 
     BackHandler(enabled = backStack.isNotEmpty()) {
         vm.goBack()
     }
 
     AppShell(vm = vm) {
-        when (val v = view) {
-            is AppView.Tab -> when (v.tab) {
-                AppTab.HOME -> HomeScreen(vm)
-                AppTab.EXPLORE -> ExploreScreen(vm)
-                AppTab.FAVORITES -> FavoritesScreen(vm)
-                AppTab.HISTORY -> HistoryScreen(vm)
-                AppTab.SETTINGS -> SettingsScreen(vm)
+        saveableStateHolder.SaveableStateProvider(key = view.stateKey()) {
+            when (val v = view) {
+                is AppView.Tab -> when (v.tab) {
+                    AppTab.HOME -> HomeScreen(vm)
+                    AppTab.EXPLORE -> ExploreScreen(vm)
+                    AppTab.FAVORITES -> FavoritesScreen(vm)
+                    AppTab.HISTORY -> HistoryScreen(vm)
+                    AppTab.SETTINGS -> SettingsScreen(vm)
+                }
+                is AppView.Category -> CategoryToolsScreen(vm, v.categoryId)
+                is AppView.SettingsSub -> SettingsSubScreen(vm, v.section)
+                is AppView.Tool -> ToolRouter(vm, v.toolId, v.initialTab)
             }
-            is AppView.Category -> CategoryToolsScreen(vm, v.categoryId)
-            is AppView.SettingsSub -> SettingsSubScreen(vm, v.section)
-            is AppView.Tool -> ToolRouter(vm, v.toolId, v.initialTab)
         }
     }
 }

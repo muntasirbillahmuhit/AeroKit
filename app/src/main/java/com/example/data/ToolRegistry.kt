@@ -184,12 +184,10 @@ object ToolRegistry {
     fun resolveToolBadge(
         tool: AeroToolItem,
         isFavorite: Boolean = false,
-        openCount: Int = 0,
         isActive: Boolean = false,
     ): ToolBadge {
         if (isActive) return ToolBadge("ACTIVE", true)
         if (isFavorite) return ToolBadge("PINNED", true)
-        if (openCount >= 2) return ToolBadge("${openCount}×", true)
         if (tool.id == "sound_meter") return ToolBadge("MIC", true)
         if (tool.id == "flashlight" || tool.id == "qr_scanner") return ToolBadge("CAM", true)
         if (tool.id in LIVE_SENSOR_TOOL_IDS) return ToolBadge("LIVE", true)

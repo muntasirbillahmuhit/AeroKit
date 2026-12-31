@@ -87,9 +87,9 @@ class AeroStorage(context: Context) {
         write(StorageKeys.FAVORITES, ids.filter { ToolRegistry.toolById(it) != null }.distinct())
 
     fun loadRecents(): List<RecentToolEntry> =
-        read(StorageKeys.RECENTS, emptyList<RecentToolEntry>())
-            .filter { ToolRegistry.toolById(it.toolId) != null && it.timestampMillis > 0L }
-    fun saveRecents(entries: List<RecentToolEntry>) = write(StorageKeys.RECENTS, entries.take(40))
+        deduplicateRecentEntries(read(StorageKeys.RECENTS, emptyList<RecentToolEntry>()))
+    fun saveRecents(entries: List<RecentToolEntry>) =
+        write(StorageKeys.RECENTS, deduplicateRecentEntries(entries))
 
     fun loadNotes(): List<NoteItem> = read(StorageKeys.NOTES, emptyList())
     fun saveNotes(notes: List<NoteItem>) = write(StorageKeys.NOTES, notes)
@@ -118,7 +118,7 @@ class AeroStorage(context: Context) {
     fun resolveQuickAccessTools(entries: List<RecentToolEntry>, maxCount: Int = 6): List<ToolRegistry.AeroToolItem> {
         val result = mutableListOf<ToolRegistry.AeroToolItem>()
         val seen = mutableSetOf<String>()
-        val sorted = entries.sortedWith(compareByDescending<RecentToolEntry> { it.openCount }.thenByDescending { it.timestampMillis })
+        val sorted = entries.sortedByDescending { it.timestampMillis }
         for (e in sorted) {
             if (result.size >= maxCount) return result
             val t = ToolRegistry.toolById(e.toolId)
@@ -156,8 +156,8 @@ class AeroStorage(context: Context) {
             "Unsupported backup schema version: ${parsed.schemaVersion}"
         }
         return parsed.copy(
-            favoriteToolIds = parsed.favoriteToolIds.filter { ToolRegistry.toolById(it) != null },
-            recentTools = parsed.recentTools.filter { it.timestampMillis > 0 && ToolRegistry.toolById(it.toolId) != null },
+            favoriteToolIds = parsed.favoriteToolIds.filter { ToolRegistry.toolById(it) != null }.distinct(),
+            recentTools = deduplicateRecentEntries(parsed.recentTools),
             notes = parsed.notes.filter { it.id.isNotBlank() && (it.title.isNotBlank() || it.content.isNotBlank()) },
             todos = parsed.todos.filter { it.id.isNotBlank() && it.text.isNotBlank() },
         )
@@ -168,15 +168,10 @@ class AeroStorage(context: Context) {
         saveFavorites(favs)
 
         val recents = if (merge) {
-            val map = linkedMapOf<String, RecentToolEntry>()
-            for (r in loadRecents() + bundle.recentTools) {
-                val ex = map[r.toolId]
-                map[r.toolId] = if (ex != null) {
-                    RecentToolEntry(r.toolId, maxOf(ex.timestampMillis, r.timestampMillis), maxOf(ex.openCount, maxOf(1, r.openCount)))
-                } else r.copy(openCount = maxOf(1, r.openCount))
-            }
-            map.values.sortedByDescending { it.timestampMillis }.take(40)
-        } else bundle.recentTools.take(40)
+            deduplicateRecentEntries(loadRecents() + bundle.recentTools)
+        } else {
+            deduplicateRecentEntries(bundle.recentTools)
+        }
         saveRecents(recents)
 
         val speeds = if (merge) {
@@ -248,7 +243,55 @@ class AeroStorage(context: Context) {
 
     companion object {
         const val MAX_BACKUP_CHARS = 10 * 1024 * 1024
+        const val MAX_RECENT_TOOLS = 40
     }
+}
+
+/**
+ * Normalizes recent tool entries so every valid toolId appears at most once,
+ * keeping the newest timestamp, ordered most-recently-opened first.
+ */
+fun deduplicateRecentEntries(
+    entries: Iterable<RecentToolEntry>,
+    maxCount: Int = AeroStorage.MAX_RECENT_TOOLS,
+): List<RecentToolEntry> {
+    val merged = linkedMapOf<String, RecentToolEntry>()
+    for (entry in entries) {
+        if (entry.timestampMillis <= 0L || ToolRegistry.toolById(entry.toolId) == null) continue
+        val existing = merged[entry.toolId]
+        merged[entry.toolId] = if (existing == null) {
+            entry
+        } else {
+            RecentToolEntry(
+                toolId = entry.toolId,
+                timestampMillis = maxOf(existing.timestampMillis, entry.timestampMillis),
+            )
+        }
+    }
+    return merged.values
+        .sortedByDescending { it.timestampMillis }
+        .take(maxCount)
+}
+
+/**
+ * Records opening [toolId] without introducing duplicate entries:
+ * updates the existing entry's last-opened timestamp and moves it to the top.
+ */
+fun recordToolOpenInList(
+    entries: List<RecentToolEntry>,
+    toolId: String,
+    timestampMillis: Long = System.currentTimeMillis(),
+    maxCount: Int = AeroStorage.MAX_RECENT_TOOLS,
+): List<RecentToolEntry> {
+    if (ToolRegistry.toolById(toolId) == null) return deduplicateRecentEntries(entries, maxCount)
+    val normalized = deduplicateRecentEntries(entries, Int.MAX_VALUE)
+    val updated = RecentToolEntry(
+        toolId = toolId,
+        timestampMillis = timestampMillis,
+    )
+    return (listOf(updated) + normalized.filterNot { it.toolId == toolId })
+        .sortedByDescending { it.timestampMillis }
+        .take(maxCount)
 }
 
 // Single-shot tool handoff broker & in-memory network session store

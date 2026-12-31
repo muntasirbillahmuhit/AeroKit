@@ -1,8 +1,9 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -20,50 +21,58 @@ import com.example.ui.theme.AeroTheme
 fun CategoryToolsScreen(vm: AeroViewModel, categoryId: String) {
     val c = AeroTheme.colors
     val favorites by vm.favoriteIds.collectAsStateWithLifecycle()
-    val recents by vm.recentEntries.collectAsStateWithLifecycle()
     val activeIds by vm.activeToolIds.collectAsStateWithLifecycle()
 
+    val listState = rememberLazyListState()
     val category = remember(categoryId) { ToolRegistry.categoryById(categoryId) }
     val tools = remember(categoryId) { ToolRegistry.toolsForCategory(categoryId) }
     val favoriteSet = remember(favorites) { favorites.toSet() }
-    val openCounts = remember(recents) { recents.associate { it.toolId to it.openCount } }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val cols = if (maxWidth >= 680.dp) 3 else 2
+        val rows = remember(tools, cols) { tools.chunked(cols) }
 
-        Column(
+        LazyColumn(
+            state = listState,
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+            contentPadding = PaddingValues(16.dp),
+            modifier = Modifier.fillMaxSize(),
         ) {
-            ToolScreenHeader(
-                title = category?.name ?: "Category",
-                subtitle = "${tools.size} Tools",
-                onBack = { vm.goBack() },
-            )
-            if (!category?.description.isNullOrBlank()) {
-                Text(category!!.description, color = c.muted, fontFamily = AeroSans, fontSize = 13.5.sp)
-                Spacer(Modifier.height(4.dp))
+            item(key = "header") {
+                ToolScreenHeader(
+                    title = category?.name ?: "Category",
+                    subtitle = null,
+                    onBack = { vm.goBack() },
+                )
             }
-            tools.chunked(cols).forEach { row ->
+            if (!category?.description.isNullOrBlank()) {
+                item(key = "description") {
+                    Column {
+                        Text(category!!.description, color = c.muted, fontFamily = AeroSans, fontSize = 13.5.sp)
+                        Spacer(Modifier.height(4.dp))
+                    }
+                }
+            }
+            items(
+                items = rows,
+                key = { row -> "catrow_${row.joinToString("_") { it.id }}" },
+            ) { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                     row.forEach { tool ->
-                        AeroCatalogToolCard(
-                            tool = tool,
-                            isFavorite = tool.id in favoriteSet,
-                            isActive = tool.id in activeIds,
-                            openCount = openCounts[tool.id] ?: 0,
-                            onClick = { vm.openTool(tool.id) },
-                            onToggleFavorite = { vm.toggleFavorite(tool.id) },
-                            modifier = Modifier.weight(1f),
-                        )
+                        key(tool.id) {
+                            AeroCatalogToolCard(
+                                tool = tool,
+                                isFavorite = tool.id in favoriteSet,
+                                isActive = tool.id in activeIds,
+                                onClick = { vm.openTool(tool.id) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                     repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
-            Spacer(Modifier.height(12.dp))
+            item(key = "bottom_spacer") { Spacer(Modifier.height(12.dp)) }
         }
     }
 }

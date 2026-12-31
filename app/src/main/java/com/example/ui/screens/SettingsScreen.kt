@@ -346,7 +346,6 @@ fun SettingsSubScreen(vm: AeroViewModel, section: SettingsSection) {
                 AeroCard {
                     AeroSectionHeader(
                         title = "Catalog Overview",
-                        count = "${ToolRegistry.TOOLS.size} tools",
                         trailing = {
                             AeroButton("Explore", variant = AeroButtonVariant.GHOST, compact = true, onClick = { vm.navigateTab(AppTab.EXPLORE) })
                         },
@@ -384,8 +383,6 @@ fun SettingsSubScreen(vm: AeroViewModel, section: SettingsSection) {
                                 Text(cat.name, color = c.ink, fontFamily = AeroSans, fontWeight = FontWeight.Medium, fontSize = 14.sp)
                                 Text(cat.description, color = c.muted, fontFamily = AeroSans, fontSize = 11.5.sp, maxLines = 2)
                             }
-                            Spacer(Modifier.width(12.dp))
-                            Text("${ToolRegistry.toolCountForCategory(cat.id)}", color = c.muted, fontFamily = AeroMono, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                         }
                         if (idx < ToolRegistry.CATEGORIES.lastIndex) HorizontalDivider(color = c.divider)
                     }

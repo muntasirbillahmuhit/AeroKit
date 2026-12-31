@@ -24,6 +24,7 @@ import com.example.data.ToastMessage
 import com.example.data.ToastTone
 import com.example.data.ToolRegistry
 import com.example.data.logic.ProductivityLogic
+import com.example.data.recordToolOpenInList
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -113,25 +114,33 @@ class AeroViewModel(application: Application) : AndroidViewModel(application) {
 
     // Navigation
     fun navigateTab(tab: AppTab) {
+        val target = AppView.Tab(tab)
+        if (_view.value == target && _backStack.value.isEmpty()) return
         _backStack.value = emptyList()
-        _view.value = AppView.Tab(tab)
+        _view.value = target
     }
 
     fun openCategory(categoryId: String) {
-        _backStack.update { it + _view.value }
-        _view.value = AppView.Category(categoryId)
+        val target = AppView.Category(categoryId)
+        if (_view.value == target) return
+        _backStack.update { (it + _view.value).takeLast(MAX_BACK_STACK_SIZE) }
+        _view.value = target
     }
 
     fun openSettingsSection(section: SettingsSection) {
-        _backStack.update { it + _view.value }
-        _view.value = AppView.SettingsSub(section)
+        val target = AppView.SettingsSub(section)
+        if (_view.value == target) return
+        _backStack.update { (it + _view.value).takeLast(MAX_BACK_STACK_SIZE) }
+        _view.value = target
     }
 
     fun openTool(toolId: String, initialTab: String? = null) {
         val tool = ToolRegistry.toolById(toolId) ?: return
+        val target = AppView.Tool(toolId, initialTab ?: tool.initialTab)
+        if (_view.value == target) return
         recordToolOpened(toolId)
-        _backStack.update { it + _view.value }
-        _view.value = AppView.Tool(toolId, initialTab ?: tool.initialTab)
+        _backStack.update { (it + _view.value).takeLast(MAX_BACK_STACK_SIZE) }
+        _view.value = target
     }
 
     fun goBack(): Boolean {
@@ -224,11 +233,8 @@ class AeroViewModel(application: Application) : AndroidViewModel(application) {
     // Recents
     private fun recordToolOpened(toolId: String) {
         _recentEntries.update { prev ->
-            val existing = prev.find { it.toolId == toolId }
-            val next = (listOf(RecentToolEntry(toolId, System.currentTimeMillis(), (existing?.openCount ?: 0) + 1)) +
-                prev.filterNot { it.toolId == toolId }).take(40)
-            storage.saveRecents(next)
-            next
+            recordToolOpenInList(prev, toolId, System.currentTimeMillis(), AeroStorage.MAX_RECENT_TOOLS)
+                .also(storage::saveRecents)
         }
     }
 
@@ -405,5 +411,9 @@ class AeroViewModel(application: Application) : AndroidViewModel(application) {
         pmJob?.cancel()
         _pomodoro.update { it.copy(phase = phase, isRunning = false, remainingSec = phase.durationSec) }
         haptic(8L)
+    }
+
+    companion object {
+        private const val MAX_BACK_STACK_SIZE = 50
     }
 }
