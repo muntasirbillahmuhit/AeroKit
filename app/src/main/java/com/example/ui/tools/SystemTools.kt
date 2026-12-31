@@ -84,8 +84,8 @@ fun DeviceInfoTool(vm: AeroViewModel) {
     ) {
         ToolScreenHeader(
             tool.name, tool.shortSubtitle, { vm.goBack() },
+            toolId = tool.id,
             isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) },
-            extra = { CopyButton(rows.joinToString("\n") { "${it.first}: ${it.second}" }, onCopy = { vm.copyText(it) }) },
         )
         AeroCard(contentPadding = PaddingValues(0.dp)) {
             rows.forEachIndexed { idx, (k, v) ->
@@ -96,6 +96,7 @@ fun DeviceInfoTool(vm: AeroViewModel) {
                 if (idx < rows.lastIndex) HorizontalDivider(color = c.divider)
             }
         }
+        CopyButton(rows.joinToString("\n") { "${it.first}: ${it.second}" }, onCopy = { vm.copyText(it) }, label = "Copy Device Specs")
     }
 }
 
@@ -143,7 +144,7 @@ fun BatteryMonitorTool(vm: AeroViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
 
         AeroCard {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
@@ -210,7 +211,7 @@ fun StorageAnalyzerTool(vm: AeroViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
 
         AeroCard {
             AeroSectionHeader("Device Storage", count = "${(usedFrac * 100).toInt()}% used")
@@ -316,7 +317,7 @@ fun ClearCacheTool(vm: AeroViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
 
         AeroCard {
             val totalReclaimable = cacheEntries.sumOf { it.bytes } + diskCacheBytes
@@ -381,7 +382,7 @@ fun SensorTesterTool(vm: AeroViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
-        ToolScreenHeader(tool.name, "${sensors.size} sensors detected", { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        ToolScreenHeader(tool.name, "${sensors.size} sensors detected", { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
 
         AeroCard(contentPadding = PaddingValues(0.dp)) {
             sensors.forEachIndexed { idx, s ->

@@ -7,13 +7,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -425,85 +422,19 @@ fun ToolScreenHeader(
     subtitle: String?,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    toolId: String? = null,
     isFavorite: Boolean? = null,
     onToggleFavorite: (() -> Unit)? = null,
-    extra: (@Composable () -> Unit)? = null,
 ) {
-    val c = AeroTheme.colors
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(c.surface)
-                    .border(1.dp, c.divider, RoundedCornerShape(12.dp))
-                    .clickable(onClick = onBack)
-                    .testTag("back_button"),
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "Go back",
-                    tint = c.ink,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    color = c.ink,
-                    fontFamily = AeroDot,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (!subtitle.isNullOrBlank()) {
-                    Text(
-                        text = subtitle.uppercase(),
-                        color = c.muted,
-                        fontFamily = AeroMono,
-                        fontSize = 10.5.sp,
-                        letterSpacing = 0.8.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            if (extra != null) {
-                Spacer(Modifier.width(8.dp))
-                extra()
-            }
-            if (isFavorite != null && onToggleFavorite != null) {
-                Spacer(Modifier.width(8.dp))
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (isFavorite) c.accent.copy(alpha = 0.12f) else c.surface)
-                        .border(1.dp, if (isFavorite) c.accent.copy(alpha = 0.45f) else c.divider, RoundedCornerShape(12.dp))
-                        .clickable(onClick = onToggleFavorite)
-                        .testTag("header_fav_button"),
-                ) {
-                    Icon(
-                        imageVector = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                        contentDescription = if (isFavorite) "Unpin tool" else "Pin tool",
-                        tint = if (isFavorite) c.accent else c.muted,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        HorizontalDivider(thickness = 1.dp, color = c.divider)
-        Spacer(Modifier.height(14.dp))
-    }
+    StandardToolHeader(
+        title = title,
+        onBack = onBack,
+        modifier = modifier,
+        toolId = toolId,
+        subtitle = subtitle,
+        isFavorite = isFavorite,
+        onToggleFavorite = onToggleFavorite,
+    )
 }
 
 @Composable

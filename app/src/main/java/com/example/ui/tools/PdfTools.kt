@@ -138,7 +138,7 @@ fun MergePdfTool(vm: AeroViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
 
         AeroCard {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -239,7 +239,7 @@ fun SplitPdfTool(vm: AeroViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
 
         AeroCard {
             AeroButton("Select PDF", icon = Icons.Outlined.Upload, variant = AeroButtonVariant.SECONDARY, onClick = {
@@ -320,7 +320,7 @@ fun ImagesToPdfTool(vm: AeroViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
 
         AeroCard {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -418,7 +418,7 @@ fun RotatePdfTool(vm: AeroViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
 
         AeroCard {
             AeroButton("Select PDF", icon = Icons.Outlined.Upload, variant = AeroButtonVariant.SECONDARY, onClick = {

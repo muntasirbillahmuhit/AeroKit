@@ -79,7 +79,7 @@ fun JsonFormatterTool(vm: AeroViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AeroChip("2 Spaces", !minified && indent == 2, { minified = false; indent = 2 })
@@ -160,7 +160,7 @@ fun QrGeneratorTool(vm: AeroViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
             DeveloperLogic.BARCODE_SYMBOLOGIES.forEach { s ->
@@ -256,7 +256,7 @@ fun QrScannerTool(vm: AeroViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
 
         AeroCard {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -382,7 +382,7 @@ fun PasswordGeneratorTool(vm: AeroViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
 
         AeroCard {
             Text(password, color = c.ink, fontFamily = AeroMono, fontWeight = FontWeight.Bold, fontSize = 19.sp)
@@ -439,7 +439,7 @@ fun UuidGeneratorTool(vm: AeroViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
         AeroCard {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(1, 5, 10, 25).forEach { n -> AeroChip("$n", count == n, { count = n; output = DeveloperLogic.generateUuids(n, upper, noHyphen) }) }
@@ -473,7 +473,7 @@ fun TimestampConverterTool(vm: AeroViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
         AeroCard {
             AeroTextField(value = input, onValueChange = { input = it }, label = "Unix Epoch (sec or ms)", mono = true)
             Spacer(Modifier.height(10.dp))
@@ -517,7 +517,7 @@ fun Base64EncoderTool(vm: AeroViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AeroChip("Encode", !decodeMode, { decodeMode = false })
             AeroChip("Decode", decodeMode, { decodeMode = true })

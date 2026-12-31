@@ -147,20 +147,9 @@ fun ConverterTool(vm: AeroViewModel, toolId: String, initialTab: String?) {
             title = tool.name,
             subtitle = tab.label,
             onBack = { vm.goBack() },
+            toolId = tool.id,
             isFavorite = tool.id in favs,
             onToggleFavorite = { vm.toggleFavorite(tool.id) },
-            extra = if (tab == ConverterCategory.CURRENCY) {
-                {
-                    AeroButton(
-                        text = if (loadingRates) "…" else "Refresh",
-                        icon = Icons.Outlined.Refresh,
-                        variant = AeroButtonVariant.SECONDARY,
-                        compact = true,
-                        enabled = !loadingRates,
-                        onClick = { refreshRates() },
-                    )
-                }
-            } else null,
         )
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
@@ -170,6 +159,23 @@ fun ConverterTool(vm: AeroViewModel, toolId: String, initialTab: String?) {
         }
 
         AeroCard {
+            if (tab == ConverterCategory.CURRENCY) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                ) {
+                    Text("LIVE EXCHANGE RATES", color = c.muted, fontFamily = AeroMono, fontSize = 10.5.sp, letterSpacing = 0.6.sp)
+                    AeroButton(
+                        text = if (loadingRates) "Updating…" else "Refresh",
+                        icon = Icons.Outlined.Refresh,
+                        variant = AeroButtonVariant.SECONDARY,
+                        compact = true,
+                        enabled = !loadingRates,
+                        onClick = { refreshRates() },
+                    )
+                }
+            }
             AeroTextField(value = amount, onValueChange = { amount = it }, label = "Amount", mono = true)
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {

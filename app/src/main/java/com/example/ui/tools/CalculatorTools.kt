@@ -142,34 +142,40 @@ fun BasicCalculatorTool(vm: AeroViewModel) {
             title = tool.name,
             subtitle = tool.shortSubtitle,
             onBack = { vm.goBack() },
+            toolId = tool.id,
             isFavorite = tool.id in favs,
             onToggleFavorite = { vm.toggleFavorite(tool.id) },
-            extra = {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(c.surface)
-                        .border(1.dp, c.divider, RoundedCornerShape(12.dp))
-                        .clickable { historyOpen = true },
-                ) {
-                    Icon(Icons.Outlined.History, contentDescription = "Tape history", tint = c.ink, modifier = Modifier.size(18.dp))
-                }
-            },
         )
 
         // Flexible Display Area
         AeroCard(modifier = Modifier.weight(0.38f).fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.Bottom, modifier = Modifier.fillMaxSize()) {
-                Box(modifier = Modifier.fillMaxWidth().horizontalScroll(exprScroll), contentAlignment = Alignment.CenterEnd) {
-                    Text(
-                        text = expr.ifEmpty { " " },
-                        color = c.muted,
-                        fontFamily = AeroMono,
-                        fontSize = 18.sp,
-                        maxLines = 1,
-                    )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(c.surface2)
+                            .border(1.dp, c.divider, RoundedCornerShape(12.dp))
+                            .clickable { historyOpen = true },
+                    ) {
+                        Icon(Icons.Outlined.History, contentDescription = "Tape history", tint = c.ink, modifier = Modifier.size(18.dp))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Box(modifier = Modifier.weight(1f).horizontalScroll(exprScroll), contentAlignment = Alignment.CenterEnd) {
+                        Text(
+                            text = expr.ifEmpty { " " },
+                            color = c.muted,
+                            fontFamily = AeroMono,
+                            fontSize = 18.sp,
+                            maxLines = 1,
+                        )
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(
@@ -376,6 +382,7 @@ fun ScientificCalculatorTool(vm: AeroViewModel) {
             title = tool.name,
             subtitle = "AeroSci Engine",
             onBack = { vm.goBack() },
+            toolId = tool.id,
             isFavorite = tool.id in favs,
             onToggleFavorite = { vm.toggleFavorite(tool.id) },
         )
@@ -609,7 +616,7 @@ fun PercentageCalculatorTool(vm: AeroViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
             AeroChip("X% of Y", mode == 0, { mode = 0 })
@@ -662,7 +669,7 @@ fun AgeCalculatorTool(vm: AeroViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
 
         AeroCard {
             AeroSectionHeader("Date of Birth")

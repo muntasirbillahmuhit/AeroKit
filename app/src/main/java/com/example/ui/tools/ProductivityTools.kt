@@ -66,7 +66,7 @@ fun WorldClockTool(vm: AeroViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
 
         AeroCard {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
@@ -140,18 +140,17 @@ fun WeatherTool(vm: AeroViewModel) {
     ) {
         ToolScreenHeader(
             tool.name, "Open-Meteo", { vm.goBack() },
+            toolId = tool.id,
             isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) },
-            extra = {
-                AeroChip(if (prefs.unit == "metric") "°C" else "°F", true, {
-                    val next = if (prefs.unit == "metric") "imperial" else "metric"
-                    prefs = prefs.copy(unit = next).also(vm.storage::saveWeatherPrefs)
-                })
-            },
         )
 
         AeroCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AeroTextField(value = searchQ, onValueChange = { searchQ = it }, placeholder = "Search city…", modifier = Modifier.weight(1f))
+                AeroChip(if (prefs.unit == "metric") "°C" else "°F", true, {
+                    val next = if (prefs.unit == "metric") "imperial" else "metric"
+                    prefs = prefs.copy(unit = next).also(vm.storage::saveWeatherPrefs)
+                })
                 AeroButton("Find", compact = true, onClick = {
                     if (searchQ.isNotBlank()) {
                         scope.launch {
@@ -253,10 +252,8 @@ fun StopwatchTool(vm: AeroViewModel) {
     ) {
         ToolScreenHeader(
             tool.name, tool.shortSubtitle, { vm.goBack() },
+            toolId = tool.id,
             isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) },
-            extra = if (sw.laps.isNotEmpty()) {
-                { CopyButton(ProductivityLogic.buildLapExportText(sw.laps), onCopy = { vm.copyText(it) }, label = "Export") }
-            } else null,
         )
 
         AeroCard {
@@ -287,7 +284,13 @@ fun StopwatchTool(vm: AeroViewModel) {
             val best = sw.laps.minByOrNull { it.lapDurationMs }?.lapNumber
             val worst = sw.laps.maxByOrNull { it.lapDurationMs }?.lapNumber
             AeroCard(modifier = Modifier.weight(1f)) {
-                AeroSectionHeader("Laps", count = "${sw.laps.size}")
+                AeroSectionHeader(
+                    title = "Laps",
+                    count = "${sw.laps.size}",
+                    trailing = {
+                        CopyButton(ProductivityLogic.buildLapExportText(sw.laps), onCopy = { vm.copyText(it) }, label = "Export")
+                    },
+                )
                 Spacer(Modifier.height(8.dp))
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     sw.laps.forEachIndexed { idx, l ->
@@ -322,7 +325,7 @@ fun CountdownTimerTool(vm: AeroViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
-        ToolScreenHeader(tool.name, cd.tag, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        ToolScreenHeader(tool.name, cd.tag, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
 
         AeroCard {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
@@ -394,7 +397,7 @@ fun PomodoroTimerTool(vm: AeroViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
-        ToolScreenHeader(tool.name, "${pm.sessions} sessions done", { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        ToolScreenHeader(tool.name, "${pm.sessions} sessions done", { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
             PomodoroPhase.entries.forEach { phase ->
@@ -444,7 +447,7 @@ fun CalendarTool(vm: AeroViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
 
         AeroCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
@@ -520,7 +523,7 @@ fun DailyTasksTool(vm: AeroViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
-        ToolScreenHeader(tool.name, "$doneCount/${todos.size} completed", { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        ToolScreenHeader(tool.name, "$doneCount/${todos.size} completed", { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
 
         AeroCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

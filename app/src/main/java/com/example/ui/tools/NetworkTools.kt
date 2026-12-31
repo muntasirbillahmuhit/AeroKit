@@ -99,10 +99,8 @@ fun WifiAnalyzerTool(vm: AeroViewModel) {
     ) {
         ToolScreenHeader(
             tool.name, tool.shortSubtitle, { vm.goBack() },
+            toolId = tool.id,
             isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) },
-            extra = {
-                AeroButton("Refresh", icon = Icons.Outlined.Refresh, variant = AeroButtonVariant.SECONDARY, compact = true, onClick = { rows = readNetworkInfo() })
-            },
         )
         AeroCard(contentPadding = PaddingValues(0.dp)) {
             rows.forEachIndexed { idx, (k, v) ->
@@ -117,7 +115,10 @@ fun WifiAnalyzerTool(vm: AeroViewModel) {
                 if (idx < rows.lastIndex) HorizontalDivider(color = c.divider)
             }
         }
-        CopyButton(text = rows.joinToString("\n") { "${it.first}: ${it.second}" }, onCopy = { vm.copyText(it) }, label = "Copy Link Details")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            AeroButton("Refresh", icon = Icons.Outlined.Refresh, variant = AeroButtonVariant.SECONDARY, onClick = { rows = readNetworkInfo() }, modifier = Modifier.weight(1f))
+            CopyButton(text = rows.joinToString("\n") { "${it.first}: ${it.second}" }, onCopy = { vm.copyText(it) }, label = "Copy Details", modifier = Modifier.weight(1f))
+        }
     }
 }
 
@@ -162,7 +163,7 @@ fun SpeedTestTool(vm: AeroViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
 
         AeroCard {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
@@ -225,7 +226,7 @@ fun PingTestTool(vm: AeroViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
 
         AeroCard {
             AeroTextField(value = host, onValueChange = { host = it }, label = "Target HTTPS Endpoint", placeholder = "https://cloudflare.com", mono = true)
@@ -291,7 +292,7 @@ fun DnsLookupTool(vm: AeroViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
 
         AeroCard {
             AeroTextField(value = domain, onValueChange = { domain = it }, label = "Domain Name", placeholder = "example.com", mono = true)
@@ -356,7 +357,7 @@ fun IpInfoTool(vm: AeroViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
 
         AeroCard {
             AeroTextField(value = queryIp, onValueChange = { queryIp = it }, label = "IP Address (blank = your public IP)", placeholder = "e.g. 1.1.1.1", mono = true)
@@ -430,7 +431,7 @@ fun NetworkReportTool(vm: AeroViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
-        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
+        ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
 
         AeroCard {
             ToggleSwitchRow("Redact public IP address", redactIp, { redactIp = it }, description = "Hide your IP before copying or sharing this report.")

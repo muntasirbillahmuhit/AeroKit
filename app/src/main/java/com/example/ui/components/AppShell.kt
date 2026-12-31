@@ -202,24 +202,23 @@ fun AppShell(
             }
 
             // Main Content Column
-            Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .let { if (isWide || isFullScreen) it.windowInsetsPadding(WindowInsets.navigationBars) else it },
+            ) {
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .windowInsetsPadding(
-                            if (isFullScreen && isWide) WindowInsets.statusBars.union(WindowInsets.navigationBars)
-                            else WindowInsets.statusBars,
-                        ),
+                        .windowInsetsPadding(WindowInsets.statusBars),
                 ) {
                     content()
                 }
 
                 // Active Timer Bar docked above bottom nav
-                ActiveTimerBar(
-                    vm = vm,
-                    modifier = if (isFullScreen || isWide) Modifier.windowInsetsPadding(WindowInsets.navigationBars) else Modifier,
-                )
+                ActiveTimerBar(vm = vm)
 
                 // Mobile Bottom Navigation Bar
                 if (!isWide && !isFullScreen) {
