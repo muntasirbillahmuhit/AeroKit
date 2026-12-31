@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -29,6 +30,7 @@ import com.example.data.ToolRegistry
 import com.example.data.logic.NetworkApi
 import com.example.data.logic.TranslationLanguage
 import com.example.data.logic.TranslationResult
+import com.example.data.logic.TranslatorEngine
 import com.example.state.AeroViewModel
 import com.example.ui.components.*
 import com.example.ui.theme.AeroMono
@@ -39,6 +41,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun TranslatorTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
+    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val tool = remember { ToolRegistry.toolById("translator")!! }
     val favs by vm.favoriteIds.collectAsStateWithLifecycle()
@@ -61,14 +64,15 @@ fun TranslatorTool(vm: AeroViewModel) {
         isLoading = true
         errorMsg = null
         scope.launch {
-            NetworkApi.translateText(inputText, sourceLang.code, targetLang.code)
+            TranslatorEngine.translate(ctx, inputText, sourceLang.code, targetLang.code)
                 .onSuccess {
                     result = it
                     errorMsg = null
                     vm.haptic(10L)
                 }
                 .onFailure {
-                    errorMsg = it.message ?: "Translation failed. Check your connection."
+                    result = null
+                    errorMsg = "Unable to translate right now. Try again."
                     vm.showToast(errorMsg!!, ToastTone.ERROR)
                 }
             isLoading = false
@@ -296,14 +300,6 @@ fun TranslatorTool(vm: AeroViewModel) {
                         )
                     }
                 }
-            }
-            else -> {
-                AeroEmptyState(
-                    icon = Icons.Outlined.Translate,
-                    title = "Ready to translate",
-                    message = "Enter text to translate between languages",
-                    modifier = Modifier.testTag("translator_empty_state"),
-                )
             }
         }
     }

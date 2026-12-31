@@ -9,6 +9,8 @@ serializationJson = "1.8.1"
 zxing = "3.5.3"
 cameraX = "1.4.2"
 webkit = "1.13.0"
+mlkitTranslate = "17.0.3"
+mlkitLanguageId = "17.0.6"
 junit = "4.13.2"
 
 [libraries]
@@ -30,6 +32,8 @@ androidx-camera-camera2 = { group = "androidx.camera", name = "camera-camera2", 
 androidx-camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "cameraX" }
 androidx-camera-view = { group = "androidx.camera", name = "camera-view", version.ref = "cameraX" }
 androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
+mlkit-translate = { group = "com.google.mlkit", name = "translate", version.ref = "mlkitTranslate" }
+mlkit-language-id = { group = "com.google.mlkit", name = "language-id", version.ref = "mlkitLanguageId" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 [plugins]

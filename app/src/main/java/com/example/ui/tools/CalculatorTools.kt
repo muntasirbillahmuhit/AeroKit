@@ -147,8 +147,8 @@ fun BasicCalculatorTool(vm: AeroViewModel) {
             onToggleFavorite = { vm.toggleFavorite(tool.id) },
         )
 
-        // Flexible Display Area
-        AeroCard(modifier = Modifier.weight(0.38f).fillMaxWidth()) {
+        // Compact Display Area
+        AeroCard(modifier = Modifier.weight(0.24f).fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.Bottom, modifier = Modifier.fillMaxSize()) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -172,12 +172,12 @@ fun BasicCalculatorTool(vm: AeroViewModel) {
                             text = expr.ifEmpty { " " },
                             color = c.muted,
                             fontFamily = AeroMono,
-                            fontSize = 18.sp,
+                            fontSize = 16.sp,
                             maxLines = 1,
                         )
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 Row(
                     verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -192,10 +192,10 @@ fun BasicCalculatorTool(vm: AeroViewModel) {
                             fontFamily = AeroMono,
                             fontWeight = FontWeight.Bold,
                             fontSize = when {
-                                displayResult.length <= 7 -> 44.sp
-                                displayResult.length <= 10 -> 36.sp
-                                displayResult.length <= 14 -> 28.sp
-                                else -> 22.sp
+                                displayResult.length <= 7 -> 38.sp
+                                displayResult.length <= 10 -> 32.sp
+                                displayResult.length <= 14 -> 26.sp
+                                else -> 20.sp
                             },
                             maxLines = 1,
                         )
@@ -204,10 +204,10 @@ fun BasicCalculatorTool(vm: AeroViewModel) {
             }
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
 
         // Responsive Keypad
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(0.62f).fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(0.76f).fillMaxWidth()) {
             rows.forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f).fillMaxWidth()) {
                     row.forEach { (label, kind) ->
@@ -601,8 +601,8 @@ fun PercentageCalculatorTool(vm: AeroViewModel) {
     val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
     var mode by remember { mutableIntStateOf(0) }
-    var rawA by remember { mutableStateOf("20") }
-    var rawB by remember { mutableStateOf("250") }
+    var rawA by remember { mutableStateOf("") }
+    var rawB by remember { mutableStateOf("") }
 
     val outcome = remember(mode, rawA, rawB) { CalculatorLogic.calculatePercentage(mode, rawA, rawB) }
 
@@ -654,9 +654,9 @@ fun AgeCalculatorTool(vm: AeroViewModel) {
     val tool = remember { ToolRegistry.toolById("age_calculator")!! }
     val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
-    var year by remember { mutableStateOf("2000") }
-    var month by remember { mutableStateOf("1") }
-    var day by remember { mutableStateOf("15") }
+    var year by remember { mutableStateOf("") }
+    var month by remember { mutableStateOf("") }
+    var day by remember { mutableStateOf("") }
 
     val breakdown = remember(year, month, day) {
         val y = year.toIntOrNull() ?: return@remember null

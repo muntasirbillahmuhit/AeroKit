@@ -73,16 +73,7 @@ object DeveloperLogic {
     private val rng = SecureRandom()
 
     val BARCODE_SYMBOLOGIES = listOf(
-        BarcodeSymbology("qrcode", "QR Code", BarcodeFormat.QR_CODE, "https://aerokit.app", "Any text, URL, Wi-Fi, email, or UTF-8 payload", true),
-        BarcodeSymbology("code128", "Code 128", BarcodeFormat.CODE_128, "AEROKIT-2026", "Alphanumeric & ASCII symbols", false),
-        BarcodeSymbology("ean13", "EAN-13", BarcodeFormat.EAN_13, "4006381333931", "12 or 13 digits", false),
-        BarcodeSymbology("upca", "UPC-A", BarcodeFormat.UPC_A, "036000291452", "11 or 12 digits", false),
-        BarcodeSymbology("code39", "Code 39", BarcodeFormat.CODE_39, "AERO-104", "Uppercase A–Z, 0–9, - . space $ / + %", false),
-        BarcodeSymbology("ean8", "EAN-8", BarcodeFormat.EAN_8, "96385074", "7 or 8 digits", false),
-        BarcodeSymbology("itf", "ITF", BarcodeFormat.ITF, "12345678901231", "Even number of digits", false),
-        BarcodeSymbology("datamatrix", "Data Matrix", BarcodeFormat.DATA_MATRIX, "AEROKIT-DM-2026", "Compact 2D square code", true),
-        BarcodeSymbology("aztec", "Aztec", BarcodeFormat.AZTEC, "AEROKIT-PASS-01", "Compact 2D bullseye code", true),
-        BarcodeSymbology("pdf417", "PDF417", BarcodeFormat.PDF_417, "AeroKit ID Payload 2026", "Stacked 2D barcode", false),
+        BarcodeSymbology("qrcode", "QR Code", BarcodeFormat.QR_CODE, "", "Enter text or a link", true),
     )
 
     private val INTEGER_REGEX = Regex("^-?\\d+$")

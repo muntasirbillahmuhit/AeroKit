@@ -28,16 +28,17 @@ Permissions are requested only when needed by the specific tool you choose to us
 
 | Permission | Purpose |
 | --- | --- |
-| `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` | Used only when you invoke network utilities (Weather, Currency, IP Info, Speed Test, Ping, DNS Lookup). |
+| `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` | Used only when you invoke network utilities (Weather, Currency, IP Info, Speed Test, Ping, DNS Lookup, Translator). |
 | `CAMERA` | Used only by QR & Barcode Scanner and flashlight control. Camera frames are processed locally on-device and never uploaded. |
-| `RECORD_AUDIO` | Used only by Sound Meter to compute live decibel levels locally. Audio is never recorded to storage or transmitted. |
-| `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION`, `NEARBY_WIFI_DEVICES`, `CHANGE_WIFI_STATE` | Required by Android to read connected Wi-Fi SSID/BSSID and scan nearby Wi-Fi networks in Wi-Fi Analyzer. Location is never tracked in the background or uploaded. |
-| `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED` | Used to deliver countdown timer alerts and restore home-screen widgets after device reboot. |
+| `RECORD_AUDIO` | Used only by Sound Meter (to compute live decibel levels locally) and Speech to Text (to transcribe speech when you tap Start Listening). |
+| `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION` | Required by Android to read location coordinates in Location Detector when you request them. Location is never tracked in the background or uploaded by AeroKit. |
+| `ACTIVITY_RECOGNITION` | Used only by Step Tracker to read on-device step sensor counts when tracking is enabled. |
 | `VIBRATE` | Used for optional haptic feedback and the Haptic Tester tool. |
-| `PACKAGE_USAGE_STATS` *(optional, user-granted)* | Used only if you explicitly grant Usage Access inside Clear Cache or Storage Analyzer to measure app sizes and cache sizes via Android's `StorageStatsManager`. AeroKit does **not** use Accessibility Services or overlay permissions. |
-| `MANAGE_EXTERNAL_STORAGE` *(Android 11+, optional, user-granted)*, `READ_EXTERNAL_STORAGE` *(Android 7–10, optional, user-granted)* | Used only by Storage Analyzer in read-only mode to scan shared storage folders (Download, DCIM, Pictures, Movies, Music, Documents, and other public folders) and compute real category totals and largest files. AeroKit does **not** access other apps' private directories, does **not** delete files in Storage Analyzer, and keeps all scanned data strictly on your device. |
+| `QUERY_ALL_PACKAGES` | Used only by Clear Cache to list installed apps with their icons, names, and cache sizes. |
+| `PACKAGE_USAGE_STATS` *(optional, user-granted)* | Used only if you explicitly grant Usage Access inside Clear Cache to measure real per-app cache sizes via Android's `StorageStatsManager`. |
+| Accessibility Service *(optional, user-enabled)* | Used **only** in Clear Cache after you read the disclosure, enable the service in system settings, and tap **Clear All**. It opens each app's App Info > Storage screen and taps only **Clear cache** — never **Clear data** or **Clear storage** — and stops immediately if you tap **Stop**. |
 
-For media selection (Image Compressor, Resizer, Cropper, Color Picker, PDF tools), AeroKit uses Android's zero-permission Photo Picker and Storage Access Framework (SAF).
+For media selection (Image Compressor, Resizer, Cropper, Color Picker & Blender, PDF tools), AeroKit uses Android's zero-permission Photo Picker and Storage Access Framework (SAF).
 
 ---
 
@@ -62,9 +63,12 @@ AeroKit sends network requests **only** when you actively open or run a network-
     - **Riverside Rocks** — `https://speed.riverside.rocks/`
     - **Cloudflare** — `https://speed.cloudflare.com/`
 - **Ping & DNS Lookup**:
-  - Connects directly to the host/domain you enter or choose (for example, `1.1.1.1`, `8.8.8.8`, `cloudflare.com`, `google.com`, `dns.google`).
+  - Connects directly to the host/domain you enter.
+- **Translator**:
+  - When online: **Google Translate endpoint** (`https://translate.googleapis.com/translate_a/single`) with **MyMemory** (`https://api.mymemory.translated.net/`) as fallback for explicit language pairs.
+  - When offline: **ML Kit on-device Language Identification & Translation** models downloaded locally when connected so translations work without sending text over the network while offline.
 
-No personal files, notes, tasks, camera frames, microphone audio, or device identifiers beyond standard HTTPS/network headers are shared with any third party.
+No personal files, notes, tasks, camera frames, or device identifiers beyond standard HTTPS/network headers are shared with any third party.
 
 ---
 

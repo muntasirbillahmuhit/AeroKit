@@ -65,7 +65,7 @@ fun JsonFormatterTool(vm: AeroViewModel) {
     val tool = remember { ToolRegistry.toolById("json_formatter")!! }
     val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
-    var input by remember { mutableStateOf("""{"app":"AeroKit","tools":53,"offline":true}""") }
+    var input by remember { mutableStateOf("") }
     var indent by remember { mutableIntStateOf(2) }
     var minified by remember { mutableStateOf(false) }
 
@@ -128,9 +128,8 @@ fun QrGeneratorTool(vm: AeroViewModel) {
     val tool = remember { ToolRegistry.toolById("qr_generator")!! }
     val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
-    var selectedId by remember { mutableStateOf("qrcode") }
-    var payload by remember { mutableStateOf("https://aerokit.app") }
-    val spec = remember(selectedId) { DeveloperLogic.BARCODE_SYMBOLOGIES.firstOrNull { it.id == selectedId } ?: DeveloperLogic.BARCODE_SYMBOLOGIES.first() }
+    var payload by remember { mutableStateOf("") }
+    val spec = remember { DeveloperLogic.BARCODE_SYMBOLOGIES.first() }
     var rendered by remember { mutableStateOf<Result<Bitmap>?>(null) }
 
     LaunchedEffect(Unit) {
@@ -162,38 +161,29 @@ fun QrGeneratorTool(vm: AeroViewModel) {
     ) {
         ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-            DeveloperLogic.BARCODE_SYMBOLOGIES.forEach { s ->
-                AeroChip(s.label, selectedId == s.id, {
-                    selectedId = s.id
-                    payload = s.sample
-                })
-            }
-        }
-
         AeroCard {
-            AeroTextField(value = payload, onValueChange = { payload = it }, label = "${spec.label} Payload", placeholder = spec.hint, singleLine = false, minLines = 3, mono = true)
-            Spacer(Modifier.height(6.dp))
-            Text(spec.hint, color = c.muted, fontFamily = AeroSans, fontSize = 12.sp)
+            AeroTextField(value = payload, onValueChange = { payload = it }, label = "QR Code Content", placeholder = spec.hint, singleLine = false, minLines = 3, mono = true)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AeroButton("Export PNG", icon = Icons.Outlined.Download, variant = AeroButtonVariant.ACCENT, compact = true, enabled = rendered?.isSuccess == true, onClick = {
-                    saveLauncher.launch("aerokit_${spec.id}.png")
+                    saveLauncher.launch("aerokit_qrcode.png")
                 })
-                AeroButton("Use Sample", variant = AeroButtonVariant.SECONDARY, compact = true, onClick = { payload = spec.sample })
+                if (payload.isNotEmpty()) {
+                    AeroButton("Clear", variant = AeroButtonVariant.GHOST, compact = true, onClick = { payload = "" })
+                }
             }
         }
 
-        AeroCard {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                val cur = rendered
-                when {
-                    cur == null -> Text("Enter payload to render barcode.", color = c.muted, fontFamily = AeroSans, fontSize = 13.sp)
-                    cur.isFailure -> Text(cur.exceptionOrNull()?.message ?: "Invalid input for ${spec.label}", color = c.accent, fontFamily = AeroMono, fontSize = 12.sp)
-                    else -> {
+        if (rendered != null) {
+            AeroCard {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                    val cur = rendered!!
+                    if (cur.isFailure) {
+                        Text(cur.exceptionOrNull()?.message ?: "Unable to generate QR code", color = c.accent, fontFamily = AeroMono, fontSize = 12.sp)
+                    } else {
                         val bmp = cur.getOrThrow()
                         Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White).border(1.dp, c.divider, RoundedCornerShape(12.dp)).padding(12.dp)) {
-                            Image(bmp.asImageBitmap(), contentDescription = "${spec.label} code", contentScale = ContentScale.Fit, modifier = Modifier.heightIn(max = 260.dp).fillMaxWidth())
+                            Image(bmp.asImageBitmap(), contentDescription = "QR code", contentScale = ContentScale.Fit, modifier = Modifier.heightIn(max = 260.dp).fillMaxWidth())
                         }
                     }
                 }
@@ -510,7 +500,7 @@ fun Base64EncoderTool(vm: AeroViewModel) {
 
     var decodeMode by remember { mutableStateOf(false) }
     var urlSafe by remember { mutableStateOf(false) }
-    var input by remember { mutableStateOf("AeroKit Utility Toolbox") }
+    var input by remember { mutableStateOf("") }
     val (output, error) = remember(input, decodeMode, urlSafe) { DeveloperLogic.transformBase64(input, decodeMode, urlSafe) }
 
     Column(

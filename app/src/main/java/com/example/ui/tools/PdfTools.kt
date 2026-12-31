@@ -183,7 +183,7 @@ fun SplitPdfTool(vm: AeroViewModel) {
     var uri by remember { mutableStateOf<Uri?>(null) }
     var fileName by remember { mutableStateOf("") }
     var pageCount by remember { mutableIntStateOf(0) }
-    var range by remember { mutableStateOf("1") }
+    var range by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { picked ->
@@ -211,7 +211,7 @@ fun SplitPdfTool(vm: AeroViewModel) {
         outUri ?: return@rememberLauncherForActivityResult
         val indices = parsePageRange(range, pageCount)
         if (indices.isEmpty()) {
-            vm.showToast("Enter a valid page range (e.g. 1-3, 5)", ToastTone.ERROR)
+            vm.showToast("Enter a valid page range", ToastTone.ERROR)
             return@rememberLauncherForActivityResult
         }
         busy = true
@@ -250,7 +250,7 @@ fun SplitPdfTool(vm: AeroViewModel) {
                 Text("$fileName · $pageCount pages", color = c.muted, fontFamily = AeroMono, fontSize = 12.sp)
             }
             Spacer(Modifier.height(14.dp))
-            AeroTextField(value = range, onValueChange = { range = it }, label = "Pages to Extract", placeholder = "e.g. 1-3, 5", mono = true)
+            AeroTextField(value = range, onValueChange = { range = it }, label = "Pages to Extract", placeholder = "Page range", mono = true)
             Spacer(Modifier.height(14.dp))
             AeroButton(
                 text = if (busy) "Extracting…" else "Extract Pages",

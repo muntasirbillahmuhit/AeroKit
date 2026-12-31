@@ -34,14 +34,12 @@ fun ActiveTimerBar(vm: AeroViewModel, modifier: Modifier = Modifier) {
     val view by vm.view.collectAsStateWithLifecycle()
     val sw by vm.stopwatch.collectAsStateWithLifecycle()
     val cd by vm.countdown.collectAsStateWithLifecycle()
-    val pm by vm.pomodoro.collectAsStateWithLifecycle()
     val currentToolId = (view as? AppView.Tool)?.toolId
 
     val showSw = currentToolId != "stopwatch" && (sw.isRunning || sw.elapsedMs > 0L)
     val showCd = currentToolId != "countdown_timer" && (cd.isRunning || cd.finished || cd.remainingMs < cd.configuredMs)
-    val showPm = currentToolId != "pomodoro_timer" && pm.hasStarted
 
-    if (!showSw && !showCd && !showPm) return
+    if (!showSw && !showCd) return
 
     Column(modifier = modifier.fillMaxWidth().background(c.surface)) {
         HorizontalDivider(thickness = 1.dp, color = c.divider)
@@ -77,16 +75,6 @@ fun ActiveTimerBar(vm: AeroViewModel, modifier: Modifier = Modifier) {
                             else -> vm.cdStart()
                         }
                     },
-                )
-            }
-            if (showPm) {
-                TimerChip(
-                    label = pm.phase.label,
-                    time = ProductivityLogic.formatPomodoroTime(pm.remainingSec),
-                    isRunning = pm.isRunning,
-                    icon = Icons.Outlined.AutoAwesome,
-                    onOpen = { vm.openTool("pomodoro_timer") },
-                    onToggle = { vm.pmToggle() },
                 )
             }
         }

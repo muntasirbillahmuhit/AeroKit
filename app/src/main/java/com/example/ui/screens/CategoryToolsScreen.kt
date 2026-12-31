@@ -65,6 +65,7 @@ fun CategoryToolsScreen(vm: AeroViewModel, categoryId: String) {
                                 isFavorite = tool.id in favoriteSet,
                                 isActive = tool.id in activeIds,
                                 onClick = { vm.openTool(tool.id) },
+                                onLongClick = { vm.toggleFavorite(tool.id) },
                                 modifier = Modifier.weight(1f),
                             )
                         }

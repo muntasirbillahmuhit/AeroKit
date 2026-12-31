@@ -35,17 +35,16 @@ object ToolRegistry {
         "scientific_calculator",
         "stopwatch",
         "countdown_timer",
-        "pomodoro_timer",
     )
 
     val CATEGORIES: List<AeroCategoryInfo> = listOf(
         AeroCategoryInfo(CATEGORY_CALCULATOR, "Calculators", "Everyday arithmetic, scientific math, percentages, and age calculation."),
         AeroCategoryInfo(CATEGORY_CONVERTER, "Converters", "Convert length, weight, temperature, and live exchange rates."),
         AeroCategoryInfo(CATEGORY_TEXT, "Text Tools", "Count words, transform letter case, clean text, and save quick notes."),
-        AeroCategoryInfo(CATEGORY_IMAGE, "Image Tools", "Compress, resize, crop images, and extract color values."),
+        AeroCategoryInfo(CATEGORY_IMAGE, "Image Tools", "Compress, resize, crop images, pick colors, and blend palettes."),
         AeroCategoryInfo(CATEGORY_PDF, "PDF Tools", "Merge, split, rotate, and convert photos into PDF documents."),
         AeroCategoryInfo(CATEGORY_NETWORK, "Network", "Wi-Fi analyzer, speed test, ping, DNS lookup, IP info, and diagnostics reports."),
-        AeroCategoryInfo(CATEGORY_PRODUCTIVITY, "Productivity", "World clock, live weather, stopwatch, timers, Pomodoro focus, calendar, and tasks."),
+        AeroCategoryInfo(CATEGORY_PRODUCTIVITY, "Productivity", "World clock, live weather, stopwatch, countdown timer, calendar, and tasks."),
         AeroCategoryInfo(CATEGORY_SENSORS, "Sensors", "Compass, bubble level, sound meter, light meter, magnetometer, altimeter, and flashlight."),
         AeroCategoryInfo(CATEGORY_DEVELOPER, "Developer Tools", "JSON, QR codes, passwords, UUIDs, timestamps, Base64, and haptic diagnostics."),
         AeroCategoryInfo(CATEGORY_SYSTEM, "Device & System", "Explore your device hardware, monitor battery performance, analyze storage, clear cache, and test sensors."),
@@ -74,12 +73,11 @@ object ToolRegistry {
         AeroToolItem("text_encryption", "Text Encryption", "Encrypt and decrypt text with AES-128, AES-256, Base64, or hash with SHA-256.", CATEGORY_TEXT, "AES, Base64 & SHA-256", listOf("encrypt", "decrypt", "aes", "aes-128", "aes-256", "cipher", "hash", "sha-256", "sha256", "base64", "secret key", "security")),
         AeroToolItem("translator", "Translator", "Translate text between global languages with automatic language detection.", CATEGORY_TEXT, "Multi-language translate", listOf("translate", "translator", "language", "english", "bengali", "hindi", "spanish", "french", "arabic", "auto detect")),
 
-        // IMAGE TOOLS (5)
+        // IMAGE TOOLS (4)
         AeroToolItem("image_compressor", "Image Compressor", "Reduce JPEG or WebP image file size with adjustable quality.", CATEGORY_IMAGE, "Shrink file size", listOf("compress", "shrink", "jpeg", "webp", "reduce photo", "kb", "mb", "optimize")),
         AeroToolItem("image_resizer", "Image Resizer", "Resize images to exact pixel dimensions with aspect lock.", CATEGORY_IMAGE, "Scale pixels", listOf("resize", "dimensions", "pixels", "width", "height", "aspect ratio", "scale")),
         AeroToolItem("image_cropper", "Image Cropper", "Crop photos to 1:1, 4:3, 16:9, or custom proportions and save.", CATEGORY_IMAGE, "Crop photos", listOf("crop", "trim photo", "aspect", "square", "16:9", "4:3")),
-        AeroToolItem("color_picker", "Color Picker", "Sample any photo pixel or adjust sliders to inspect HEX and RGB.", CATEGORY_IMAGE, "HEX & RGB", listOf("hex", "rgb", "eyedropper", "palette", "swatch", "sample color")),
-        AeroToolItem("color_blender", "Color Blender", "Blend multiple HEX, RGB, or quick-swatch colors and inspect the mix.", CATEGORY_IMAGE, "Mix HEX & RGB colors", listOf("blend", "mix", "color", "palette", "hex", "rgb", "average", "gradient", "swatch")),
+        AeroToolItem("color_picker", "Color Picker & Blender", "Sample photo pixels or adjust sliders, then blend multiple HEX and RGB colors.", CATEGORY_IMAGE, "Pick & blend colors", listOf("hex", "rgb", "eyedropper", "palette", "swatch", "sample color", "blend", "mix", "gradient", "average")),
 
         // PDF TOOLS (4)
         AeroToolItem("merge_pdf", "Merge PDF", "Combine two or more PDF documents into a single file.", CATEGORY_PDF, "Combine PDFs", listOf("combine pdf", "join pdf", "append pdf", "document")),
@@ -95,12 +93,11 @@ object ToolRegistry {
         AeroToolItem("ip_info", "IP Information", "Inspect public IPv4/IPv6, ASN, ISP, timezone, and geolocation.", CATEGORY_NETWORK, "Public IP & ASN", listOf("public ip", "local ip", "geolocation", "asn", "isp", "address")),
         AeroToolItem("network_report", "Network Report", "Generate and export consolidated network diagnostics with privacy controls.", CATEGORY_NETWORK, "Export diagnostics", listOf("diagnostics", "share report", "summary")),
 
-        // PRODUCTIVITY (7)
+        // PRODUCTIVITY (6)
         AeroToolItem("clock", "World Clock", "View live local time alongside global city time zones.", CATEGORY_PRODUCTIVITY, "World time", listOf("timezone", "time zone", "utc", "gmt", "cities", "world time")),
         AeroToolItem("weather", "Weather", "Check live temperature, wind speed, and humidity forecasts via Open-Meteo.", CATEGORY_PRODUCTIVITY, "Live forecast", listOf("forecast", "rain", "humidity", "wind", "climate")),
         AeroToolItem("stopwatch", "Precision Stopwatch", "Millisecond precision stopwatch with lap splits, best/worst analytics, and export.", CATEGORY_PRODUCTIVITY, "Lap splits & timing", listOf("lap", "chronograph", "elapsed", "split timer")),
         AeroToolItem("countdown_timer", "Countdown Timer", "Custom H:M:S countdown timer with progress dial, presets, and audio chime.", CATEGORY_PRODUCTIVITY, "Alarms & presets", listOf("alarm", "hourglass", "countdown", "alert")),
-        AeroToolItem("pomodoro_timer", "Pomodoro Timer", "25-minute deep focus timer with break cycles and session controls.", CATEGORY_PRODUCTIVITY, "Focus cycles", listOf("focus", "study", "25 min", "work session", "break")),
         AeroToolItem("calendar", "Calendar", "Browse months and inspect dates, weekdays, and week numbers.", CATEGORY_PRODUCTIVITY, "Month view", listOf("dates", "month", "week number", "schedule", "day")),
         AeroToolItem("daily_tasks", "Daily Tasks", "Manage checklists and track completed daily tasks.", CATEGORY_PRODUCTIVITY, "Daily checklist", listOf("todo", "to-do", "checklist", "tasks", "reminder")),
 
@@ -117,7 +114,7 @@ object ToolRegistry {
 
         // DEVELOPER TOOLS (8)
         AeroToolItem("json_formatter", "JSON Formatter", "Validate, pretty-print, and minify JSON payloads.", CATEGORY_DEVELOPER, "Format & validate", listOf("prettify", "minify", "validate", "pretty print", "lint")),
-        AeroToolItem("qr_generator", "QR Generator", "Generate QR codes and 9 barcode symbologies and export PNG.", CATEGORY_DEVELOPER, "QR & barcodes", listOf("create qr", "qr code", "make barcode", "url to qr", "ean", "code 128")),
+        AeroToolItem("qr_generator", "QR Generator", "Generate QR codes from text or links and export as PNG.", CATEGORY_DEVELOPER, "QR codes", listOf("create qr", "qr code", "url to qr", "share link", "png")),
         AeroToolItem("qr_scanner", "QR Scanner & Studio", "Scan QR codes with your camera or uploaded photos and classify payloads.", CATEGORY_DEVELOPER, "Scan & decode", listOf("scan qr", "barcode", "camera scan", "decoder")),
         AeroToolItem("password_generator", "Password Generator", "Generate cryptographically strong passwords with custom rules and entropy scoring.", CATEGORY_DEVELOPER, "Secure random", listOf("passphrase", "secret", "random password", "keygen", "security")),
         AeroToolItem("uuid_generator", "UUID Generator", "Generate batch RFC 4122 version-4 unique identifiers.", CATEGORY_DEVELOPER, "UUID v4", listOf("guid", "uuid4", "unique id", "rfc 4122")),
@@ -129,7 +126,7 @@ object ToolRegistry {
         AeroToolItem("device_info", "Device Information", "Inspect Android OS, model, CPU cores, memory, and display metrics.", CATEGORY_SYSTEM, "Hardware, OS & display", listOf("specs", "cpu", "ram", "model", "android", "hardware")),
         AeroToolItem("battery_monitor", "Battery Monitor", "Monitor battery level, charging state, voltage, temperature, and health.", CATEGORY_SYSTEM, "Power & charging", listOf("charging", "battery", "level", "power")),
         AeroToolItem("storage_analyzer", "Storage Analyzer", "Analyze device storage capacity and AeroKit local data breakdown.", CATEGORY_SYSTEM, "Capacity & composition", listOf("disk space", "free space", "quota", "storage", "files")),
-        AeroToolItem("clear_cache", "Clear Cache", "Inspect and clear AeroKit app cache, rates, and cleaning history.", CATEGORY_SYSTEM, "App cache & history", listOf("junk", "app cache", "clean cache", "cleaner", "free space")),
+        AeroToolItem("clear_cache", "Clear Cache", "Inspect installed app cache sizes and clear app caches safely.", CATEGORY_SYSTEM, "App cache cleaner", listOf("junk", "app cache", "clean cache", "cleaner", "free space", "storage")),
         AeroToolItem("sensor_tester", "Sensor Tester", "Probe all hardware sensors exposed by Android with live readouts.", CATEGORY_SYSTEM, "Live hardware sensors", listOf("gyro", "gyroscope", "accelerometer", "diagnostics", "probe")),
         AeroToolItem("root_checker", "Root Checker", "Run safe read-only checks to inspect root indicators on this device.", CATEGORY_SYSTEM, "Security & root check", listOf("root", "magisk", "kernelsu", "apatch", "su", "busybox", "superuser", "security")),
         AeroToolItem("location_detector", "Location Detector", "Detect live GPS or network coordinates with accuracy, altitude, and map links.", CATEGORY_SYSTEM, "GPS & coordinates", listOf("gps", "location", "coordinates", "latitude", "longitude", "map", "position")),
@@ -139,7 +136,7 @@ object ToolRegistry {
         "scientific_calculator",
         "length_converter",
         "currency_converter",
-        "pomodoro_timer",
+        "countdown_timer",
         "speed_test",
         "json_formatter",
     )

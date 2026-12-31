@@ -385,55 +385,6 @@ fun CountdownTimerTool(vm: AeroViewModel) {
 }
 
 @Composable
-fun PomodoroTimerTool(vm: AeroViewModel) {
-    val c = AeroTheme.colors
-    val tool = remember { ToolRegistry.toolById("pomodoro_timer")!! }
-    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
-    val pm by vm.pomodoro.collectAsStateWithLifecycle()
-
-    val progress = (pm.remainingSec.toFloat() / pm.phase.durationSec.toFloat()).coerceIn(0f, 1f)
-
-    Column(
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    ) {
-        ToolScreenHeader(tool.name, "${pm.sessions} sessions done", { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-            PomodoroPhase.entries.forEach { phase ->
-                AeroChip(phase.label, pm.phase == phase, { vm.pmSwitchPhase(phase) })
-            }
-        }
-
-        AeroCard {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp)) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(220.dp)) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        drawCircle(c.surface2, style = Stroke(12.dp.toPx()))
-                        drawArc(c.accent, -90f, 360f * progress, false, style = Stroke(12.dp.toPx(), cap = StrokeCap.Round))
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(ProductivityLogic.formatPomodoroTime(pm.remainingSec), color = c.ink, fontFamily = AeroDot, fontWeight = FontWeight.Bold, fontSize = 52.sp)
-                        Text(pm.phase.label.uppercase(), color = c.muted, fontFamily = AeroMono, fontSize = 11.sp, letterSpacing = 1.sp)
-                    }
-                }
-                Spacer(Modifier.height(20.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    AeroButton(
-                        text = if (pm.isRunning) "Pause" else "Start ${pm.phase.label}",
-                        icon = if (pm.isRunning) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
-                        variant = AeroButtonVariant.ACCENT,
-                        onClick = { vm.pmToggle() },
-                        modifier = Modifier.weight(1f),
-                    )
-                    AeroButton("Reset", icon = Icons.Outlined.RestartAlt, variant = AeroButtonVariant.SECONDARY, onClick = { vm.pmReset() })
-                }
-            }
-        }
-    }
-}
-
-@Composable
 fun CalendarTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val tool = remember { ToolRegistry.toolById("calendar")!! }

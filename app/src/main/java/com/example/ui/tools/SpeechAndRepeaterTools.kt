@@ -498,10 +498,15 @@ private fun SttTabContent(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val ctx = LocalContext.current
     val reducedMotion = AeroTheme.reducedMotion
+    val mainHandler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
 
     val sttLocales = remember { buildSttLocales() }
     var selectedLocale by remember { mutableStateOf(sttLocales.firstOrNull { it.tag == "en-US" }?.locale ?: Locale.US) }
-    val recognitionAvailable = remember { SpeechRecognizer.isRecognitionAvailable(ctx) }
+    val recognitionAvailable = remember {
+        SpeechRecognizer.isRecognitionAvailable(ctx) ||
+            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).resolveActivity(ctx.packageManager) != null
+    }
+    val hasInlineRecognizer = remember { SpeechRecognizer.isRecognitionAvailable(ctx) }
 
     var hasAudioPerm by remember {
         mutableStateOf(
@@ -514,30 +519,111 @@ private fun SttTabContent(vm: AeroViewModel) {
     var statusMessage by remember {
         mutableStateOf(
             if (recognitionAvailable) "Tap the microphone to start speaking"
-            else "Speech recognition service is not available on this device.",
+            else "Speech recognition is not available on this device.",
         )
     }
     var statusIsError by remember { mutableStateOf(!recognitionAvailable) }
 
     var recognizerRef by remember { mutableStateOf<SpeechRecognizer?>(null) }
 
+    fun releaseRecognizer() {
+        val current = recognizerRef
+        recognizerRef = null
+        if (current != null) {
+            mainHandler.post {
+                runCatching { current.cancel() }
+                runCatching { current.destroy() }
+            }
+        }
+    }
+
     DisposableEffect(Unit) {
         onDispose {
-            runCatching { recognizerRef?.cancel() }
-            runCatching { recognizerRef?.destroy() }
-            recognizerRef = null
+            releaseRecognizer()
+        }
+    }
+
+    val intentFallbackLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { activityResult ->
+        isListening = false
+        partialText = ""
+        if (activityResult.resultCode == android.app.Activity.RESULT_OK) {
+            val matches = activityResult.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+            val text = matches?.firstOrNull()?.trim().orEmpty()
+            if (text.isNotEmpty()) {
+                committedText = if (committedText.isBlank()) text else "$committedText $text"
+                statusIsError = false
+                statusMessage = "Tap the microphone to start speaking"
+            } else {
+                statusIsError = false
+                statusMessage = "No speech captured. Tap the microphone to retry."
+            }
+        } else {
+            statusIsError = false
+            statusMessage = "Tap the microphone to start speaking"
+        }
+    }
+
+    fun buildSpeechIntent(): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE, selectedLocale.toLanguageTag())
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, selectedLocale.toLanguageTag())
+        putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
+        putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+        putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, ctx.packageName)
+        putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak now")
+    }
+
+    fun launchIntentFallback() {
+        val intent = buildSpeechIntent()
+        if (intent.resolveActivity(ctx.packageManager) != null) {
+            runCatching {
+                isListening = true
+                statusIsError = false
+                statusMessage = "Listening…"
+                intentFallbackLauncher.launch(intent)
+            }.onFailure { err ->
+                android.util.Log.w("AeroSTT", "Fallback speech intent failed", err)
+                isListening = false
+                statusIsError = true
+                statusMessage = "Unable to start speech recognition on this device."
+            }
+        } else {
+            isListening = false
+            statusIsError = true
+            statusMessage = "Speech recognition is not available on this device."
         }
     }
 
     fun startRecognition() {
         if (!recognitionAvailable) {
             statusIsError = true
-            statusMessage = "Speech recognition service is not available on this device."
+            statusMessage = "Speech recognition is not available on this device."
             vm.showToast("Speech recognition unavailable", ToastTone.ERROR)
             return
         }
-        val recognizer = recognizerRef ?: SpeechRecognizer.createSpeechRecognizer(ctx).also {
-            it.setRecognitionListener(object : RecognitionListener {
+        if (!hasInlineRecognizer) {
+            launchIntentFallback()
+            return
+        }
+        // Always recreate the recognizer on the main thread so prior error states never wedge it.
+        mainHandler.post {
+            val old = recognizerRef
+            recognizerRef = null
+            if (old != null) {
+                runCatching { old.cancel() }
+                runCatching { old.destroy() }
+            }
+            val recognizer = runCatching {
+                SpeechRecognizer.createSpeechRecognizer(ctx.applicationContext)
+            }.getOrElse { err ->
+                android.util.Log.w("AeroSTT", "createSpeechRecognizer failed, using fallback", err)
+                launchIntentFallback()
+                return@post
+            }
+
+            recognizer.setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) {
                     isListening = true
                     statusIsError = false
@@ -551,10 +637,23 @@ private fun SttTabContent(vm: AeroViewModel) {
                     statusMessage = "Processing speech…"
                 }
                 override fun onError(error: Int) {
+                    android.util.Log.w("AeroSTT", "SpeechRecognizer error code=$error")
                     isListening = false
                     partialText = ""
-                    statusIsError = true
-                    statusMessage = speechErrorMessage(error)
+                    releaseRecognizer()
+                    if (error == SpeechRecognizer.ERROR_CLIENT ||
+                        error == SpeechRecognizer.ERROR_AUDIO ||
+                        error == SpeechRecognizer.ERROR_SERVER
+                    ) {
+                        statusIsError = true
+                        statusMessage = speechErrorMessage(error)
+                    } else if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) {
+                        statusIsError = true
+                        statusMessage = "Speech service busy. Please try again."
+                    } else {
+                        statusIsError = true
+                        statusMessage = speechErrorMessage(error)
+                    }
                 }
                 override fun onResults(results: Bundle?) {
                     isListening = false
@@ -563,11 +662,13 @@ private fun SttTabContent(vm: AeroViewModel) {
                     if (text.isNotEmpty()) {
                         committedText = if (committedText.isBlank()) text else "$committedText $text"
                         statusIsError = false
-                        statusMessage = "Recognized · tap microphone to continue"
+                        statusMessage = "Tap the microphone to start speaking"
                     } else {
-                        statusMessage = "No speech captured. Tap microphone to retry."
+                        statusIsError = false
+                        statusMessage = "No speech captured. Tap the microphone to retry."
                     }
                     partialText = ""
+                    releaseRecognizer()
                 }
                 override fun onPartialResults(partialResults: Bundle?) {
                     val matches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
@@ -575,21 +676,17 @@ private fun SttTabContent(vm: AeroViewModel) {
                 }
                 override fun onEvent(eventType: Int, params: Bundle?) {}
             })
-            recognizerRef = it
-        }
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, selectedLocale.toLanguageTag())
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, selectedLocale.toLanguageTag())
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-        }
-        partialText = ""
-        runCatching {
-            recognizer.startListening(intent)
-        }.onFailure {
-            isListening = false
-            statusIsError = true
-            statusMessage = "Unable to start speech recognizer on this device."
+            recognizerRef = recognizer
+            partialText = ""
+            statusIsError = false
+            statusMessage = "Listening…"
+            runCatching {
+                recognizer.startListening(buildSpeechIntent())
+            }.onFailure { err ->
+                android.util.Log.w("AeroSTT", "startListening failed, launching fallback intent", err)
+                releaseRecognizer()
+                launchIntentFallback()
+            }
         }
     }
 
@@ -606,9 +703,11 @@ private fun SttTabContent(vm: AeroViewModel) {
 
     fun toggleListening() {
         if (isListening) {
-            runCatching { recognizerRef?.stopListening() }
+            mainHandler.post {
+                runCatching { recognizerRef?.stopListening() }
+            }
             isListening = false
-            statusMessage = "Stopped listening"
+            statusMessage = "Processing speech…"
         } else if (hasAudioPerm) {
             startRecognition()
         } else {
@@ -644,20 +743,7 @@ private fun SttTabContent(vm: AeroViewModel) {
         label = "mic_tint",
     )
 
-    AeroCard(contentPadding = PaddingValues(16.dp)) {
-        AeroSectionHeader("Recognition Language")
-        Spacer(Modifier.height(10.dp))
-        DropdownSelectorRow(
-            label = "Language",
-            selectedText = sttLocales.firstOrNull { it.locale.toLanguageTag() == selectedLocale.toLanguageTag() }?.label
-                ?: selectedLocale.getDisplayName(Locale.ENGLISH),
-            options = sttLocales.map { it.label to it.tag },
-            enabled = recognitionAvailable && !isListening,
-            onSelect = { idx -> selectedLocale = sttLocales[idx].locale },
-            tag = "stt_language_dropdown",
-        )
-    }
-
+    // (a) Mic + prompt text, (b) Start Listening button directly below that text
     AeroCard(contentPadding = PaddingValues(18.dp)) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -694,60 +780,80 @@ private fun SttTabContent(vm: AeroViewModel) {
                 text = statusMessage,
                 color = if (statusIsError) c.warn else c.muted,
                 fontFamily = AeroSans,
-                fontSize = 12.5.sp,
+                fontSize = 13.sp,
             )
             Spacer(Modifier.height(14.dp))
-            AeroTextField(
-                value = displayedText,
-                onValueChange = {
-                    if (!isListening) {
-                        committedText = it
-                        partialText = ""
-                    }
-                },
-                placeholder = "Tap the microphone to start speaking",
-                singleLine = false,
-                minLines = 5,
-                modifier = Modifier.testTag("stt_output_field"),
+            AeroButton(
+                text = if (isListening) "Stop Listening" else "Start Listening",
+                icon = if (isListening) Icons.Outlined.MicOff else Icons.Outlined.Mic,
+                variant = if (isListening) AeroButtonVariant.PRIMARY else AeroButtonVariant.ACCENT,
+                enabled = recognitionAvailable,
+                onClick = { toggleListening() },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("stt_toggle_button"),
             )
         }
     }
 
-    AeroButton(
-        text = if (isListening) "Stop Listening" else "Start Listening",
-        icon = if (isListening) Icons.Outlined.MicOff else Icons.Outlined.Mic,
-        variant = if (isListening) AeroButtonVariant.PRIMARY else AeroButtonVariant.ACCENT,
-        enabled = recognitionAvailable,
-        onClick = { toggleListening() },
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("stt_toggle_button"),
-    )
-
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        AeroButton(
-            text = "Copy Text",
-            icon = Icons.Outlined.ContentCopy,
-            variant = AeroButtonVariant.SECONDARY,
-            enabled = displayedText.isNotBlank(),
-            onClick = { vm.copyText(displayedText, "Recognized text copied") },
-            modifier = Modifier.weight(1f).testTag("stt_copy_button"),
-        )
-        AeroButton(
-            text = "Clear Text",
-            icon = Icons.Outlined.DeleteOutline,
-            variant = AeroButtonVariant.GHOST,
-            enabled = displayedText.isNotEmpty(),
-            onClick = {
-                committedText = ""
-                partialText = ""
-                statusIsError = false
-                statusMessage = if (recognitionAvailable) "Tap the microphone to start speaking" else statusMessage
+    // (c) Separate output box
+    AeroCard(contentPadding = PaddingValues(16.dp)) {
+        AeroSectionHeader("Recognized Text")
+        Spacer(Modifier.height(10.dp))
+        AeroTextField(
+            value = displayedText,
+            onValueChange = {
+                if (!isListening) {
+                    committedText = it
+                    partialText = ""
+                }
             },
-            modifier = Modifier.weight(1f).testTag("stt_clear_button"),
+            placeholder = "",
+            singleLine = false,
+            minLines = 5,
+            modifier = Modifier.testTag("stt_output_field"),
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            AeroButton(
+                text = "Copy Text",
+                icon = Icons.Outlined.ContentCopy,
+                variant = AeroButtonVariant.SECONDARY,
+                enabled = displayedText.isNotBlank(),
+                onClick = { vm.copyText(displayedText, "Recognized text copied") },
+                modifier = Modifier.weight(1f).testTag("stt_copy_button"),
+            )
+            AeroButton(
+                text = "Clear Text",
+                icon = Icons.Outlined.DeleteOutline,
+                variant = AeroButtonVariant.GHOST,
+                enabled = displayedText.isNotEmpty(),
+                onClick = {
+                    committedText = ""
+                    partialText = ""
+                    statusIsError = false
+                    statusMessage = if (recognitionAvailable) "Tap the microphone to start speaking" else statusMessage
+                },
+                modifier = Modifier.weight(1f).testTag("stt_clear_button"),
+            )
+        }
+    }
+
+    // (d) Recognition Language selector below the output box
+    AeroCard(contentPadding = PaddingValues(16.dp)) {
+        AeroSectionHeader("Recognition Language")
+        Spacer(Modifier.height(10.dp))
+        DropdownSelectorRow(
+            label = "Language",
+            selectedText = sttLocales.firstOrNull { it.locale.toLanguageTag() == selectedLocale.toLanguageTag() }?.label
+                ?: selectedLocale.getDisplayName(Locale.ENGLISH),
+            options = sttLocales.map { it.label to it.tag },
+            enabled = recognitionAvailable && !isListening,
+            onSelect = { idx -> selectedLocale = sttLocales[idx].locale },
+            tag = "stt_language_dropdown",
         )
     }
 }

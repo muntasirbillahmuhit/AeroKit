@@ -22,11 +22,23 @@ data class RecentToolEntry(
 )
 
 @Serializable
+data class NoteChecklistItem(
+    val id: String,
+    val text: String,
+    val isChecked: Boolean = false,
+)
+
+@Serializable
 data class NoteItem(
     val id: String,
     val title: String,
     val content: String,
     val updatedAt: Long,
+    val isPinned: Boolean = false,
+    val isArchived: Boolean = false,
+    val colorHex: String? = null,
+    val isChecklist: Boolean = false,
+    val checklistItems: List<NoteChecklistItem> = emptyList(),
 )
 
 @Serializable
@@ -237,12 +249,6 @@ enum class NavDirection { PUSH, POP, TAB }
 enum class ToastTone { DEFAULT, OK, ERROR }
 
 data class ToastMessage(val message: String, val tone: ToastTone = ToastTone.DEFAULT, val id: Long = System.nanoTime())
-
-enum class PomodoroPhase(val label: String, val durationSec: Int) {
-    FOCUS("Focus", 25 * 60),
-    SHORT("Short Break", 5 * 60),
-    LONG("Long Break", 15 * 60),
-}
 
 @Serializable
 data class StepTrackerState(

@@ -61,8 +61,7 @@ fun toolIcon(toolId: String): ImageVector = when (toolId) {
     "image_compressor" -> Icons.Outlined.Compress
     "image_resizer" -> Icons.Outlined.AspectRatio
     "image_cropper" -> Icons.Outlined.Crop
-    "color_picker" -> Icons.Outlined.Colorize
-    "color_blender" -> Icons.Outlined.Palette
+    "color_picker" -> Icons.Outlined.Palette
     // PDF
     "merge_pdf" -> Icons.AutoMirrored.Outlined.MergeType
     "split_pdf" -> Icons.Outlined.ContentCut
@@ -80,7 +79,6 @@ fun toolIcon(toolId: String): ImageVector = when (toolId) {
     "weather" -> Icons.Outlined.Cloud
     "stopwatch" -> Icons.Outlined.Timer
     "countdown_timer" -> Icons.Outlined.HourglassEmpty
-    "pomodoro_timer" -> Icons.Outlined.AutoAwesome
     "calendar" -> Icons.Outlined.CalendarMonth
     "daily_tasks" -> Icons.Outlined.CheckBox
     // Sensors

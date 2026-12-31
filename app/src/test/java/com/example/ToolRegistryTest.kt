@@ -9,8 +9,8 @@ import org.junit.Test
 class ToolRegistryTest {
 
     @Test
-    fun catalog_has62UniqueToolsAcross10Categories() {
-        assertEquals(62, ToolRegistry.TOOLS.size)
+    fun catalog_has60UniqueToolsAcross10Categories() {
+        assertEquals(60, ToolRegistry.TOOLS.size)
         assertEquals(10, ToolRegistry.CATEGORIES.size)
         val uniqueIds = ToolRegistry.TOOLS.map { it.id }.toSet()
         assertEquals(ToolRegistry.TOOLS.size, uniqueIds.size)
@@ -22,7 +22,10 @@ class ToolRegistryTest {
         assertNotNull(ToolRegistry.toolById("text_to_speech"))
         assertNotNull(ToolRegistry.toolById("text_repeater"))
         assertNotNull(ToolRegistry.toolById("text_encryption"))
-        assertNotNull(ToolRegistry.toolById("color_blender"))
+        assertNotNull(ToolRegistry.toolById("color_picker"))
+        assertEquals(null, ToolRegistry.toolById("color_blender"))
+        assertEquals(null, ToolRegistry.toolById("pomodoro_timer"))
+        assertNotNull(ToolRegistry.toolById("countdown_timer"))
         assertNotNull(ToolRegistry.toolById("tone_generator"))
         assertNotNull(ToolRegistry.toolById("step_tracker"))
         assertNotNull(ToolRegistry.toolById("translator"))
@@ -60,7 +63,7 @@ class ToolRegistryTest {
         assertEquals("text_encryption", enc.firstOrNull()?.id)
 
         val blend = ToolRegistry.searchTools("color blender")
-        assertEquals("color_blender", blend.firstOrNull()?.id)
+        assertEquals("color_picker", blend.firstOrNull()?.id)
 
         val tone = ToolRegistry.searchTools("tone generator")
         assertEquals("tone_generator", tone.firstOrNull()?.id)

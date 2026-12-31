@@ -15,7 +15,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -121,20 +120,6 @@ fun HomeScreen(vm: AeroViewModel) {
                             fontSize = 10.5.sp,
                             letterSpacing = 0.8.sp,
                         )
-                    }
-                }
-                if (!isWide) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(c.surface)
-                            .border(1.dp, c.divider, RoundedCornerShape(12.dp))
-                            .clickable { vm.navigateTab(AppTab.SETTINGS) }
-                            .testTag("home_settings_button"),
-                    ) {
-                        Icon(Icons.Outlined.Settings, contentDescription = "Open Settings", tint = c.ink, modifier = Modifier.size(20.dp))
                     }
                 }
             }
@@ -260,6 +245,7 @@ fun HomeScreen(vm: AeroViewModel) {
                                             isFavorite = tool.id in favoriteSet,
                                             isActive = tool.id in activeIds,
                                             onClick = { vm.openTool(tool.id) },
+                                            onLongClick = { vm.toggleFavorite(tool.id) },
                                             modifier = Modifier.weight(1f),
                                         )
                                     }

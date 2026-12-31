@@ -5,9 +5,11 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -27,6 +29,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -317,6 +321,7 @@ fun Modifier.pressScale(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AeroCatalogToolCard(
     tool: ToolRegistry.AeroToolItem,
@@ -324,8 +329,10 @@ fun AeroCatalogToolCard(
     isActive: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val c = AeroTheme.colors
+    val haptics = LocalHapticFeedback.current
     val badge = ToolRegistry.resolveToolBadge(tool, isFavorite, isActive)
     val borderColor = when {
         isActive -> c.accent.copy(alpha = 0.65f)
@@ -342,10 +349,17 @@ fun AeroCatalogToolCard(
             .clip(shape)
             .background(c.surface)
             .border(1.dp, borderColor, shape)
-            .clickable(
+            .combinedClickable(
                 interactionSource = interactionSource,
                 indication = ripple(),
                 onClick = onClick,
+                onLongClick = onLongClick?.let { handler ->
+                    {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        handler()
+                    }
+                },
+                onLongClickLabel = if (isFavorite) "Remove from favorites" else "Add to favorites",
             )
             .padding(12.dp)
             .testTag("tool_card_${tool.id}"),

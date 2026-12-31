@@ -14,7 +14,6 @@ class ProductivityLogicTest {
         assertEquals("01:01:05.00", ProductivityLogic.formatStopwatchTime(3_665_000L))
         assertEquals("05:00", ProductivityLogic.formatCountdownTime(5 * 60_000L))
         assertEquals("01:01:05", ProductivityLogic.formatCountdownTime(3_665_000L))
-        assertEquals("25:00", ProductivityLogic.formatPomodoroTime(25 * 60))
     }
 
     @Test

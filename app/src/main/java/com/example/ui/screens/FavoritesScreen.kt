@@ -70,7 +70,7 @@ fun FavoritesScreen(vm: AeroViewModel) {
                     AeroEmptyState(
                         icon = Icons.Outlined.StarOutline,
                         title = "No pinned tools yet",
-                        message = "Tap the star icon on any tool card or inside a tool header to pin it here for quick access.",
+                        message = "Long-press any tool card to pin it here for quick access.",
                         actionLabel = "Explore Tools",
                         onAction = { vm.navigateTab(AppTab.EXPLORE) },
                     )
@@ -91,6 +91,7 @@ fun FavoritesScreen(vm: AeroViewModel) {
                                     isFavorite = true,
                                     isActive = tool.id in activeIds,
                                     onClick = { vm.openTool(tool.id) },
+                                    onLongClick = { vm.toggleFavorite(tool.id) },
                                     modifier = Modifier.weight(1f),
                                 )
                             }

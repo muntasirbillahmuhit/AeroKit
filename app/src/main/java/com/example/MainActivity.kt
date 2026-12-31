@@ -168,7 +168,6 @@ private fun ToolRouter(vm: AeroViewModel, toolId: String, initialTab: String?) {
         "image_resizer" -> ImageResizerTool(vm)
         "image_cropper" -> ImageCropperTool(vm)
         "color_picker" -> ColorPickerTool(vm)
-        "color_blender" -> ColorBlenderTool(vm)
 
         // PDF
         "merge_pdf" -> MergePdfTool(vm)
@@ -189,7 +188,6 @@ private fun ToolRouter(vm: AeroViewModel, toolId: String, initialTab: String?) {
         "weather" -> WeatherTool(vm)
         "stopwatch" -> StopwatchTool(vm)
         "countdown_timer" -> CountdownTimerTool(vm)
-        "pomodoro_timer" -> PomodoroTimerTool(vm)
         "calendar" -> CalendarTool(vm)
         "daily_tasks" -> DailyTasksTool(vm)
 

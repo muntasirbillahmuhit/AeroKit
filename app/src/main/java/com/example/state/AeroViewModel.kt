@@ -15,7 +15,6 @@ import com.example.data.AeroStorage
 import com.example.data.AppTab
 import com.example.data.AppView
 import com.example.data.NavDirection
-import com.example.data.PomodoroPhase
 import com.example.data.RecentToolEntry
 import com.example.data.SettingsSection
 import com.example.data.StopwatchLap
@@ -37,7 +36,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlin.math.ceil
 
 data class StopwatchSnapshot(
     val isRunning: Boolean = false,
@@ -52,15 +50,6 @@ data class CountdownSnapshot(
     val tag: String = "Countdown Timer",
     val finished: Boolean = false,
 )
-
-data class PomodoroSnapshot(
-    val phase: PomodoroPhase = PomodoroPhase.FOCUS,
-    val isRunning: Boolean = false,
-    val remainingSec: Int = PomodoroPhase.FOCUS.durationSec,
-    val sessions: Int = 0,
-) {
-    val hasStarted: Boolean get() = isRunning || remainingSec < phase.durationSec
-}
 
 class AeroViewModel(application: Application) : AndroidViewModel(application) {
     val storage = AeroStorage(application)
@@ -100,17 +89,10 @@ class AeroViewModel(application: Application) : AndroidViewModel(application) {
     private var cdEndRealtime = 0L
     private var cdJob: Job? = null
 
-    // Pomodoro engine
-    private val _pomodoro = MutableStateFlow(PomodoroSnapshot())
-    val pomodoro: StateFlow<PomodoroSnapshot> = _pomodoro.asStateFlow()
-    private var pmEndRealtime = 0L
-    private var pmJob: Job? = null
-
-    val activeToolIds: StateFlow<Set<String>> = combine(_stopwatch, _countdown, _pomodoro) { sw, cd, pm ->
+    val activeToolIds: StateFlow<Set<String>> = combine(_stopwatch, _countdown) { sw, cd ->
         buildSet {
             if (sw.isRunning) add("stopwatch")
             if (cd.isRunning) add("countdown_timer")
-            if (pm.isRunning) add("pomodoro_timer")
         }
     }
         .distinctUntilChanged()
@@ -361,65 +343,6 @@ class AeroViewModel(application: Application) : AndroidViewModel(application) {
 
     fun cdDismissFinished() {
         _countdown.update { it.copy(finished = false, remainingMs = it.configuredMs) }
-    }
-
-    // Pomodoro controls
-    fun pmToggle() {
-        if (_pomodoro.value.isRunning) pmPause() else pmStart()
-    }
-
-    fun pmStart() {
-        val baseSec = if (_pomodoro.value.remainingSec > 0) _pomodoro.value.remainingSec else _pomodoro.value.phase.durationSec
-        pmEndRealtime = SystemClock.elapsedRealtime() + baseSec * 1000L
-        _pomodoro.update { it.copy(isRunning = true, remainingSec = baseSec) }
-        haptic(14L)
-        pmJob?.cancel()
-        pmJob = viewModelScope.launch {
-            while (true) {
-                val remSec = ceil((pmEndRealtime - SystemClock.elapsedRealtime()) / 1000.0).toInt().coerceAtLeast(0)
-                if (remSec <= 0) {
-                    val phase = _pomodoro.value.phase
-                    _pomodoro.update {
-                        it.copy(
-                            isRunning = false,
-                            remainingSec = 0,
-                            sessions = if (phase == PomodoroPhase.FOCUS) it.sessions + 1 else it.sessions,
-                        )
-                    }
-                    ProductivityLogic.playChime()
-                    haptic(150L)
-                    showToast(
-                        if (phase == PomodoroPhase.FOCUS) "Focus session complete — take a break"
-                        else "Break finished — ready to focus",
-                        ToastTone.OK,
-                    )
-                    break
-                } else {
-                    _pomodoro.update { it.copy(remainingSec = remSec) }
-                }
-                delay(250L)
-            }
-        }
-    }
-
-    fun pmPause() {
-        if (!_pomodoro.value.isRunning) return
-        pmJob?.cancel()
-        val remSec = ceil((pmEndRealtime - SystemClock.elapsedRealtime()) / 1000.0).toInt().coerceAtLeast(0)
-        _pomodoro.update { it.copy(isRunning = false, remainingSec = remSec) }
-        haptic(10L)
-    }
-
-    fun pmReset() {
-        pmJob?.cancel()
-        _pomodoro.update { it.copy(isRunning = false, remainingSec = it.phase.durationSec) }
-        haptic(10L)
-    }
-
-    fun pmSwitchPhase(phase: PomodoroPhase) {
-        pmJob?.cancel()
-        _pomodoro.update { it.copy(phase = phase, isRunning = false, remainingSec = phase.durationSec) }
-        haptic(8L)
     }
 
     companion object {

@@ -207,7 +207,7 @@ fun PingTestTool(vm: AeroViewModel) {
     val tool = remember { ToolRegistry.toolById("ping_test")!! }
     val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
-    var host by remember { mutableStateOf("https://cloudflare.com") }
+    var host by remember { mutableStateOf("") }
     var running by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<PingResult?>(null) }
 
@@ -229,13 +229,7 @@ fun PingTestTool(vm: AeroViewModel) {
         ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
 
         AeroCard {
-            AeroTextField(value = host, onValueChange = { host = it }, label = "Target HTTPS Endpoint", placeholder = "https://cloudflare.com", mono = true)
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                listOf("https://cloudflare.com", "https://google.com", "https://api.github.com").forEach { p ->
-                    AeroChip(p.removePrefix("https://"), host == p, { host = p })
-                }
-            }
+            AeroTextField(value = host, onValueChange = { host = it }, label = "Target HTTPS Endpoint", placeholder = "HTTPS URL", mono = true)
             Spacer(Modifier.height(12.dp))
             AeroButton(if (running) "Pinging…" else "Run 5 Probes", icon = Icons.Outlined.NetworkPing, variant = AeroButtonVariant.ACCENT, enabled = !running, onClick = { run() }, modifier = Modifier.fillMaxWidth())
         }
@@ -269,7 +263,7 @@ fun DnsLookupTool(vm: AeroViewModel) {
     val tool = remember { ToolRegistry.toolById("dns_lookup")!! }
     val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
-    var domain by remember { mutableStateOf("cloudflare.com") }
+    var domain by remember { mutableStateOf("") }
     var recordType by remember { mutableStateOf("A") }
     var busy by remember { mutableStateOf(false) }
     var snap by remember { mutableStateOf<DnsLookupSnapshot?>(null) }
@@ -295,7 +289,7 @@ fun DnsLookupTool(vm: AeroViewModel) {
         ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
 
         AeroCard {
-            AeroTextField(value = domain, onValueChange = { domain = it }, label = "Domain Name", placeholder = "example.com", mono = true)
+            AeroTextField(value = domain, onValueChange = { domain = it }, label = "Domain Name", placeholder = "Domain name", mono = true)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 listOf("A", "AAAA", "CNAME", "MX", "TXT", "NS").forEach { t -> AeroChip(t, recordType == t, { recordType = t }) }
@@ -360,7 +354,7 @@ fun IpInfoTool(vm: AeroViewModel) {
         ToolScreenHeader(tool.name, tool.shortSubtitle, { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs, onToggleFavorite = { vm.toggleFavorite(tool.id) })
 
         AeroCard {
-            AeroTextField(value = queryIp, onValueChange = { queryIp = it }, label = "IP Address (blank = your public IP)", placeholder = "e.g. 1.1.1.1", mono = true)
+            AeroTextField(value = queryIp, onValueChange = { queryIp = it }, label = "IP Address (blank = your public IP)", placeholder = "IP address", mono = true)
             Spacer(Modifier.height(10.dp))
             AeroButton(if (busy) "Looking up…" else "Lookup IP", icon = Icons.Outlined.Public, variant = AeroButtonVariant.ACCENT, enabled = !busy, onClick = { fetch() }, modifier = Modifier.fillMaxWidth())
         }

@@ -90,11 +90,6 @@ object ProductivityLogic {
         else String.format(Locale.US, "%02d:%02d", m, s)
     }
 
-    fun formatPomodoroTime(remainingSecs: Int): String {
-        val safe = remainingSecs.coerceAtLeast(0)
-        return String.format(Locale.US, "%02d:%02d", safe / 60, safe % 60)
-    }
-
     fun buildLapExportText(laps: List<StopwatchLap>): String {
         val header = "AeroKit Precision Stopwatch Laps\n"
         val body = laps.reversed().joinToString("\n") {

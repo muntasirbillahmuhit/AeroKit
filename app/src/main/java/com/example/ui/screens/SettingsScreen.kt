@@ -354,7 +354,6 @@ fun SettingsSubScreen(vm: AeroViewModel, section: SettingsSection) {
                         buildList {
                             if ("stopwatch" in activeIds) add("Stopwatch")
                             if ("countdown_timer" in activeIds) add("Countdown")
-                            if ("pomodoro_timer" in activeIds) add("Pomodoro")
                         }
                     }
                     if (activeNames.isNotEmpty()) {

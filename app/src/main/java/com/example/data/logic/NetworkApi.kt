@@ -391,6 +391,28 @@ object NetworkApi {
         return chunks
     }
 
+    internal fun parseGoogleTranslateResponse(body: String): Result<TranslationResult> = runCatching {
+        val root = org.json.JSONArray(body)
+        val segments = root.optJSONArray(0)
+            ?: throw IllegalStateException("Empty translation response")
+        val builder = StringBuilder()
+        for (i in 0 until segments.length()) {
+            val part = segments.optJSONArray(i)?.optString(0).orEmpty()
+            builder.append(part)
+        }
+        val translated = builder.toString().trim()
+        if (translated.isEmpty()) {
+            throw IllegalStateException("Empty translation output")
+        }
+        val detected = root.optString(2)
+            .takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
+        TranslationResult(
+            translatedText = translated,
+            detectedSourceCode = detected,
+            providerName = "Online",
+        )
+    }
+
     internal fun parseMyMemoryResponse(body: String): Result<TranslationResult> = runCatching {
         val root = JSONObject(body)
         val status = root.optInt("responseStatus", 200)
@@ -426,12 +448,33 @@ object NetworkApi {
         if (cleanText.isEmpty()) {
             return@withContext Result.failure(IllegalArgumentException("Enter text to translate."))
         }
-        val src = if (sourceCode == "auto" || sourceCode.isBlank()) "autodetect" else sourceCode
+        val src = if (sourceCode.isBlank()) "auto" else sourceCode
         val tgt = targetCode.ifBlank { "en" }
-        if (src.equals(tgt, ignoreCase = true)) {
+        if (src != "auto" && src.equals(tgt, ignoreCase = true)) {
             return@withContext Result.success(
                 TranslationResult(translatedText = cleanText, detectedSourceCode = tgt, providerName = "Local"),
             )
+        }
+
+        // Primary online endpoint: supports sl=auto natively and returns detected language.
+        val primaryResult = runCatching {
+            val encQ = URLEncoder.encode(cleanText, "UTF-8")
+            val encSl = URLEncoder.encode(src, "UTF-8")
+            val encTl = URLEncoder.encode(tgt, "UTF-8")
+            val url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=$encSl&tl=$encTl&dt=t&q=$encQ"
+            val resp = HttpUtils.getText(urlStr = url, connectTimeoutMs = 7000, readTimeoutMs = 9000)
+            if (resp.code !in 200..299) {
+                throw IllegalStateException("HTTP ${resp.code}")
+            }
+            parseGoogleTranslateResponse(resp.body).getOrThrow()
+        }
+        if (primaryResult.isSuccess) {
+            return@withContext primaryResult
+        }
+
+        // Fallback: MyMemory only accepts explicit ISO source codes (never "autodetect").
+        if (src == "auto") {
+            return@withContext primaryResult
         }
         val chunks = chunkTextForTranslation(cleanText)
         val translatedParts = mutableListOf<String>()

@@ -32,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -459,8 +460,8 @@ fun ImageResizerTool(vm: AeroViewModel) {
     var loaded by remember { mutableStateOf<LoadedImage?>(null) }
     var isLoading by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
-    var widthTxt by remember { mutableStateOf("800") }
-    var heightTxt by remember { mutableStateOf("600") }
+    var widthTxt by remember { mutableStateOf("") }
+    var heightTxt by remember { mutableStateOf("") }
     var lockAspect by remember { mutableStateOf(true) }
     var aspect by remember { mutableDoubleStateOf(4.0 / 3.0) }
 
@@ -1060,18 +1061,31 @@ fun ColorPickerTool(vm: AeroViewModel) {
                 }
             }
             Spacer(Modifier.height(12.dp))
-            AeroButton(
-                text = "Save Swatch",
-                icon = Icons.Outlined.BookmarkBorder,
-                variant = AeroButtonVariant.ACCENT,
-                onClick = {
-                    val next = (listOf(hex) + swatches.filterNot { it == hex }).take(20)
-                    swatches = next
-                    vm.storage.saveColorSwatches(next)
-                    vm.showToast("Saved $hex", ToastTone.OK)
-                },
-                modifier = Modifier.fillMaxWidth().testTag("color_save_swatch_button"),
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                AeroButton(
+                    text = "Add to Blend",
+                    icon = Icons.Outlined.Add,
+                    variant = AeroButtonVariant.ACCENT,
+                    onClick = {
+                        AeroColorBlendBridge.pendingColors.add(com.example.data.logic.RgbColor(rInt, gInt, bInt))
+                        vm.haptic(10L)
+                        vm.showToast("Added $hex to blend", ToastTone.OK)
+                    },
+                    modifier = Modifier.weight(1f).testTag("color_add_to_blend_button"),
+                )
+                AeroButton(
+                    text = "Save Swatch",
+                    icon = Icons.Outlined.BookmarkBorder,
+                    variant = AeroButtonVariant.SECONDARY,
+                    onClick = {
+                        val next = (listOf(hex) + swatches.filterNot { it == hex }).take(20)
+                        swatches = next
+                        vm.storage.saveColorSwatches(next)
+                        vm.showToast("Saved $hex", ToastTone.OK)
+                    },
+                    modifier = Modifier.weight(1f).testTag("color_save_swatch_button"),
+                )
+            }
         }
 
         ImageSettingsCard(title = "Sample from Photo") {
@@ -1205,6 +1219,275 @@ fun ColorPickerTool(vm: AeroViewModel) {
                         }
                     }
                 }
+            }
+        }
+
+        // Integrated Color Blender Section
+        ColorBlenderSection(
+            vm = vm,
+            onUseBlended = { blended ->
+                r = blended.r.toFloat()
+                g = blended.g.toFloat()
+                b = blended.b.toFloat()
+            },
+        )
+    }
+}
+
+private object AeroColorBlendBridge {
+    val pendingColors = mutableStateListOf<com.example.data.logic.RgbColor>()
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ColorBlenderSection(
+    vm: AeroViewModel,
+    onUseBlended: (com.example.data.logic.RgbColor) -> Unit,
+) {
+    val c = AeroTheme.colors
+    val colorsToBlend = AeroColorBlendBridge.pendingColors
+    var hexInput by remember { mutableStateOf("") }
+    var rInput by remember { mutableStateOf("") }
+    var gInput by remember { mutableStateOf("") }
+    var bInput by remember { mutableStateOf("") }
+    var blendedResult by remember { mutableStateOf<com.example.data.logic.RgbColor?>(null) }
+
+    val hexPreview = remember(hexInput) { com.example.data.logic.ColorBlenderLogic.parseHex(hexInput) }
+    val rgbPreview = remember(rInput, gInput, bInput) { com.example.data.logic.ColorBlenderLogic.parseRgbInputs(rInput, gInput, bInput) }
+
+    ImageSettingsCard(
+        title = "Color Blender",
+        count = if (colorsToBlend.isNotEmpty()) "${colorsToBlend.size}" else null,
+        trailing = if (colorsToBlend.isNotEmpty()) {
+            {
+                Text(
+                    text = "Clear All",
+                    color = c.muted,
+                    fontFamily = AeroMono,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 11.5.sp,
+                    modifier = Modifier
+                        .clickable {
+                            colorsToBlend.clear()
+                            blendedResult = null
+                        }
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                        .testTag("blender_clear_all"),
+                )
+            }
+        } else null,
+    ) {
+        Text("QUICK ADD", color = c.muted, fontFamily = AeroMono, fontSize = 10.sp, letterSpacing = 0.8.sp)
+        Spacer(Modifier.height(6.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        ) {
+            com.example.data.logic.ColorBlenderLogic.QUICK_ADD_SWATCHES.forEachIndexed { idx, swatch ->
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable {
+                            colorsToBlend.add(swatch)
+                            vm.haptic(8L)
+                        }
+                        .testTag("blender_quick_swatch_$idx"),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color(swatch.toArgbInt()))
+                            .border(1.5.dp, c.divider, CircleShape),
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(hexPreview?.let { Color(it.toArgbInt()) } ?: c.surface2)
+                    .border(1.dp, c.divider, RoundedCornerShape(10.dp)),
+            )
+            AeroTextField(
+                value = hexInput,
+                onValueChange = { hexInput = it.take(7) },
+                placeholder = "HEX",
+                mono = true,
+                modifier = Modifier.weight(1f).testTag("blender_hex_input"),
+            )
+            AeroButton(
+                text = "Add",
+                variant = AeroButtonVariant.SECONDARY,
+                compact = true,
+                onClick = {
+                    val parsed = com.example.data.logic.ColorBlenderLogic.parseHex(hexInput)
+                    if (parsed != null) {
+                        colorsToBlend.add(parsed)
+                        hexInput = ""
+                        vm.haptic(10L)
+                    } else {
+                        vm.showToast("Enter a valid HEX color", ToastTone.ERROR)
+                    }
+                },
+                modifier = Modifier.testTag("blender_add_hex_button"),
+            )
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Row(
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            AeroTextField(
+                value = rInput,
+                onValueChange = { rInput = it.filter(Char::isDigit).take(3) },
+                label = "R",
+                mono = true,
+                modifier = Modifier.weight(1f).testTag("blender_r_input"),
+            )
+            AeroTextField(
+                value = gInput,
+                onValueChange = { gInput = it.filter(Char::isDigit).take(3) },
+                label = "G",
+                mono = true,
+                modifier = Modifier.weight(1f).testTag("blender_g_input"),
+            )
+            AeroTextField(
+                value = bInput,
+                onValueChange = { bInput = it.filter(Char::isDigit).take(3) },
+                label = "B",
+                mono = true,
+                modifier = Modifier.weight(1f).testTag("blender_b_input"),
+            )
+            AeroButton(
+                text = "Add",
+                variant = AeroButtonVariant.SECONDARY,
+                compact = true,
+                onClick = {
+                    val parsed = com.example.data.logic.ColorBlenderLogic.parseRgbInputs(rInput, gInput, bInput)
+                    if (parsed != null) {
+                        colorsToBlend.add(parsed)
+                        rInput = ""; gInput = ""; bInput = ""
+                        vm.haptic(10L)
+                    } else {
+                        vm.showToast("RGB values must be 0 to 255", ToastTone.ERROR)
+                    }
+                },
+                modifier = Modifier.testTag("blender_add_rgb_button"),
+            )
+        }
+        if (rgbPreview != null) {
+            Spacer(Modifier.height(6.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(10.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(Color(rgbPreview.toArgbInt())),
+            )
+        }
+
+        if (colorsToBlend.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                colorsToBlend.forEachIndexed { idx, col ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(c.bg)
+                            .border(1.dp, c.divider, RoundedCornerShape(10.dp))
+                            .padding(start = 10.dp, end = 2.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(16.dp)
+                                .clip(CircleShape)
+                                .background(Color(col.toArgbInt()))
+                                .border(1.dp, c.divider, CircleShape),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(col.toHex(), color = c.ink, fontFamily = AeroMono, fontSize = 12.sp)
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .size(48.dp)
+                                .clickable {
+                                    if (idx in colorsToBlend.indices) colorsToBlend.removeAt(idx)
+                                }
+                                .testTag("blender_remove_color_$idx"),
+                        ) {
+                            Icon(Icons.Outlined.Close, contentDescription = "Remove ${col.toHex()}", tint = c.muted, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        AeroButton(
+            text = "Blend Colors",
+            icon = Icons.Outlined.Palette,
+            variant = AeroButtonVariant.ACCENT,
+            onClick = {
+                val result = com.example.data.logic.ColorBlenderLogic.blendColors(colorsToBlend)
+                if (result != null) {
+                    blendedResult = result
+                    vm.haptic(14L)
+                } else {
+                    vm.showToast("Add at least one color to blend", ToastTone.ERROR)
+                }
+            },
+            modifier = Modifier.fillMaxWidth().testTag("blender_blend_button"),
+        )
+
+        blendedResult?.let { blended ->
+            Spacer(Modifier.height(12.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(76.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(blended.toArgbInt()))
+                    .border(1.dp, c.divider, RoundedCornerShape(14.dp))
+                    .clickable { onUseBlended(blended) },
+            )
+            if (colorsToBlend.size >= 2) {
+                Spacer(Modifier.height(8.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(12.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(androidx.compose.ui.graphics.Brush.horizontalGradient(colorsToBlend.map { Color(it.toArgbInt()) }))
+                        .border(1.dp, c.divider, RoundedCornerShape(6.dp)),
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(blended.toHex(), color = c.ink, fontFamily = AeroDot, fontWeight = FontWeight.Bold, fontSize = 24.sp)
+            Text("${blended.toRgbString()}  ·  ${blended.toHslString()}", color = c.muted, fontFamily = AeroMono, fontSize = 11.5.sp)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CopyButton(text = blended.toHex(), onCopy = { vm.copyText(it, "HEX copied") }, label = "Copy HEX")
+                CopyButton(text = blended.toRgbString(), onCopy = { vm.copyText(it, "RGB copied") }, label = "Copy RGB")
             }
         }
     }

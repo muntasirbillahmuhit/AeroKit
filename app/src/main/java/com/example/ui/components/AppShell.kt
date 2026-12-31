@@ -74,7 +74,7 @@ fun AppShell(
         else -> null
     }
     val activeCatId = (view as? AppView.Category)?.categoryId
-    val isFullScreen = (view as? AppView.Tool)?.toolId in ToolRegistry.FULLSCREEN_TOOL_IDS
+    val isFullScreen = view is AppView.Tool
 
     BoxWithConstraints(
         modifier = Modifier
@@ -85,7 +85,7 @@ fun AppShell(
 
         Row(modifier = Modifier.fillMaxSize()) {
             // Adaptive Tablet / Foldable Sidebar
-            if (isWide) {
+            if (isWide && !isFullScreen) {
                 Column(
                     modifier = Modifier
                         .width(248.dp)
