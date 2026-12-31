@@ -64,9 +64,8 @@ AeroKit sends network requests **only** when you actively open or run a network-
     - **Cloudflare** — `https://speed.cloudflare.com/`
 - **Ping & DNS Lookup**:
   - Connects directly to the host/domain you enter.
-- **Translator**:
-  - When online: **Google Translate endpoint** (`https://translate.googleapis.com/translate_a/single`) with **MyMemory** (`https://api.mymemory.translated.net/`) as fallback for explicit language pairs.
-  - When offline: **ML Kit on-device Language Identification & Translation** models downloaded locally when connected so translations work without sending text over the network while offline.
+- **Translator** (requires an internet connection):
+  - **Google Translate endpoint** (`https://translate.googleapis.com/translate_a/single`) with **MyMemory** (`https://api.mymemory.translated.net/`) as fallback for explicit language pairs.
 
 No personal files, notes, tasks, camera frames, or device identifiers beyond standard HTTPS/network headers are shared with any third party.
 

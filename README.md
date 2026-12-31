@@ -28,7 +28,7 @@ AeroKit is a local-first, monochrome utility toolbox built natively for **Androi
 - Optional runtime permissions are requested only when opening the corresponding tool: `CAMERA` (QR Scanner), `RECORD_AUDIO` (Sound Meter / Speech to Text / Voice Recorder), `ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION` (Wi-Fi details / local weather / Location Detector), and `ACTIVITY_RECOGNITION` (Step Tracker).
 - Special system access (user-enabled in Android Settings): Usage Access (`PACKAGE_USAGE_STATS`) and optional Accessibility Service for Clear Cache.
 - Install-time permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `VIBRATE`, `QUERY_ALL_PACKAGES` (Clear Cache installed-app list).
-- Public HTTPS APIs are queried only when invoked: `open.er-api.com` / `api.frankfurter.app` (currency), `api.open-meteo.com` / `geocoding-api.open-meteo.com` (weather), `cloudflare-dns.com` / `dns.google` (DoH DNS), `ipwho.is` / `api64.ipify.org` (IP info), `speed.cloudflare.com` (speed & ping tests), and MyMemory/ML Kit (translation).
+- Public HTTPS APIs are queried only when invoked: `open.er-api.com` / `api.frankfurter.app` (currency), `api.open-meteo.com` / `geocoding-api.open-meteo.com` (weather), `cloudflare-dns.com` / `dns.google` (DoH DNS), `ipwho.is` / `api64.ipify.org` (IP info), `speed.cloudflare.com` (speed & ping tests), and Google Translate / MyMemory (online translation).
 
 ## Device Notes
 
