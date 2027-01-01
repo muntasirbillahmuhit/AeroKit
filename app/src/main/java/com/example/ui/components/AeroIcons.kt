@@ -83,6 +83,7 @@ fun toolIcon(toolId: String): ImageVector = when (toolId) {
     "calendar" -> Icons.Outlined.CalendarMonth
     "daily_tasks" -> Icons.Outlined.CheckBox
     "voice_recorder" -> Icons.Outlined.Mic
+    "video_to_audio" -> Icons.Outlined.Audiotrack
     "timezone_converter" -> Icons.Outlined.Public
     // Sensors
     "compass" -> Icons.Outlined.Explore

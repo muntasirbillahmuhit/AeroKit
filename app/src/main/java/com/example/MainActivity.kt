@@ -215,6 +215,7 @@ private fun ToolRouter(vm: AeroViewModel, toolId: String, initialTab: String?) {
         "calendar" -> CalendarTool(vm)
         "daily_tasks" -> DailyTasksTool(vm)
         "voice_recorder" -> VoiceRecorderTool(vm)
+        "video_to_audio" -> VideoToAudioTool(vm)
         "timezone_converter" -> TimeZoneConverterTool(vm)
 
         // Sensors

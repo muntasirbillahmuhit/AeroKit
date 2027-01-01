@@ -9,5 +9,9 @@ object AeroMimeTypes {
     const val PNG = "image/png"
     const val JPEG = "image/jpeg"
     const val AUDIO_MP4 = "audio/mp4"
+    const val AUDIO_AAC = "audio/aac"
+    const val AUDIO_MPEG = "audio/mpeg"
+    const val AUDIO_3GPP = "audio/3gpp"
+    const val VIDEO_ANY = "video/*"
     const val ANY = "*/*"
 }

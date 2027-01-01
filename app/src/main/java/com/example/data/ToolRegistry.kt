@@ -102,6 +102,7 @@ object ToolRegistry {
         AeroToolItem("calendar", "Calendar", "Browse months and inspect dates, weekdays, and week numbers.", CATEGORY_PRODUCTIVITY, "Month view", listOf("dates", "month", "week number", "schedule", "day")),
         AeroToolItem("daily_tasks", "Daily Tasks", "Manage checklists and track completed daily tasks.", CATEGORY_PRODUCTIVITY, "Daily checklist", listOf("todo", "to-do", "checklist", "tasks", "reminder")),
         AeroToolItem("voice_recorder", "Voice Recorder", "Record, play back, rename, share, and manage local M4A audio recordings.", CATEGORY_PRODUCTIVITY, "M4A audio recorder", listOf("audio", "mic", "microphone", "record", "voice memo", "m4a", "aac", "sound")),
+        AeroToolItem("video_to_audio", "Video to Audio", "Extract audio tracks from videos locally into M4A, AAC, MP3 (copy), or 3GP.", CATEGORY_PRODUCTIVITY, "Extract audio from video", listOf("video", "audio", "extract", "convert", "mp4", "mkv", "mov", "webm", "m4a", "aac", "mp3", "3gp", "sound", "music", "media", "rip")),
         AeroToolItem("timezone_converter", "Time Zone Converter", "Convert dates and times across global IANA time zones with daylight saving support.", CATEGORY_PRODUCTIVITY, "Global time zones", listOf("time zone", "timezone", "dst", "daylight saving", "dhaka", "utc", "gmt", "convert time")),
 
         // SENSORS (9)

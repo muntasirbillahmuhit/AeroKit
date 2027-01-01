@@ -9,8 +9,8 @@ import org.junit.Test
 class ToolRegistryTest {
 
     @Test
-    fun catalog_has63UniqueToolsAcross10Categories() {
-        assertEquals(63, ToolRegistry.TOOLS.size)
+    fun catalog_has64UniqueToolsAcross10Categories() {
+        assertEquals(64, ToolRegistry.TOOLS.size)
         assertEquals(10, ToolRegistry.CATEGORIES.size)
         val uniqueIds = ToolRegistry.TOOLS.map { it.id }.toSet()
         assertEquals(ToolRegistry.TOOLS.size, uniqueIds.size)
@@ -27,6 +27,7 @@ class ToolRegistryTest {
         assertEquals(null, ToolRegistry.toolById("pomodoro_timer"))
         assertNotNull(ToolRegistry.toolById("countdown_timer"))
         assertNotNull(ToolRegistry.toolById("voice_recorder"))
+        assertNotNull(ToolRegistry.toolById("video_to_audio"))
         assertNotNull(ToolRegistry.toolById("timezone_converter"))
         assertNotNull(ToolRegistry.toolById("bmi_calculator"))
         assertNotNull(ToolRegistry.toolById("tone_generator"))
@@ -78,6 +79,7 @@ class ToolRegistryTest {
         assertEquals("translator", trans.firstOrNull()?.id)
 
         assertEquals("voice_recorder", ToolRegistry.searchTools("voice recorder").firstOrNull()?.id)
+        assertEquals("video_to_audio", ToolRegistry.searchTools("video to audio").firstOrNull()?.id)
         assertEquals("timezone_converter", ToolRegistry.searchTools("time zone converter").firstOrNull()?.id)
         assertEquals("bmi_calculator", ToolRegistry.searchTools("bmi calculator").firstOrNull()?.id)
 

@@ -27,9 +27,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.ToastTone
 import com.example.data.ToolRegistry
+import com.example.sensor.MagneticVibrationController
 import com.example.state.AeroViewModel
 import com.example.ui.components.*
 import com.example.ui.theme.AeroDot
@@ -369,8 +373,10 @@ fun LightMeterTool(vm: AeroViewModel) {
 fun MagnetometerTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val ctx = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val tool = remember { ToolRegistry.toolById("magnetometer")!! }
     val favs by vm.favoriteIds.collectAsStateWithLifecycle()
+    val themePrefs by vm.themePrefs.collectAsStateWithLifecycle()
 
     var x by remember { mutableFloatStateOf(0f) }
     var y by remember { mutableFloatStateOf(0f) }
@@ -378,19 +384,64 @@ fun MagnetometerTool(vm: AeroViewModel) {
     var hasReading by remember { mutableStateOf(false) }
     var supported by remember { mutableStateOf(true) }
 
-    DisposableEffect(Unit) {
+    val vibrationController = remember(ctx) { MagneticVibrationController(ctx) }
+    LaunchedEffect(themePrefs.hapticFeedback) {
+        vibrationController.setEnabled(themePrefs.hapticFeedback)
+    }
+
+    DisposableEffect(lifecycleOwner, vibrationController) {
         val sm = ctx.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val sensor = sm.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
         if (sensor == null) supported = false
+
+        var registered = false
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
-                x = event.values[0]; y = event.values[1]; z = event.values[2]
+                if (event.values.size < 3) return
+                val rx = event.values[0]
+                val ry = event.values[1]
+                val rz = event.values[2]
+                x = rx; y = ry; z = rz
                 hasReading = true
+                vibrationController.onMagneticFieldReading(rx, ry, rz)
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
         }
-        sensor?.let { sm.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI) }
-        onDispose { sm.unregisterListener(listener) }
+
+        fun startListening() {
+            if (registered || sensor == null) return
+            vibrationController.start()
+            registered = sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+        }
+
+        fun stopListening() {
+            if (registered) {
+                sm.unregisterListener(listener)
+                registered = false
+            }
+            vibrationController.stop()
+        }
+
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> startListening()
+                Lifecycle.Event.ON_PAUSE,
+                Lifecycle.Event.ON_STOP,
+                -> stopListening()
+                else -> Unit
+            }
+        }
+
+        lifecycleOwner.lifecycle.addObserver(observer)
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            startListening()
+        }
+
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            stopListening()
+            vibrationController.release()
+        }
     }
 
     val mag = sqrt(x * x + y * y + z * z)
