@@ -19,7 +19,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -53,10 +55,10 @@ private data class NavEntry(
 
 private val NAV_ENTRIES = listOf(
     NavEntry(AppTab.HOME, "Home", Icons.Outlined.Home, Icons.Filled.Home),
-    NavEntry(AppTab.EXPLORE, "Explore", Icons.Outlined.Explore),
+    NavEntry(AppTab.EXPLORE, "Explore", Icons.Outlined.Explore, Icons.Filled.Explore),
     NavEntry(AppTab.FAVORITES, "Favorites", Icons.Outlined.StarOutline, Icons.Filled.Star),
     NavEntry(AppTab.HISTORY, "History", Icons.Outlined.Schedule),
-    NavEntry(AppTab.SETTINGS, "Settings", Icons.Outlined.Settings),
+    NavEntry(AppTab.SETTINGS, "Settings", Icons.Outlined.Settings, Icons.Filled.Settings),
 )
 
 @Composable
@@ -139,11 +141,11 @@ fun AppShell(
                         val colorSpec = if (reducedMotion) tween<Color>(0) else tween(180)
                         NAV_ENTRIES.forEach { entry ->
                             val selected = activeTab == entry.tab
-                            val rowBg by animateColorAsState(if (selected) c.surface2 else Color.Transparent, colorSpec, label = "side_bg")
-                            val contentTint by animateColorAsState(if (selected) c.ink else c.muted, colorSpec, label = "side_tint")
+                            val rowBg by animateColorAsState(if (selected) c.accent.copy(alpha = 0.12f) else Color.Transparent, colorSpec, label = "side_bg")
+                            val contentTint by animateColorAsState(if (selected) c.accent else c.muted, colorSpec, label = "side_tint")
                             val iconScale by animateFloatAsState(
-                                targetValue = if (selected) 1.1f else 1f,
-                                animationSpec = if (reducedMotion) tween(0) else spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium),
+                                targetValue = if (selected) 1.08f else 1f,
+                                animationSpec = if (reducedMotion) tween(0) else spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMedium),
                                 label = "side_scale",
                             )
                             Row(
@@ -255,16 +257,26 @@ fun AppShell(
                         Row(
                             horizontalArrangement = Arrangement.SpaceEvenly,
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth().height(64.dp),
+                            modifier = Modifier.fillMaxWidth().height(68.dp),
                         ) {
                             val reducedMotion = AeroTheme.reducedMotion
-                            val colorSpec = if (reducedMotion) tween<Color>(0) else tween(180)
+                            val colorSpec = if (reducedMotion) tween<Color>(0) else tween(200)
                             NAV_ENTRIES.filter { it.tab != AppTab.HISTORY }.forEach { entry ->
                                 val selected = activeTab == entry.tab
-                                val itemTint by animateColorAsState(if (selected) c.ink else c.muted, colorSpec, label = "nav_tint")
+                                val itemTint by animateColorAsState(if (selected) c.accent else c.muted, colorSpec, label = "nav_tint")
+                                val pillColor by animateColorAsState(
+                                    targetValue = if (selected) c.accent.copy(alpha = 0.14f) else Color.Transparent,
+                                    animationSpec = colorSpec,
+                                    label = "nav_pill",
+                                )
+                                val pillScale by animateFloatAsState(
+                                    targetValue = if (selected) 1f else 0.72f,
+                                    animationSpec = if (reducedMotion) tween(0) else spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMedium),
+                                    label = "nav_pill_scale",
+                                )
                                 val iconScale by animateFloatAsState(
-                                    targetValue = if (selected) 1.12f else 1f,
-                                    animationSpec = if (reducedMotion) tween(0) else spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium),
+                                    targetValue = if (selected) 1.06f else 1f,
+                                    animationSpec = if (reducedMotion) tween(0) else spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMedium),
                                     label = "nav_scale",
                                 )
                                 Column(
@@ -276,24 +288,39 @@ fun AppShell(
                                         .clickable { vm.navigateTab(entry.tab) }
                                         .testTag("nav_${entry.tab.name.lowercase()}"),
                                 ) {
-                                    Icon(
-                                        imageVector = if (selected) entry.activeIcon else entry.icon,
-                                        contentDescription = entry.label,
-                                        tint = itemTint,
-                                        modifier = Modifier
-                                            .size(20.dp)
-                                            .graphicsLayer {
-                                                scaleX = iconScale
-                                                scaleY = iconScale
-                                            },
-                                    )
-                                    Spacer(Modifier.height(2.dp))
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.width(56.dp).height(30.dp),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .graphicsLayer {
+                                                    scaleX = pillScale
+                                                    scaleY = 1f
+                                                }
+                                                .clip(RoundedCornerShape(15.dp))
+                                                .background(pillColor),
+                                        )
+                                        Icon(
+                                            imageVector = if (selected) entry.activeIcon else entry.icon,
+                                            contentDescription = entry.label,
+                                            tint = itemTint,
+                                            modifier = Modifier
+                                                .size(20.dp)
+                                                .graphicsLayer {
+                                                    scaleX = iconScale
+                                                    scaleY = iconScale
+                                                },
+                                        )
+                                    }
+                                    Spacer(Modifier.height(3.dp))
                                     Text(
                                         text = entry.label,
                                         color = itemTint,
-                                        fontFamily = AeroMono,
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                        fontSize = 10.sp,
+                                        fontFamily = AeroSans,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                        fontSize = 11.sp,
                                         maxLines = 1,
                                     )
                                 }

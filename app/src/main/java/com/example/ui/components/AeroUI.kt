@@ -13,7 +13,10 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
@@ -142,24 +145,39 @@ fun AeroSearchBar(
     onQueryChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
+    onSearch: ((String) -> Unit)? = null,
+    onFocusChanged: ((Boolean) -> Unit)? = null,
 ) {
     val c = AeroTheme.colors
-    val shape = RoundedCornerShape(12.dp)
+    val reducedMotion = AeroTheme.reducedMotion
+    var isFocused by remember { mutableStateOf(false) }
+    val colorSpec = if (reducedMotion) tween<androidx.compose.ui.graphics.Color>(0) else tween(180)
+    val borderColor by animateColorAsState(
+        targetValue = if (isFocused) c.accent else c.divider,
+        animationSpec = colorSpec,
+        label = "search_border",
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (isFocused) c.accent else c.muted,
+        animationSpec = colorSpec,
+        label = "search_icon",
+    )
+    val shape = RoundedCornerShape(14.dp)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = 50.dp)
             .clip(shape)
             .background(c.surface)
-            .border(1.dp, c.divider, shape)
+            .border(if (isFocused) 1.5.dp else 1.dp, borderColor, shape)
             .padding(start = 14.dp, end = 4.dp),
     ) {
         Icon(
             imageVector = Icons.Outlined.Search,
             contentDescription = null,
-            tint = c.muted,
-            modifier = Modifier.size(18.dp),
+            tint = iconTint,
+            modifier = Modifier.size(19.dp),
         )
         Spacer(Modifier.width(10.dp))
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
@@ -177,9 +195,23 @@ fun AeroSearchBar(
                 value = query,
                 onValueChange = onQueryChange,
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(
+                    onSearch = {
+                        onSearch?.invoke(query)
+                    },
+                ),
                 textStyle = TextStyle(color = c.ink, fontFamily = AeroSans, fontSize = 14.sp),
                 cursorBrush = SolidColor(c.accent),
-                modifier = Modifier.fillMaxWidth().testTag("search_input"),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { state ->
+                        if (isFocused != state.isFocused) {
+                            isFocused = state.isFocused
+                            onFocusChanged?.invoke(state.isFocused)
+                        }
+                    }
+                    .testTag("search_input"),
             )
         }
         if (query.isNotEmpty()) {

@@ -238,6 +238,65 @@ object ToolRegistry {
         }.sortedWith(compareBy({ it.second }, { it.first.name })).map { it.first }
     }
 
+    fun suggestSearchTerms(query: String, limit: Int = 5): List<String> {
+        if (limit <= 0) return emptyList()
+        val trimmed = query.trim().lowercase()
+        if (trimmed.isEmpty()) {
+            return CATEGORIES.map { it.name }.take(limit)
+        }
+
+        val seen = linkedSetOf<String>()
+        val results = mutableListOf<String>()
+
+        fun addCandidate(label: String) {
+            val clean = label.trim()
+            if (clean.isEmpty()) return
+            val key = clean.lowercase()
+            if (key == trimmed) return
+            if (seen.add(key)) {
+                results.add(clean)
+            }
+        }
+
+        // 1. Matching category names (highest utility for quick filtering)
+        CATEGORIES.forEach { cat ->
+            val lower = cat.name.lowercase()
+            if (lower.startsWith(trimmed) || lower.contains(trimmed)) {
+                addCandidate(cat.name)
+            }
+        }
+
+        // 2. Prefix matches on tool names
+        searchIndex.forEach { entry ->
+            if (results.size >= limit) return results
+            if (entry.nameLower.startsWith(trimmed)) {
+                addCandidate(entry.tool.name)
+            }
+        }
+
+        // 3. Word-start matches on tool names
+        searchIndex.forEach { entry ->
+            if (results.size >= limit) return results
+            if (entry.nameWords.any { it.startsWith(trimmed) }) {
+                addCandidate(entry.tool.name)
+            }
+        }
+
+        // 4. Matching keywords (title-cased neatly only when lowercase source token)
+        searchIndex.forEach { entry ->
+            if (results.size >= limit) return results
+            entry.tool.keywords.forEach { kw ->
+                if (results.size >= limit) return results
+                val kwLower = kw.lowercase()
+                if (kwLower.startsWith(trimmed) && kwLower.length >= 2) {
+                    addCandidate(kw.replaceFirstChar { it.uppercase() })
+                }
+            }
+        }
+
+        return results.take(limit)
+    }
+
     fun exploreTools(query: String = "", categoryId: String? = null): List<AeroToolItem> {
         val base = if (categoryId != null) toolsForCategory(categoryId).sortedBy { it.name } else sortedCatalog
         if (query.isBlank()) return base

@@ -30,6 +30,7 @@ object StorageKeys {
     const val BASIC_CALC_HISTORY = "aerokit_basic_calc_history"
     const val COLOR_SWATCHES = "aerokit_color_swatches"
     const val STEP_TRACKER = "aerokit_step_tracker"
+    const val RECENT_SEARCHES = "aerokit_recent_searches"
 }
 
 data class StorageEntryInfo(
@@ -91,6 +92,18 @@ class AeroStorage(context: Context) {
         deduplicateRecentEntries(read(StorageKeys.RECENTS, emptyList<RecentToolEntry>()))
     fun saveRecents(entries: List<RecentToolEntry>) =
         write(StorageKeys.RECENTS, deduplicateRecentEntries(entries))
+
+    fun loadRecentSearches(): List<String> =
+        read(StorageKeys.RECENT_SEARCHES, emptyList<String>())
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }
+            .take(MAX_RECENT_SEARCHES)
+    fun saveRecentSearches(queries: List<String>) =
+        write(
+            StorageKeys.RECENT_SEARCHES,
+            queries.map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }.take(MAX_RECENT_SEARCHES),
+        )
 
     fun loadNotes(): List<NoteItem> = read(StorageKeys.NOTES, emptyList())
     fun saveNotes(notes: List<NoteItem>) = write(StorageKeys.NOTES, notes)
@@ -225,6 +238,7 @@ class AeroStorage(context: Context) {
             StorageKeys.BASIC_CALC_HISTORY to ("Calculator tape" to true),
             StorageKeys.COLOR_SWATCHES to ("Saved color swatches" to false),
             StorageKeys.STEP_TRACKER to ("Daily step tracker" to false),
+            StorageKeys.RECENT_SEARCHES to ("Recent searches" to false),
         )
         return prefs.all.map { (k, v) ->
             val bytes = (k.toByteArray().size + (v?.toString()?.toByteArray()?.size ?: 0)).toLong()
@@ -249,7 +263,22 @@ class AeroStorage(context: Context) {
     companion object {
         const val MAX_BACKUP_CHARS = 10 * 1024 * 1024
         const val MAX_RECENT_TOOLS = 40
+        const val MAX_RECENT_SEARCHES = 8
     }
+}
+
+/**
+ * Adds a search query to the front of recent searches, deduplicating case-insensitively.
+ */
+fun recordRecentSearchInList(
+    existing: List<String>,
+    query: String,
+    maxCount: Int = AeroStorage.MAX_RECENT_SEARCHES,
+): List<String> {
+    val clean = query.trim().replace(Regex("\\s+"), " ")
+    if (clean.length < 2) return existing.take(maxCount)
+    val lower = clean.lowercase()
+    return (listOf(clean) + existing.filter { it.trim().lowercase() != lower }).take(maxCount)
 }
 
 /**

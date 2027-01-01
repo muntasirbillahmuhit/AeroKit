@@ -24,6 +24,7 @@ import com.example.data.ToastMessage
 import com.example.data.ToastTone
 import com.example.data.ToolRegistry
 import com.example.data.logic.ProductivityLogic
+import com.example.data.recordRecentSearchInList
 import com.example.data.recordToolOpenInList
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -71,6 +72,9 @@ class AeroViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _recentEntries = MutableStateFlow(storage.loadRecents())
     val recentEntries: StateFlow<List<RecentToolEntry>> = _recentEntries.asStateFlow()
+
+    private val _recentSearches = MutableStateFlow(storage.loadRecentSearches())
+    val recentSearches: StateFlow<List<String>> = _recentSearches.asStateFlow()
 
     private val _toast = MutableStateFlow<ToastMessage?>(null)
     val toast: StateFlow<ToastMessage?> = _toast.asStateFlow()
@@ -241,10 +245,32 @@ class AeroViewModel(application: Application) : AndroidViewModel(application) {
         showToast("History cleared")
     }
 
+    // Recent Searches
+    fun recordSearch(query: String) {
+        val clean = query.trim()
+        if (clean.length < 2) return
+        _recentSearches.update { prev ->
+            recordRecentSearchInList(prev, clean).also(storage::saveRecentSearches)
+        }
+    }
+
+    fun removeRecentSearch(query: String) {
+        val lower = query.trim().lowercase()
+        _recentSearches.update { prev ->
+            prev.filterNot { it.trim().lowercase() == lower }.also(storage::saveRecentSearches)
+        }
+    }
+
+    fun clearRecentSearches() {
+        storage.saveRecentSearches(emptyList())
+        _recentSearches.value = emptyList()
+    }
+
     fun refreshPersistedState() {
         _themePrefs.value = storage.loadThemePrefs()
         _favoriteIds.value = storage.loadFavorites()
         _recentEntries.value = storage.loadRecents()
+        _recentSearches.value = storage.loadRecentSearches()
     }
 
     // Stopwatch controls

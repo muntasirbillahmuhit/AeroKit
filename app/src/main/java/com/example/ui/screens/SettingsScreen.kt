@@ -2,9 +2,10 @@ package com.example.ui.screens
 
 import com.example.data.AeroMimeTypes
 
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,15 +24,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.R
 import com.example.data.*
 import com.example.state.AeroViewModel
 import com.example.ui.components.*
@@ -69,6 +67,18 @@ private data class SettingsRowData(
     val icon: ImageVector,
     val onClick: () -> Unit,
 )
+
+internal object DeveloperInfo {
+    const val NAME = "MD. Muntasir Billah Muhit"
+    const val ROLE = "Android App Developer"
+    const val GITHUB_URL = "https://github.com/muntasirbillahmuhit"
+
+    fun createGitHubIntent(url: String = GITHUB_URL): Intent =
+        Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            addCategory(Intent.CATEGORY_BROWSABLE)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+}
 
 @Composable
 fun SettingsScreen(vm: AeroViewModel) {
@@ -436,42 +446,11 @@ fun SettingsSubScreen(vm: AeroViewModel, section: SettingsSection) {
             }
 
             SettingsSection.ABOUT -> {
-                AeroCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(
-                            painter = painterResource(R.drawable.aerokit_logo),
-                            contentDescription = "AeroKit logo",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(56.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .border(1.dp, c.divider, RoundedCornerShape(14.dp)),
-                        )
-                        Spacer(Modifier.width(14.dp))
-                        Column {
-                            Text("AeroKit", color = c.ink, fontFamily = AeroDot, fontWeight = FontWeight.Bold, fontSize = 24.sp)
-                            Text("VERSION 1.0.0 · ${ToolRegistry.TOOLS.size} UTILITIES", color = c.muted, fontFamily = AeroMono, fontSize = 10.5.sp, letterSpacing = 0.8.sp)
-                        }
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    Text(
-                        "AeroKit is a local-first monochrome utility toolbox spanning calculators, converters, text utilities, image editing, PDF manipulation, network diagnostics, productivity timers, hardware sensors, developer tools, and system diagnostics.",
-                        color = c.muted, fontFamily = AeroSans, fontSize = 13.5.sp, lineHeight = 20.sp,
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(c.surface2)
-                            .border(1.dp, c.divider, RoundedCornerShape(12.dp))
-                            .padding(14.dp),
-                    ) {
-                        Text("Local-first privacy: Notes, tasks, favorites, history, and preferences stay on your device with no accounts or tracking.", color = c.muted, fontFamily = AeroSans, fontSize = 12.sp)
-                        Text("On-demand public APIs: Live currency rates, weather forecasts, DNS-over-HTTPS, IP lookup, and speed test edge probes are contacted only when you run those tools.", color = c.muted, fontFamily = AeroSans, fontSize = 12.sp)
-                        Text("Native hardware access: Sensors, camera QR scanning, flashlight LED, microphone dB metering, and battery telemetry use native Android APIs.", color = c.muted, fontFamily = AeroSans, fontSize = 12.sp)
-                    }
+                Box(
+                    contentAlignment = Alignment.TopCenter,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    AboutAeroKitContent(vm)
                 }
             }
         }
