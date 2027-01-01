@@ -6,7 +6,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,17 +33,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.BuildConfig
-import com.example.R
 import com.example.data.AppTab
 import com.example.data.ToolRegistry
 import com.example.state.AeroViewModel
@@ -105,73 +101,34 @@ fun HomeScreen(vm: AeroViewModel) {
                 .padding(horizontal = if (isWide) 28.dp else 16.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
-            // Refined Brand Header
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.aerokit_logo),
-                        contentDescription = "AeroKit logo",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(if (isWide) 48.dp else 44.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .border(1.dp, c.divider, RoundedCornerShape(12.dp)),
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "AeroKit",
-                                color = c.ink,
-                                fontFamily = AeroDot,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = if (isWide) 26.sp else 23.sp,
-                                lineHeight = if (isWide) 30.sp else 26.sp,
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(c.accent),
-                            )
-                        }
-                        Text(
-                            text = "Utility Toolbox · v${BuildConfig.VERSION_NAME}",
-                            color = c.muted,
-                            fontFamily = AeroMono,
-                            fontSize = 10.5.sp,
-                            letterSpacing = 0.5.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                Spacer(Modifier.width(10.dp))
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(c.accent.copy(alpha = 0.10f))
-                        .border(1.dp, c.accent.copy(alpha = 0.22f), RoundedCornerShape(10.dp))
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                ) {
+            // Minimal Header
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "${ToolRegistry.TOOLS.size} TOOLS",
-                        color = c.accent,
-                        fontFamily = AeroMono,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 10.sp,
-                        letterSpacing = 0.7.sp,
+                        text = "AeroKit",
+                        color = c.ink,
+                        fontFamily = AeroDot,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = if (isWide) 26.sp else 23.sp,
+                        lineHeight = if (isWide) 30.sp else 26.sp,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(c.accent),
                     )
                 }
+                Text(
+                    text = "Utility Toolbox · v${BuildConfig.VERSION_NAME}",
+                    color = c.muted,
+                    fontFamily = AeroMono,
+                    fontSize = 10.5.sp,
+                    letterSpacing = 0.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
 
             // Search Bar
