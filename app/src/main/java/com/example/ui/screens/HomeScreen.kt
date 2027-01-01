@@ -15,25 +15,23 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.AppTab
 import com.example.data.ToolRegistry
 import com.example.state.AeroViewModel
 import com.example.ui.components.*
 import com.example.ui.theme.AeroDot
 import com.example.ui.theme.AeroMono
-import com.example.ui.theme.AeroSans
 import com.example.ui.theme.AeroTheme
 
 @Composable
@@ -41,7 +39,6 @@ fun HomeScreen(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val favorites by vm.favoriteIds.collectAsStateWithLifecycle()
     val recents by vm.recentEntries.collectAsStateWithLifecycle()
-    val activeIds by vm.activeToolIds.collectAsStateWithLifecycle()
 
     var query by rememberSaveable { mutableStateOf("") }
     var searchCatId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -53,7 +50,6 @@ fun HomeScreen(vm: AeroViewModel) {
     val uniqueRecents = remember(recents) {
         recents.sortedByDescending { it.timestampMillis }.distinctBy { it.toolId }
     }
-    val favoriteSet = remember(favorites) { favorites.toSet() }
     val favoriteTools = remember(favorites) { favorites.distinct().mapNotNull { ToolRegistry.toolById(it) } }
     val recentTools = remember(uniqueRecents) { uniqueRecents.take(8).mapNotNull { ToolRegistry.toolById(it.toolId) } }
     val quickTools = remember(uniqueRecents) { vm.storage.resolveQuickAccessTools(uniqueRecents, 6) }
@@ -71,7 +67,7 @@ fun HomeScreen(vm: AeroViewModel) {
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isWide = maxWidth >= 680.dp
-        val cols = if (isWide) 3 else 2
+        val cols = toolGridColumns(maxWidth)
 
         Column(
             modifier = Modifier
@@ -162,16 +158,15 @@ fun HomeScreen(vm: AeroViewModel) {
                         },
                     )
                 } else {
-                    AeroCard(contentPadding = PaddingValues(0.dp)) {
-                        searchResults.forEachIndexed { idx, tool ->
-                            key(tool.id) {
-                                val catName = ToolRegistry.categoryById(tool.categoryId)?.name.orEmpty()
-                                AeroToolRow(
-                                    tool = tool,
-                                    subtitle = if (catName.isNotEmpty()) "$catName · ${tool.shortSubtitle}" else tool.shortSubtitle,
-                                    onClick = { vm.openTool(tool.id) },
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        searchResults.chunked(cols).forEach { row ->
+                            key(row.joinToString("_") { it.id }) {
+                                ToolCardGridRow(
+                                    tools = row,
+                                    columns = cols,
+                                    onToolClick = { vm.openTool(it.id) },
+                                    onToolLongClick = { vm.toggleFavorite(it.id) },
                                 )
-                                if (idx < searchResults.lastIndex) HorizontalDivider(color = c.divider)
                             }
                         }
                     }
@@ -196,22 +191,16 @@ fun HomeScreen(vm: AeroViewModel) {
                         )
                         LazyRow(
                             state = favListState,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             items(items = favoriteTools, key = { it.id }) { tool ->
-                                val isAct = tool.id in activeIds
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(c.surface)
-                                        .border(1.dp, if (isAct) c.accent.copy(alpha = 0.6f) else c.divider, RoundedCornerShape(12.dp))
-                                        .clickable { vm.openTool(tool.id) }
-                                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                                ) {
-                                    Text(tool.name, color = c.ink, fontFamily = AeroSans, fontWeight = FontWeight.Medium, fontSize = 13.sp)
-                                }
+                                ToolCard(
+                                    tool = tool,
+                                    onClick = { vm.openTool(tool.id) },
+                                    onLongClick = { vm.toggleFavorite(tool.id) },
+                                    testTag = "home_fav_tool_${tool.id}",
+                                    modifier = Modifier.width(114.dp).height(124.dp),
+                                )
                             }
                         }
                     }
@@ -221,7 +210,7 @@ fun HomeScreen(vm: AeroViewModel) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     AeroSectionHeader(
                         title = "Quick Access",
-                        count = if (hasPersonalized) "Recent" else "2×3",
+                        count = if (hasPersonalized) "Recent" else "${quickTools.size}",
                         highlightCount = hasPersonalized,
                         trailing = {
                             Text(
@@ -234,22 +223,15 @@ fun HomeScreen(vm: AeroViewModel) {
                             )
                         },
                     )
-                    quickTools.chunked(cols).forEach { row ->
-                        key(row.joinToString("_") { it.id }) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                                row.forEach { tool ->
-                                    key(tool.id) {
-                                        AeroCatalogToolCard(
-                                            tool = tool,
-                                            isFavorite = tool.id in favoriteSet,
-                                            isActive = tool.id in activeIds,
-                                            onClick = { vm.openTool(tool.id) },
-                                            onLongClick = { vm.toggleFavorite(tool.id) },
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                    }
-                                }
-                                repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        quickTools.chunked(cols).forEach { row ->
+                            key(row.joinToString("_") { it.id }) {
+                                ToolCardGridRow(
+                                    tools = row,
+                                    columns = cols,
+                                    onToolClick = { vm.openTool(it.id) },
+                                    onToolLongClick = { vm.toggleFavorite(it.id) },
+                                )
                             }
                         }
                     }
@@ -274,21 +256,16 @@ fun HomeScreen(vm: AeroViewModel) {
                         )
                         LazyRow(
                             state = recentListState,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             items(items = recentTools, key = { it.id }) { tool ->
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(c.surface)
-                                        .border(1.dp, c.divider, RoundedCornerShape(12.dp))
-                                        .clickable { vm.openTool(tool.id) }
-                                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                                ) {
-                                    Text(tool.name, color = c.ink, fontFamily = AeroSans, fontWeight = FontWeight.Medium, fontSize = 12.5.sp)
-                                }
+                                ToolCard(
+                                    tool = tool,
+                                    onClick = { vm.openTool(tool.id) },
+                                    onLongClick = { vm.toggleFavorite(tool.id) },
+                                    testTag = "home_recent_tool_${tool.id}",
+                                    modifier = Modifier.width(114.dp).height(124.dp),
+                                )
                             }
                         }
                     }

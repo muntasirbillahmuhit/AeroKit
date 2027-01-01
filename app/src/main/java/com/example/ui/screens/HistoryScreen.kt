@@ -1,20 +1,15 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,70 +42,62 @@ fun HistoryScreen(vm: AeroViewModel) {
         map.entries.filter { it.value.isNotEmpty() }.map { it.key to it.value.toList() }
     }
 
-    LazyColumn(
-        state = listState,
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        item(key = "header") {
-            Row(
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp),
-            ) {
-                Column {
-                    Text("History", color = c.ink, fontFamily = AeroDot, fontWeight = FontWeight.Bold, fontSize = 24.sp)
-                    Text("${uniqueRecents.size} RECENTLY USED", color = c.muted, fontFamily = AeroMono, fontSize = 10.5.sp, letterSpacing = 0.8.sp)
-                }
-                if (uniqueRecents.isNotEmpty()) {
-                    AeroButton(text = "Clear History", onClick = { vm.clearRecents() }, variant = AeroButtonVariant.SECONDARY, compact = true)
-                }
-            }
-        }
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isWide = maxWidth >= 680.dp
+        val cols = toolGridColumns(maxWidth)
+        val horizontalPad = if (isWide) 28.dp else 16.dp
 
-        if (grouped.isEmpty()) {
-            item(key = "empty") {
-                AeroEmptyState(
-                    icon = Icons.Outlined.Schedule,
-                    title = "No usage history yet",
-                    message = "Tools you open will appear here grouped by day with quick relaunch.",
-                    actionLabel = "Browse Tools",
-                    onAction = { vm.navigateTab(AppTab.EXPLORE) },
-                )
-            }
-        } else {
-            grouped.forEachIndexed { groupIdx, (label, entries) ->
-                item(key = "section_$label") {
-                    Box(modifier = Modifier.padding(top = if (groupIdx == 0) 0.dp else 18.dp, bottom = 8.dp)) {
-                        AeroSectionHeader(label, count = "${entries.size}")
+        LazyColumn(
+            state = listState,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(horizontal = horizontalPad, vertical = 18.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            item(key = "header") {
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                ) {
+                    Column {
+                        Text("History", color = c.ink, fontFamily = AeroDot, fontWeight = FontWeight.Bold, fontSize = if (isWide) 28.sp else 24.sp)
+                        Text("${uniqueRecents.size} RECENTLY USED", color = c.muted, fontFamily = AeroMono, fontSize = 10.5.sp, letterSpacing = 0.8.sp)
+                    }
+                    if (uniqueRecents.isNotEmpty()) {
+                        AeroButton(text = "Clear History", onClick = { vm.clearRecents() }, variant = AeroButtonVariant.SECONDARY, compact = true)
                     }
                 }
-                itemsIndexed(
-                    items = entries,
-                    key = { _, entry -> entry.toolId },
-                ) { idx, entry ->
-                    val tool = ToolRegistry.toolById(entry.toolId) ?: return@itemsIndexed
-                    val isFirst = idx == 0
-                    val isLast = idx == entries.lastIndex
-                    val shape = RoundedCornerShape(
-                        topStart = if (isFirst) 16.dp else 0.dp,
-                        topEnd = if (isFirst) 16.dp else 0.dp,
-                        bottomStart = if (isLast) 16.dp else 0.dp,
-                        bottomEnd = if (isLast) 16.dp else 0.dp,
+            }
+
+            if (grouped.isEmpty()) {
+                item(key = "empty") {
+                    AeroEmptyState(
+                        icon = Icons.Outlined.Schedule,
+                        title = "No usage history yet",
+                        message = "Tools you open will appear here grouped by day with quick relaunch.",
+                        actionLabel = "Browse Tools",
+                        onAction = { vm.navigateTab(AppTab.EXPLORE) },
                     )
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(shape)
-                            .background(c.surface)
-                            .border(1.dp, c.divider, shape),
-                    ) {
-                        AeroToolRow(
-                            tool = tool,
-                            subtitle = formatMinimalTimestamp(entry.timestampMillis),
-                            onClick = { vm.openTool(tool.id) },
+                }
+            } else {
+                grouped.forEachIndexed { groupIdx, (label, entries) ->
+                    val tools = entries.mapNotNull { ToolRegistry.toolById(it.toolId) }
+                    val rows = tools.chunked(cols)
+                    item(key = "section_$label") {
+                        Box(modifier = Modifier.padding(top = if (groupIdx == 0) 0.dp else 8.dp)) {
+                            AeroSectionHeader(label, count = "${tools.size}")
+                        }
+                    }
+                    items(
+                        items = rows,
+                        key = { row -> "hist_${label}_${row.joinToString("_") { it.id }}" },
+                    ) { row ->
+                        ToolCardGridRow(
+                            tools = row,
+                            columns = cols,
+                            onToolClick = { vm.openTool(it.id) },
+                            onToolLongClick = { vm.toggleFavorite(it.id) },
                         )
-                        if (!isLast) HorizontalDivider(color = c.divider)
                     }
                 }
             }

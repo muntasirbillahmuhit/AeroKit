@@ -5,11 +5,9 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -30,8 +28,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -39,7 +35,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.ToolRegistry
 import com.example.ui.theme.AeroMono
 import com.example.ui.theme.AeroSans
 import com.example.ui.theme.AeroTheme
@@ -318,127 +313,6 @@ fun Modifier.pressScale(
     this.graphicsLayer {
         scaleX = scale
         scaleY = scale
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-fun AeroCatalogToolCard(
-    tool: ToolRegistry.AeroToolItem,
-    isFavorite: Boolean,
-    isActive: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    onLongClick: (() -> Unit)? = null,
-) {
-    val c = AeroTheme.colors
-    val haptics = LocalHapticFeedback.current
-    val badge = ToolRegistry.resolveToolBadge(tool, isFavorite, isActive)
-    val borderColor = when {
-        isActive -> c.accent.copy(alpha = 0.65f)
-        isFavorite -> c.accent.copy(alpha = 0.35f)
-        else -> c.divider
-    }
-    val shape = RoundedCornerShape(16.dp)
-    val interactionSource = remember { MutableInteractionSource() }
-    Column(
-        modifier = modifier
-            .pressScale(interactionSource, pressedScale = 0.965f)
-            .fillMaxWidth()
-            .height(148.dp)
-            .clip(shape)
-            .background(c.surface)
-            .border(1.dp, borderColor, shape)
-            .combinedClickable(
-                interactionSource = interactionSource,
-                indication = ripple(),
-                onClick = onClick,
-                onLongClick = onLongClick?.let { handler ->
-                    {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        handler()
-                    }
-                },
-                onLongClickLabel = if (isFavorite) "Remove from favorites" else "Add to favorites",
-            )
-            .padding(12.dp)
-            .testTag("tool_card_${tool.id}"),
-    ) {
-        AeroToolIconBox(toolId = tool.id, selected = isActive || isFavorite)
-        Spacer(Modifier.height(14.dp))
-        Text(
-            text = tool.name,
-            color = c.ink,
-            fontFamily = AeroSans,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 13.5.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = tool.shortSubtitle,
-            color = c.muted,
-            fontFamily = AeroSans,
-            fontSize = 11.5.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.weight(1f))
-        Text(
-            text = badge.label,
-            color = if (badge.highlighted) c.accent else c.muted,
-            fontFamily = AeroMono,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 10.sp,
-            letterSpacing = 0.6.sp,
-        )
-    }
-}
-
-@Composable
-fun AeroToolRow(
-    tool: ToolRegistry.AeroToolItem,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    subtitle: String? = null,
-) {
-    val c = AeroTheme.colors
-    val interactionSource = remember { MutableInteractionSource() }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .pressScale(interactionSource, pressedScale = 0.985f)
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = ripple(),
-                onClick = onClick,
-            )
-            .padding(horizontal = 14.dp, vertical = 10.dp)
-            .testTag("tool_row_${tool.id}"),
-    ) {
-        AeroToolIconBox(toolId = tool.id)
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = tool.name,
-                color = c.ink,
-                fontFamily = AeroSans,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 14.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = subtitle ?: tool.description,
-                color = c.muted,
-                fontFamily = AeroSans,
-                fontSize = 12.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
     }
 }
 

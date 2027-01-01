@@ -20,7 +20,6 @@ data class AppCacheEntry(
     val packageName: String,
     val appName: String,
     val cacheBytes: Long,
-    val isSelf: Boolean,
     val icon: Drawable?,
 )
 
@@ -34,6 +33,64 @@ data class CacheScanResult(
 object CacheScanner {
 
     fun isSupported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+
+    /**
+     * Strictly returns true only for third-party, user-installed applications.
+     * Excludes FLAG_SYSTEM, FLAG_UPDATED_SYSTEM_APP, platform UIDs, "android", and AeroKit itself.
+     */
+    fun isEligibleApplicationInfo(info: ApplicationInfo, selfPackageName: String): Boolean =
+        CacheAppEligibility.isUserInstalledApp(
+            flags = info.flags,
+            uid = info.uid,
+            packageName = info.packageName,
+            selfPackageName = selfPackageName,
+        )
+
+    /**
+     * Rechecks package eligibility right before starting a cleaning operation for [packageName].
+     */
+    fun isPackageStillEligible(context: Context, packageName: String): Boolean {
+        val pm = context.packageManager
+        val info = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getApplicationInfo(packageName, PackageManager.ApplicationInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getApplicationInfo(packageName, 0)
+            }
+        } catch (_: Exception) {
+            return false
+        }
+        return isEligibleApplicationInfo(info, context.packageName)
+    }
+
+    /**
+     * Queries real current cache size in bytes for a single package via StorageStatsManager,
+     * returning null if unsupported or unavailable.
+     */
+    fun queryAppCacheBytes(context: Context, packageName: String): Long? {
+        if (!isSupported() || !hasUsageAccess(context)) return null
+        val ssm = context.getSystemService(Context.STORAGE_STATS_SERVICE) as? StorageStatsManager ?: return null
+        val pm = context.packageManager
+        val info = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getApplicationInfo(packageName, PackageManager.ApplicationInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getApplicationInfo(packageName, 0)
+            }
+        } catch (_: Exception) {
+            return null
+        }
+        return try {
+            val uuid = info.storageUuid ?: StorageManager.UUID_DEFAULT
+            ssm.queryStatsForPackage(uuid, info.packageName, Process.myUserHandle())
+                .cacheBytes
+                .coerceAtLeast(0L)
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     fun hasUsageAccess(context: Context): Boolean {
         val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return false
@@ -94,6 +151,7 @@ object CacheScanner {
     }
 
     fun openAppDetailsSettings(context: Context, packageName: String) {
+        if (!isPackageStillEligible(context, packageName)) return
         val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
             data = Uri.parse("package:$packageName")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
@@ -141,14 +199,18 @@ object CacheScanner {
         }
 
         val userHandle = Process.myUserHandle()
+        val seenPackages = HashSet<String>()
         val results = mutableListOf<AppCacheEntry>()
 
         for (info in apps) {
+            // Strictly exclude system apps, updated system apps, OS UIDs, and self.
+            if (!isEligibleApplicationInfo(info, context.packageName)) continue
+            if (!seenPackages.add(info.packageName)) continue
+
             val cacheBytes = try {
                 val uuid = info.storageUuid ?: StorageManager.UUID_DEFAULT
                 ssm.queryStatsForPackage(uuid, info.packageName, userHandle).cacheBytes.coerceAtLeast(0L)
             } catch (_: Exception) {
-                // Skip apps that cannot be queried (missing stats / restricted package).
                 continue
             }
 
@@ -166,13 +228,14 @@ object CacheScanner {
                     packageName = info.packageName,
                     appName = label,
                     cacheBytes = cacheBytes,
-                    isSelf = info.packageName == context.packageName,
                     icon = icon,
                 ),
             )
         }
 
-        val sorted = results.sortedWith(compareByDescending<AppCacheEntry> { it.cacheBytes }.thenBy { it.appName.lowercase() })
+        val sorted = results.sortedWith(
+            compareByDescending<AppCacheEntry> { it.cacheBytes }.thenBy { it.appName.lowercase() },
+        )
         val total = sorted.sumOf { it.cacheBytes }
 
         CacheScanResult(

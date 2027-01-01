@@ -252,14 +252,36 @@ object CacheNodeMatcher {
     fun isStorageSectionLabel(text: String?, contentDescription: String? = null): Boolean {
         val candidates = listOf(normalize(text), normalize(contentDescription)).filter { it.isNotEmpty() }
         if (candidates.isEmpty()) return false
-        // Never treat a "Clear storage" button as the Storage navigation row.
-        if (candidates.any { c -> c.contains("clear") || c.contains("erase") || c.contains("delete") || c.contains("borrar") || c.contains("limpar") || c.contains("effacer") || c.contains("löschen") || c.contains("মুছুন") || c.contains("साफ़") || c.contains("清除") || c.contains("消去") || c.contains("삭제") }) {
+        // Never treat a "Clear storage" / "Uninstall" / "Force stop" button as the Storage navigation row.
+        if (candidates.any { c -> FORBIDDEN_TOKENS.any { token -> c.contains(token) } }) {
+            return false
+        }
+        if (candidates.any { c ->
+                c.contains("clear") || c.contains("erase") || c.contains("delete") ||
+                    c.contains("borrar") || c.contains("limpar") || c.contains("effacer") ||
+                    c.contains("löschen") || c.contains("মুছুন") || c.contains("साफ़") ||
+                    c.contains("清除") || c.contains("消去") || c.contains("삭제")
+            }
+        ) {
             return false
         }
         return candidates.any { c ->
             STORAGE_SECTION_LABELS.any { label ->
                 c == label || (c.startsWith(label) && c.length <= label.length + 24)
             }
+        }
+    }
+
+    /**
+     * Returns true if visible node texts/descriptions plausibly match the target app's App Info
+     * screen, helping prevent interacting with an unrelated Settings screen.
+     */
+    fun matchesAppInfoContext(visibleLabels: Iterable<String>, targetAppName: String): Boolean {
+        val target = normalize(targetAppName)
+        if (target.isEmpty()) return false
+        return visibleLabels.any { raw ->
+            val label = normalize(raw)
+            label.isNotEmpty() && (label == target || label.contains(target))
         }
     }
 

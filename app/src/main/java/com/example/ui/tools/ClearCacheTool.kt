@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -39,9 +40,7 @@ import com.example.ui.theme.AeroDot
 import com.example.ui.theme.AeroMono
 import com.example.ui.theme.AeroSans
 import com.example.ui.theme.AeroTheme
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @Composable
 fun ClearCacheTool(vm: AeroViewModel) {
@@ -59,52 +58,91 @@ fun ClearCacheTool(vm: AeroViewModel) {
     var scanning by remember { mutableStateOf(false) }
     var entries by remember { mutableStateOf<List<AppCacheEntry>>(emptyList()) }
     var totalBytes by remember { mutableLongStateOf(0L) }
-    var lastFreedBytes by remember { mutableLongStateOf(-1L) }
     var showA11yDialog by remember { mutableStateOf(false) }
-    var handledCompletion by remember { mutableStateOf(false) }
+    var hasScannedInitial by remember { mutableStateOf(false) }
 
-    fun triggerScan(computeFreedFrom: Long? = null) {
-        if (!CacheScanner.isSupported()) {
-            supported = false
-            return
-        }
-        hasUsageAccess = CacheScanner.hasUsageAccess(ctx)
+    fun refreshPermissionFlags() {
+        supported = CacheScanner.isSupported()
+        hasUsageAccess = supported && CacheScanner.hasUsageAccess(ctx)
         isA11yEnabled = CacheScanner.isAccessibilityServiceEnabled(ctx)
+    }
+
+    fun triggerScan(postCleanSessionId: Long? = null, manualReset: Boolean = false) {
+        refreshPermissionFlags()
+        if (!supported) return
         if (!hasUsageAccess) {
             entries = emptyList()
             totalBytes = 0L
             return
         }
-        if (scanning) return
+        val activeStatus = CacheClearController.progress.value.status
+        if (scanning || activeStatus == CacheClearStatus.CLEANING || activeStatus == CacheClearStatus.SCANNING) {
+            return
+        }
+        if (manualReset) {
+            CacheClearController.reset()
+        }
+
+        val scanId = if (postCleanSessionId == null) CacheClearController.session.beginScan() else null
         scanning = true
         scope.launch {
-            val result = CacheScanner.scanInstalledApps(ctx)
-            supported = result.supported
-            hasUsageAccess = result.hasUsageAccess
-            entries = result.entries
-            totalBytes = result.totalCacheBytes
-            if (computeFreedFrom != null && computeFreedFrom > 0L) {
-                lastFreedBytes = (computeFreedFrom - result.totalCacheBytes).coerceAtLeast(0L)
+            try {
+                val result = CacheScanner.scanInstalledApps(ctx)
+                supported = result.supported
+                hasUsageAccess = result.hasUsageAccess
+                entries = result.entries
+                totalBytes = result.totalCacheBytes
+                hasScannedInitial = true
+
+                if (postCleanSessionId != null) {
+                    CacheClearController.session.recordPostCleanScan(
+                        expectedSessionId = postCleanSessionId,
+                        afterTotalBytes = result.totalCacheBytes,
+                    )
+                } else if (scanId != null) {
+                    CacheClearController.session.finishScan(
+                        scanSessionId = scanId,
+                        eligibleCount = result.entries.size,
+                        totalCacheBytes = result.totalCacheBytes,
+                    )
+                }
+            } catch (_: Exception) {
+                if (scanId != null) {
+                    CacheClearController.session.finishScan(
+                        scanSessionId = scanId,
+                        eligibleCount = 0,
+                        totalCacheBytes = 0L,
+                        errorMessage = "Unable to scan installed app caches.",
+                    )
+                }
+            } finally {
+                scanning = false
             }
-            scanning = false
         }
     }
 
-    // Refresh permissions & scan when screen opens or returns from Settings.
+    fun maybeRunPostCleanRescan() {
+        val state = CacheClearController.progress.value
+        val needsRescan = (state.status == CacheClearStatus.COMPLETED || state.status == CacheClearStatus.CANCELLED) &&
+            state.sessionId > 0L &&
+            state.lastRescannedSessionId != state.sessionId
+        if (needsRescan) {
+            triggerScan(postCleanSessionId = state.sessionId)
+        }
+    }
+
+    // Refresh permissions on resume; only perform a single post-clean rescan per completed session.
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                refreshPermissionFlags()
                 val p = CacheClearController.progress.value
-                val shouldComputeFreed =
-                    (p.status == CacheClearStatus.COMPLETED || p.status == CacheClearStatus.STOPPED) &&
-                        !handledCompletion && p.beforeTotalBytes > 0L
-                if (shouldComputeFreed) {
-                    handledCompletion = true
-                    triggerScan(computeFreedFrom = p.beforeTotalBytes)
-                } else if (p.status != CacheClearStatus.RUNNING) {
-                    triggerScan()
-                } else {
-                    isA11yEnabled = CacheScanner.isAccessibilityServiceEnabled(ctx)
+                when (p.status) {
+                    CacheClearStatus.COMPLETED,
+                    CacheClearStatus.CANCELLED,
+                    -> maybeRunPostCleanRescan()
+                    CacheClearStatus.IDLE -> if (!hasScannedInitial && hasUsageAccess) triggerScan()
+                    else -> Unit
                 }
             }
         }
@@ -113,49 +151,54 @@ fun ClearCacheTool(vm: AeroViewModel) {
     }
 
     LaunchedEffect(Unit) {
-        triggerScan()
-    }
-
-    // Rescan immediately when controller transitions to COMPLETED/STOPPED while visible.
-    LaunchedEffect(progress.status) {
-        if ((progress.status == CacheClearStatus.COMPLETED || progress.status == CacheClearStatus.STOPPED) && !handledCompletion) {
-            handledCompletion = true
-            triggerScan(computeFreedFrom = progress.beforeTotalBytes.takeIf { it > 0L })
+        refreshPermissionFlags()
+        val p = CacheClearController.progress.value
+        when (p.status) {
+            CacheClearStatus.COMPLETED,
+            CacheClearStatus.CANCELLED,
+            -> maybeRunPostCleanRescan()
+            CacheClearStatus.IDLE -> if (hasUsageAccess) triggerScan()
+            else -> Unit
         }
     }
 
-    fun startClearAll() {
+    LaunchedEffect(progress.status, progress.sessionId) {
+        if (progress.status == CacheClearStatus.COMPLETED || progress.status == CacheClearStatus.CANCELLED) {
+            maybeRunPostCleanRescan()
+        }
+    }
+
+    fun startClearAll(isRestart: Boolean = false) {
+        if (scanning || progress.status == CacheClearStatus.CLEANING || progress.status == CacheClearStatus.SCANNING) {
+            return
+        }
         val currentServiceReady = CacheScanner.isAccessibilityServiceEnabled(ctx) && CacheClearController.isServiceConnected
         if (!currentServiceReady) {
             showA11yDialog = true
             return
         }
-        lastFreedBytes = -1L
-        handledCompletion = false
 
-        val beforeBytes = totalBytes
-        // Clear AeroKit's own cache directory safely right away.
-        scope.launch {
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    ctx.cacheDir?.deleteRecursively()
-                    ctx.cacheDir?.mkdirs()
-                }
-            }
-            val targets = entries
-                .filter { !it.isSelf && it.cacheBytes > 0L }
-                .map { CacheQueueTarget(it.packageName, it.appName) }
+        val targets = entries
+            .filter { it.cacheBytes > 0L && CacheScanner.isPackageStillEligible(ctx, it.packageName) }
+            .map { CacheQueueTarget(it.packageName, it.appName) }
 
-            if (targets.isEmpty()) {
-                triggerScan(computeFreedFrom = beforeBytes)
-                vm.showToast("No external app caches left to clear", ToastTone.OK)
-                return@launch
-            }
+        if (isRestart) {
+            CacheClearController.reset()
+        }
 
-            val started = CacheClearController.start(ctx, targets, beforeBytes)
-            if (!started) {
+        val started = CacheClearController.start(
+            context = ctx,
+            targets = targets,
+            beforeTotalBytes = totalBytes,
+        )
+        if (!started) {
+            if (!CacheClearController.isServiceConnected) {
                 showA11yDialog = true
             }
+            return
+        }
+        if (targets.isEmpty()) {
+            vm.showToast("No eligible user-installed apps with cache", ToastTone.OK)
         }
     }
 
@@ -171,9 +214,9 @@ fun ClearCacheTool(vm: AeroViewModel) {
             },
             text = {
                 Text(
-                    "To clear caches for other apps on Android, AeroKit uses an Accessibility Service only after you tap Clear All.\n\n" +
-                        "It opens each app's App Info > Storage screen and taps only the \"Clear cache\" button. " +
-                        "It never taps \"Clear data\" or \"Clear storage\", never reads personal content, and stops immediately when you press Stop.",
+                    "To clear caches for user-installed apps on Android, AeroKit uses an Accessibility Service only after you tap Clear All.\n\n" +
+                        "System apps and updated system apps are excluded. For each eligible app, it opens App Info > Storage and taps only \"Clear cache\". " +
+                        "It never taps \"Clear data\", \"Clear storage\", \"Uninstall\", or \"Force stop\", and stops immediately when you press Stop.",
                     fontFamily = AeroSans,
                     fontSize = 13.5.sp,
                     lineHeight = 19.sp,
@@ -201,6 +244,13 @@ fun ClearCacheTool(vm: AeroViewModel) {
             },
         )
     }
+
+    val isCleaning = progress.status == CacheClearStatus.CLEANING
+    val isScanning = scanning || progress.status == CacheClearStatus.SCANNING
+    val isFinishedState = progress.status == CacheClearStatus.COMPLETED ||
+        progress.status == CacheClearStatus.CANCELLED ||
+        progress.status == CacheClearStatus.ERROR
+    val eligibleCount = if (isCleaning || isFinishedState) progress.totalEligible.coerceAtLeast(entries.size) else entries.size
 
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -234,7 +284,7 @@ fun ClearCacheTool(vm: AeroViewModel) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         AeroSectionHeader("Permission Required")
                         Text(
-                            "Allow Usage Access so AeroKit can read real cache sizes for installed apps on this device.",
+                            "Allow Usage Access so AeroKit can read real cache sizes for user-installed apps on this device.",
                             color = c.muted,
                             fontFamily = AeroSans,
                             fontSize = 13.5.sp,
@@ -252,7 +302,7 @@ fun ClearCacheTool(vm: AeroViewModel) {
             return@LazyColumn
         }
 
-        // Summary & Actions Card
+        // Summary & Session Controls Card
         item(key = "summary") {
             AeroCard {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -261,18 +311,18 @@ fun ClearCacheTool(vm: AeroViewModel) {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Column {
-                            Text("TOTAL CACHE", color = c.muted, fontFamily = AeroMono, fontSize = 10.5.sp, letterSpacing = 0.8.sp)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("TOTAL ELIGIBLE CACHE", color = c.muted, fontFamily = AeroMono, fontSize = 10.5.sp, letterSpacing = 0.8.sp)
                             Text(
-                                text = if (scanning) "Scanning…" else formatBytes(totalBytes),
+                                text = if (isScanning) "Scanning…" else formatBytes(totalBytes),
                                 color = c.ink,
                                 fontFamily = AeroDot,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 32.sp,
                             )
-                            if (!scanning) {
+                            if (!isScanning) {
                                 Text(
-                                    "${entries.size} apps with cache",
+                                    "$eligibleCount eligible user-installed apps",
                                     color = c.muted,
                                     fontFamily = AeroSans,
                                     fontSize = 12.5.sp,
@@ -280,96 +330,138 @@ fun ClearCacheTool(vm: AeroViewModel) {
                             }
                         }
                         IconButton(
-                            onClick = {
-                                lastFreedBytes = -1L
-                                triggerScan()
-                            },
-                            enabled = !scanning && progress.status != CacheClearStatus.RUNNING,
+                            onClick = { triggerScan(manualReset = isFinishedState) },
+                            enabled = !isScanning && !isCleaning,
                             modifier = Modifier.testTag("rescan_cache_button"),
                         ) {
-                            Icon(Icons.Outlined.Refresh, contentDescription = "Rescan caches", tint = c.ink)
+                            Icon(Icons.Outlined.Refresh, contentDescription = "Rescan user apps", tint = c.ink)
                         }
                     }
 
-                    if (lastFreedBytes >= 0L) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
+                    // Session Status Banner (COMPLETED / CANCELLED / ERROR)
+                    if (isFinishedState) {
+                        val (bannerColor, bannerIcon, bannerTitle) = when (progress.status) {
+                            CacheClearStatus.COMPLETED -> Triple(c.ok, Icons.Outlined.CheckCircleOutline, "Completed")
+                            CacheClearStatus.CANCELLED -> Triple(c.muted, Icons.Outlined.Cancel, "Cancelled")
+                            else -> Triple(c.accent, Icons.Outlined.ErrorOutline, "Error")
+                        }
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(c.ok.copy(alpha = 0.12f))
-                                .border(1.dp, c.ok.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                .background(bannerColor.copy(alpha = 0.10f))
+                                .border(1.dp, bannerColor.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                                .padding(12.dp)
+                                .testTag("cache_session_status_banner"),
                         ) {
-                            Icon(Icons.Outlined.CheckCircleOutline, contentDescription = null, tint = c.ok, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = "Space freed: ${formatBytes(lastFreedBytes)}",
-                                color = c.ink,
-                                fontFamily = AeroMono,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 12.5.sp,
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(bannerIcon, contentDescription = null, tint = bannerColor, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = bannerTitle.uppercase(),
+                                    color = c.ink,
+                                    fontFamily = AeroMono,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.sp,
+                                    letterSpacing = 0.6.sp,
+                                )
+                            }
+                            if (progress.statusMessage.isNotBlank()) {
+                                Text(
+                                    text = progress.statusMessage,
+                                    color = c.muted,
+                                    fontFamily = AeroSans,
+                                    fontSize = 12.5.sp,
+                                    lineHeight = 17.sp,
+                                )
+                            }
+                            progress.freedBytes?.let { freed ->
+                                Text(
+                                    text = "Space freed (measured): ${formatBytes(freed)}",
+                                    color = c.ink,
+                                    fontFamily = AeroMono,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.sp,
+                                )
+                            }
                         }
                     }
 
-                    if (progress.status == CacheClearStatus.RUNNING) {
+                    // Live Progress & Result Counters
+                    if (isCleaning || isFinishedState) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val totalForBar = progress.totalEligible.coerceAtLeast(1)
                             LinearProgressIndicator(
                                 progress = {
-                                    if (progress.totalCount > 0) progress.processedCount.toFloat() / progress.totalCount else 0f
+                                    (progress.processedCount.toFloat() / totalForBar).coerceIn(0f, 1f)
                                 },
-                                color = c.accent,
+                                color = if (progress.status == CacheClearStatus.COMPLETED) c.ok else c.accent,
                                 trackColor = c.surface2,
                                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)),
                             )
-                            Text(
-                                text = "Clearing ${progress.currentAppName} (${progress.processedCount}/${progress.totalCount})" +
-                                    if (progress.skippedCount > 0) " · ${progress.skippedCount} skipped" else "",
-                                color = c.muted,
-                                fontFamily = AeroMono,
-                                fontSize = 11.5.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            AeroButton(
-                                text = "Stop",
-                                icon = Icons.Outlined.Stop,
-                                variant = AeroButtonVariant.DANGER,
-                                onClick = { CacheClearController.stop(ctx) },
-                                modifier = Modifier.fillMaxWidth().testTag("stop_clear_cache_button"),
-                            )
+                            if (isCleaning) {
+                                Text(
+                                    text = "Processing: ${progress.currentAppName.ifBlank { "…" }} (${progress.processedCount}/${progress.totalEligible})",
+                                    color = c.muted,
+                                    fontFamily = AeroMono,
+                                    fontSize = 11.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                SessionMetricPill("CLEARED", progress.succeededCount, c.ok, Modifier.weight(1f))
+                                SessionMetricPill("SKIPPED", progress.skippedCount, c.muted, Modifier.weight(1f))
+                                SessionMetricPill("FAILED", progress.failedCount, c.accent, Modifier.weight(1f))
+                            }
                         }
+                    }
+
+                    // Primary Action Controls
+                    if (isCleaning) {
+                        AeroButton(
+                            text = "Stop",
+                            icon = Icons.Outlined.Stop,
+                            variant = AeroButtonVariant.DANGER,
+                            onClick = { CacheClearController.stop(ctx) },
+                            modifier = Modifier.fillMaxWidth().testTag("stop_clear_cache_button"),
+                        )
+                    } else if (isFinishedState) {
+                        AeroButton(
+                            text = "Start Again",
+                            icon = Icons.Outlined.Refresh,
+                            variant = AeroButtonVariant.ACCENT,
+                            enabled = !isScanning && entries.isNotEmpty(),
+                            onClick = { startClearAll(isRestart = true) },
+                            modifier = Modifier.fillMaxWidth().testTag("start_again_cache_button"),
+                        )
                     } else {
                         AeroButton(
                             text = if (isA11yEnabled) "Clear All" else "Enable & Clear All",
                             icon = Icons.Outlined.DeleteSweep,
                             variant = AeroButtonVariant.ACCENT,
-                            enabled = !scanning && entries.isNotEmpty(),
-                            onClick = { startClearAll() },
+                            enabled = !isScanning && entries.isNotEmpty(),
+                            onClick = { startClearAll(isRestart = false) },
                             modifier = Modifier.fillMaxWidth().testTag("clear_all_cache_button"),
                         )
-                        if (progress.status == CacheClearStatus.COMPLETED || progress.status == CacheClearStatus.STOPPED) {
-                            Text(
-                                text = "${if (progress.status == CacheClearStatus.STOPPED) "Stopped" else "Finished"} · " +
-                                    "${progress.clearedCount} attempted · ${progress.skippedCount} skipped",
-                                color = c.muted,
-                                fontFamily = AeroMono,
-                                fontSize = 11.sp,
-                            )
-                        }
-                        Text(
-                            text = "Only taps Clear cache in system Settings. Never clears app data.",
-                            color = c.muted,
-                            fontFamily = AeroSans,
-                            fontSize = 12.sp,
-                        )
                     }
+
+                    Text(
+                        text = "User-installed apps only. System and updated system apps are excluded. Never taps Clear data, Clear storage, Uninstall, or Force stop.",
+                        color = c.muted,
+                        fontFamily = AeroSans,
+                        fontSize = 12.sp,
+                        lineHeight = 16.5.sp,
+                    )
                 }
             }
         }
 
-        if (scanning) {
+        if (isScanning) {
             item(key = "scanning") {
                 Box(modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = c.accent)
@@ -379,13 +471,13 @@ fun ClearCacheTool(vm: AeroViewModel) {
             item(key = "empty") {
                 AeroEmptyState(
                     icon = Icons.Outlined.CheckCircleOutline,
-                    title = "No app cache detected",
-                    message = "All readable apps currently report 0 B of cache.",
+                    title = "No eligible cache detected",
+                    message = "All readable user-installed apps currently report 0 B of cache.",
                 )
             }
         } else {
             item(key = "list_hdr") {
-                AeroSectionHeader("Installed Apps", count = "${entries.size}")
+                AeroSectionHeader("Eligible User-Installed Apps", count = "${entries.size}")
             }
             items(entries, key = { it.packageName }) { app ->
                 AppCacheRow(
@@ -394,6 +486,39 @@ fun ClearCacheTool(vm: AeroViewModel) {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun SessionMetricPill(
+    label: String,
+    value: Int,
+    accent: Color,
+    modifier: Modifier = Modifier,
+) {
+    val c = AeroTheme.colors
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(c.surface2)
+            .border(1.dp, c.divider, RoundedCornerShape(10.dp))
+            .padding(vertical = 8.dp, horizontal = 6.dp),
+    ) {
+        Text(
+            text = "$value",
+            color = accent,
+            fontFamily = AeroDot,
+            fontWeight = FontWeight.Bold,
+            fontSize = 18.sp,
+        )
+        Text(
+            text = label,
+            color = c.muted,
+            fontFamily = AeroMono,
+            fontSize = 9.5.sp,
+            letterSpacing = 0.6.sp,
+        )
     }
 }
 
@@ -444,7 +569,7 @@ private fun AppCacheRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = if (entry.isSelf) "AeroKit" else entry.packageName,
+                text = entry.packageName,
                 color = c.muted,
                 fontFamily = AeroMono,
                 fontSize = 10.5.sp,

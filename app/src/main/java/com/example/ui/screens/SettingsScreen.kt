@@ -89,6 +89,12 @@ fun SettingsScreen(vm: AeroViewModel) {
             onClick = { vm.openSettingsSection(SettingsSection.APPEARANCE) },
         ),
         SettingsRowData(
+            title = "Usage History",
+            subtitle = if (recents.isNotEmpty()) "${recents.size} recently used tools" else "View your recently opened tools",
+            icon = Icons.Outlined.Schedule,
+            onClick = { vm.navigateTab(AppTab.HISTORY) },
+        ),
+        SettingsRowData(
             title = "General",
             subtitle = "JSON backup & restore · ${favorites.size} pinned · ${recents.size} recent",
             icon = Icons.Outlined.Tune,
@@ -111,12 +117,6 @@ fun SettingsScreen(vm: AeroViewModel) {
             subtitle = "AeroKit v1.0.0 · Local-first utility toolbox",
             icon = Icons.Outlined.Info,
             onClick = { vm.openSettingsSection(SettingsSection.ABOUT) },
-        ),
-        SettingsRowData(
-            title = "Usage History",
-            subtitle = if (recents.isNotEmpty()) "${recents.size} recently used tools" else "View your recently opened tools",
-            icon = Icons.Outlined.Schedule,
-            onClick = { vm.navigateTab(AppTab.HISTORY) },
         ),
     )
 

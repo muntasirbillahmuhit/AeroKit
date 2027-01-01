@@ -110,4 +110,23 @@ class CacheNodeMatcherTest {
         assertFalse(CacheNodeMatcher.isSettingsPackage("com.example.randomapp"))
         assertFalse(CacheNodeMatcher.isSettingsPackage("com.tools.aerokit"))
     }
+
+    @Test
+    fun isStorageSectionLabel_rejectsUninstallAndForceStop() {
+        assertFalse(CacheNodeMatcher.isStorageSectionLabel("Force stop"))
+        assertFalse(CacheNodeMatcher.isStorageSectionLabel("Uninstall"))
+        assertFalse(CacheNodeMatcher.isStorageSectionLabel("Clear data"))
+        assertFalse(CacheNodeMatcher.isStorageSectionLabel("Manage space"))
+    }
+
+    @Test
+    fun matchesAppInfoContext_matchesTargetAppAndRejectsUnrelatedSettings() {
+        val targetLabels = listOf("App info", "My Notes", "Storage & cache", "Permissions")
+        assertTrue(CacheNodeMatcher.matchesAppInfoContext(targetLabels, "My Notes"))
+        assertTrue(CacheNodeMatcher.matchesAppInfoContext(targetLabels, "my notes"))
+
+        val unrelatedSettings = listOf("Settings", "Network & internet", "Display", "Storage")
+        assertFalse(CacheNodeMatcher.matchesAppInfoContext(unrelatedSettings, "My Notes"))
+        assertFalse(CacheNodeMatcher.matchesAppInfoContext(targetLabels, ""))
+    }
 }

@@ -26,20 +26,19 @@ import com.example.ui.theme.AeroTheme
 fun FavoritesScreen(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val favorites by vm.favoriteIds.collectAsStateWithLifecycle()
-    val activeIds by vm.activeToolIds.collectAsStateWithLifecycle()
 
     val listState = rememberLazyListState()
     val favoriteTools = remember(favorites) { favorites.distinct().mapNotNull { ToolRegistry.toolById(it) } }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isWide = maxWidth >= 680.dp
-        val cols = if (isWide) 3 else 2
+        val cols = toolGridColumns(maxWidth)
         val horizontalPad = if (isWide) 28.dp else 16.dp
         val rows = remember(favoriteTools, cols) { favoriteTools.chunked(cols) }
 
         LazyColumn(
             state = listState,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(horizontal = horizontalPad, vertical = 18.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
@@ -47,7 +46,7 @@ fun FavoritesScreen(vm: AeroViewModel) {
                 Row(
                     verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
                 ) {
                     Column {
                         Text("Favorites", color = c.ink, fontFamily = AeroDot, fontWeight = FontWeight.Bold, fontSize = if (isWide) 28.sp else 24.sp)
@@ -83,21 +82,12 @@ fun FavoritesScreen(vm: AeroViewModel) {
                     items = rows,
                     key = { row -> "fav_${row.joinToString("_") { it.id }}" },
                 ) { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                        row.forEach { tool ->
-                            key(tool.id) {
-                                AeroCatalogToolCard(
-                                    tool = tool,
-                                    isFavorite = true,
-                                    isActive = tool.id in activeIds,
-                                    onClick = { vm.openTool(tool.id) },
-                                    onLongClick = { vm.toggleFavorite(tool.id) },
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                        }
-                        repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
+                    ToolCardGridRow(
+                        tools = row,
+                        columns = cols,
+                        onToolClick = { vm.openTool(it.id) },
+                        onToolLongClick = { vm.toggleFavorite(it.id) },
+                    )
                 }
             }
         }
