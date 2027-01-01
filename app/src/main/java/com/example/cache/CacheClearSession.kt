@@ -40,10 +40,66 @@ data class CacheClearState(
     val failedCount: Int = 0,
     val beforeTotalBytes: Long = 0L,
     val afterTotalBytes: Long? = null,
+    val measuredFreedBytes: Long = 0L,
     val freedBytes: Long? = null,
+    val targetPackageNames: Set<String> = emptySet(),
     val statusMessage: String = "",
     val lastRescannedSessionId: Long = 0L,
-)
+) {
+    /** Clamped progress ratio in [0f, 1f], never moving backward or exceeding 100%. */
+    val progressFraction: Float
+        get() = when {
+            totalEligible <= 0 -> 0f
+            status == CacheClearStatus.COMPLETED -> 1f
+            else -> (processedCount.toFloat() / totalEligible.toFloat()).coerceIn(0f, 1f)
+        }
+}
+
+/**
+ * Pure Kotlin selection helper guaranteeing deduplicated package sets, safe Select All / Deselect All,
+ * and preservation of user selections across rescans.
+ */
+object CacheSelectionHelper {
+    fun normalize(availablePackages: Iterable<String>, selected: Set<String>): Set<String> {
+        val available = availablePackages.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        return selected.asSequence()
+            .map { it.trim() }
+            .filter { it in available }
+            .toCollection(LinkedHashSet())
+    }
+
+    fun selectAll(availablePackages: Iterable<String>): Set<String> =
+        availablePackages.asSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toCollection(LinkedHashSet())
+
+    fun deselectAll(): Set<String> = emptySet()
+
+    fun toggle(selected: Set<String>, packageName: String, availablePackages: Set<String>): Set<String> {
+        val pkg = packageName.trim()
+        if (pkg.isEmpty() || pkg !in availablePackages) return selected
+        return if (pkg in selected) {
+            selected - pkg
+        } else {
+            selected + pkg
+        }
+    }
+
+    fun reconcileAfterRescan(
+        previousAvailable: Set<String>,
+        previousSelected: Set<String>,
+        newAvailable: Iterable<String>,
+        hasInitializedSelection: Boolean,
+    ): Set<String> {
+        val newSet = selectAll(newAvailable)
+        if (!hasInitializedSelection) return newSet
+        // Preserve explicit deselections for packages that existed before; auto-select only newly discovered apps.
+        val kept = previousSelected.filter { it in newSet }
+        val newlyDiscovered = newSet.filter { it !in previousAvailable }
+        return (kept + newlyDiscovered).toCollection(LinkedHashSet())
+    }
+}
 
 /**
  * Pure Kotlin eligibility rules shared by scanner, session controller, and accessibility service.
@@ -63,7 +119,7 @@ object CacheAppEligibility {
         if (packageName.isBlank()) return false
         if (packageName == selfPackageName) return false
         if (packageName == "android") return false
-        if (uid in 0 until FIRST_APPLICATION_UID) return false
+        if (uid < FIRST_APPLICATION_UID) return false
         val isSystem = (flags and FLAG_SYSTEM_MASK) != 0
         val isUpdatedSystem = (flags and FLAG_UPDATED_SYSTEM_APP_MASK) != 0
         return !isSystem && !isUpdatedSystem
@@ -185,7 +241,8 @@ class CacheClearSessionController {
         isEligible: (String) -> Boolean = { true },
     ): Long? = synchronized(lock) {
         val current = _state.value.status
-        if (current == CacheClearStatus.CLEANING) {
+        // Prevent concurrent cleaning or starting cleaning while a scan is still running.
+        if (current == CacheClearStatus.CLEANING || current == CacheClearStatus.SCANNING) {
             return@synchronized null
         }
 
@@ -201,6 +258,7 @@ class CacheClearSessionController {
             filtered[pkg] = target.copy(packageName = pkg)
         }
         val cleanQueue = filtered.values.toList()
+        val targetSet = cleanQueue.mapTo(LinkedHashSet()) { it.packageName }
 
         if (cleanQueue.isEmpty()) {
             _state.value = CacheClearState(
@@ -211,8 +269,12 @@ class CacheClearSessionController {
                 succeededCount = 0,
                 skippedCount = 0,
                 failedCount = 0,
-                beforeTotalBytes = beforeTotalBytes.coerceAtLeast(0L),
-                statusMessage = "No eligible user-installed apps with cache to clean.",
+                beforeTotalBytes = 0L,
+                afterTotalBytes = null,
+                measuredFreedBytes = 0L,
+                freedBytes = null,
+                targetPackageNames = emptySet(),
+                statusMessage = "No eligible selected user-installed apps with cache to clean.",
             )
             return@synchronized id
         }
@@ -231,6 +293,10 @@ class CacheClearSessionController {
             skippedCount = 0,
             failedCount = 0,
             beforeTotalBytes = beforeTotalBytes.coerceAtLeast(0L),
+            afterTotalBytes = null,
+            measuredFreedBytes = 0L,
+            freedBytes = null,
+            targetPackageNames = targetSet,
             statusMessage = "Opening ${first.appName}…",
         )
         id
@@ -247,6 +313,7 @@ class CacheClearSessionController {
         packageName: String,
         outcome: CacheItemOutcome,
         note: String = "",
+        freedBytesDelta: Long = 0L,
     ): CacheQueueTarget? = synchronized(lock) {
         if (expectedSessionId != activeSessionId) return@synchronized null
         val cur = _state.value
@@ -255,10 +322,12 @@ class CacheClearSessionController {
         if (activeTarget.packageName != packageName) return@synchronized null
         if (!processedPackages.add(packageName)) return@synchronized null
 
-        val newProcessed = cur.processedCount + 1
+        val newProcessed = (cur.processedCount + 1).coerceIn(cur.processedCount, cur.totalEligible)
         val newSucceeded = cur.succeededCount + if (outcome == CacheItemOutcome.SUCCEEDED) 1 else 0
         val newSkipped = cur.skippedCount + if (outcome == CacheItemOutcome.SKIPPED) 1 else 0
         val newFailed = cur.failedCount + if (outcome == CacheItemOutcome.FAILED) 1 else 0
+        val safeDelta = if (outcome == CacheItemOutcome.SUCCEEDED) freedBytesDelta.coerceAtLeast(0L) else 0L
+        val newMeasuredFreed = cur.measuredFreedBytes + safeDelta
 
         // Find next unprocessed package (never loop backward).
         var nextIdx = currentIndex + 1
@@ -281,6 +350,8 @@ class CacheClearSessionController {
                 succeededCount = newSucceeded,
                 skippedCount = newSkipped,
                 failedCount = newFailed,
+                measuredFreedBytes = newMeasuredFreed,
+                freedBytes = if (newMeasuredFreed > 0L) newMeasuredFreed else cur.freedBytes,
                 statusMessage = summary,
             )
             return@synchronized null
@@ -295,6 +366,8 @@ class CacheClearSessionController {
             succeededCount = newSucceeded,
             skippedCount = newSkipped,
             failedCount = newFailed,
+            measuredFreedBytes = newMeasuredFreed,
+            freedBytes = if (newMeasuredFreed > 0L) newMeasuredFreed else cur.freedBytes,
             statusMessage = note.ifBlank { "Opening ${next.appName}…" },
         )
         next
@@ -337,10 +410,15 @@ class CacheClearSessionController {
         }
         if (cur.lastRescannedSessionId == expectedSessionId) return@synchronized false
         val safeAfter = afterTotalBytes.coerceAtLeast(0L)
-        val freed = (cur.beforeTotalBytes - safeAfter).coerceAtLeast(0L)
+        // Prefer real per-app measured deltas; only report post-scan delta when at least one app succeeded.
+        val computedFreed: Long? = when {
+            cur.measuredFreedBytes > 0L -> cur.measuredFreedBytes
+            cur.succeededCount > 0 && cur.beforeTotalBytes > safeAfter -> cur.beforeTotalBytes - safeAfter
+            else -> null
+        }
         _state.value = cur.copy(
             afterTotalBytes = safeAfter,
-            freedBytes = freed,
+            freedBytes = computedFreed,
             lastRescannedSessionId = expectedSessionId,
         )
         true

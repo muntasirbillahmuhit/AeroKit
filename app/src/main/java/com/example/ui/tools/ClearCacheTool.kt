@@ -14,10 +14,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -40,7 +41,14 @@ import com.example.ui.theme.AeroDot
 import com.example.ui.theme.AeroMono
 import com.example.ui.theme.AeroSans
 import com.example.ui.theme.AeroTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private val StringSetSaver = listSaver<Set<String>, String>(
+    save = { it.toList() },
+    restore = { it.toCollection(LinkedHashSet()) },
+)
 
 @Composable
 fun ClearCacheTool(vm: AeroViewModel) {
@@ -56,10 +64,28 @@ fun ClearCacheTool(vm: AeroViewModel) {
     var hasUsageAccess by remember { mutableStateOf(supported && CacheScanner.hasUsageAccess(ctx)) }
     var isA11yEnabled by remember { mutableStateOf(CacheScanner.isAccessibilityServiceEnabled(ctx)) }
     var scanning by remember { mutableStateOf(false) }
+    var isStarting by remember { mutableStateOf(false) }
     var entries by remember { mutableStateOf<List<AppCacheEntry>>(emptyList()) }
     var totalBytes by remember { mutableLongStateOf(0L) }
     var showA11yDialog by remember { mutableStateOf(false) }
     var hasScannedInitial by remember { mutableStateOf(false) }
+    var selectedPackages by rememberSaveable(stateSaver = StringSetSaver) {
+        mutableStateOf(emptySet())
+    }
+    var previousAvailablePackages by rememberSaveable(stateSaver = StringSetSaver) {
+        mutableStateOf(emptySet())
+    }
+    var selectionInitialized by rememberSaveable { mutableStateOf(false) }
+
+    val availablePackages = remember(entries) {
+        entries.mapTo(LinkedHashSet()) { it.packageName }
+    }
+    val selectedEntries = remember(entries, selectedPackages) {
+        entries.filter { it.packageName in selectedPackages && it.cacheBytes > 0L }
+            .distinctBy { it.packageName }
+    }
+    val selectedBytes = remember(selectedEntries) { selectedEntries.sumOf { it.cacheBytes } }
+    val allSelected = entries.isNotEmpty() && selectedEntries.size == entries.size
 
     fun refreshPermissionFlags() {
         supported = CacheScanner.isSupported()
@@ -73,10 +99,13 @@ fun ClearCacheTool(vm: AeroViewModel) {
         if (!hasUsageAccess) {
             entries = emptyList()
             totalBytes = 0L
+            selectedPackages = emptySet()
+            previousAvailablePackages = emptySet()
+            selectionInitialized = false
             return
         }
         val activeStatus = CacheClearController.progress.value.status
-        if (scanning || activeStatus == CacheClearStatus.CLEANING || activeStatus == CacheClearStatus.SCANNING) {
+        if (scanning || isStarting || activeStatus == CacheClearStatus.CLEANING || activeStatus == CacheClearStatus.SCANNING) {
             return
         }
         if (manualReset) {
@@ -94,10 +123,28 @@ fun ClearCacheTool(vm: AeroViewModel) {
                 totalBytes = result.totalCacheBytes
                 hasScannedInitial = true
 
+                val newAvailable = result.entries.map { it.packageName }
+                selectedPackages = CacheSelectionHelper.reconcileAfterRescan(
+                    previousAvailable = previousAvailablePackages,
+                    previousSelected = selectedPackages,
+                    newAvailable = newAvailable,
+                    hasInitializedSelection = selectionInitialized,
+                )
+                previousAvailablePackages = newAvailable.toCollection(LinkedHashSet())
+                selectionInitialized = true
+
                 if (postCleanSessionId != null) {
+                    val targetSet = CacheClearController.progress.value.targetPackageNames
+                    val afterBytesForSession = if (targetSet.isNotEmpty()) {
+                        result.entries
+                            .filter { it.packageName in targetSet }
+                            .sumOf { it.cacheBytes }
+                    } else {
+                        result.totalCacheBytes
+                    }
                     CacheClearController.session.recordPostCleanScan(
                         expectedSessionId = postCleanSessionId,
-                        afterTotalBytes = result.totalCacheBytes,
+                        afterTotalBytes = afterBytesForSession,
                     )
                 } else if (scanId != null) {
                     CacheClearController.session.finishScan(
@@ -168,8 +215,9 @@ fun ClearCacheTool(vm: AeroViewModel) {
         }
     }
 
-    fun startClearAll(isRestart: Boolean = false) {
-        if (scanning || progress.status == CacheClearStatus.CLEANING || progress.status == CacheClearStatus.SCANNING) {
+    fun startClearAll() {
+        val currentStatus = CacheClearController.progress.value.status
+        if (isStarting || scanning || currentStatus == CacheClearStatus.CLEANING || currentStatus == CacheClearStatus.SCANNING) {
             return
         }
         val currentServiceReady = CacheScanner.isAccessibilityServiceEnabled(ctx) && CacheClearController.isServiceConnected
@@ -178,27 +226,43 @@ fun ClearCacheTool(vm: AeroViewModel) {
             return
         }
 
-        val targets = entries
-            .filter { it.cacheBytes > 0L && CacheScanner.isPackageStillEligible(ctx, it.packageName) }
-            .map { CacheQueueTarget(it.packageName, it.appName) }
-
-        if (isRestart) {
-            CacheClearController.reset()
-        }
-
-        val started = CacheClearController.start(
-            context = ctx,
-            targets = targets,
-            beforeTotalBytes = totalBytes,
-        )
-        if (!started) {
-            if (!CacheClearController.isServiceConnected) {
-                showA11yDialog = true
-            }
+        val requestedEntries = selectedEntries
+        if (requestedEntries.isEmpty()) {
+            vm.showToast("Select at least one app to clear", ToastTone.ERROR)
             return
         }
-        if (targets.isEmpty()) {
-            vm.showToast("No eligible user-installed apps with cache", ToastTone.OK)
+
+        isStarting = true
+        scope.launch {
+            try {
+                val eligibleEntries = withContext(Dispatchers.IO) {
+                    requestedEntries.filter { CacheScanner.isPackageStillEligible(ctx, it.packageName) }
+                }
+                if (!CacheClearController.isServiceConnected || !CacheScanner.isAccessibilityServiceEnabled(ctx)) {
+                    showA11yDialog = true
+                    return@launch
+                }
+                val targets = eligibleEntries.map { CacheQueueTarget(it.packageName, it.appName) }
+                val selectedBeforeBytes = eligibleEntries.sumOf { it.cacheBytes }
+
+                // Do not call reset() before start(): startCleaning atomically replaces terminal states.
+                val started = CacheClearController.start(
+                    context = ctx,
+                    targets = targets,
+                    beforeTotalBytes = selectedBeforeBytes,
+                )
+                if (!started) {
+                    if (!CacheClearController.isServiceConnected) {
+                        showA11yDialog = true
+                    }
+                    return@launch
+                }
+                if (targets.isEmpty()) {
+                    vm.showToast("No eligible selected apps with cache", ToastTone.OK)
+                }
+            } finally {
+                isStarting = false
+            }
         }
     }
 
@@ -250,7 +314,6 @@ fun ClearCacheTool(vm: AeroViewModel) {
     val isFinishedState = progress.status == CacheClearStatus.COMPLETED ||
         progress.status == CacheClearStatus.CANCELLED ||
         progress.status == CacheClearStatus.ERROR
-    val eligibleCount = if (isCleaning || isFinishedState) progress.totalEligible.coerceAtLeast(entries.size) else entries.size
 
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -302,161 +365,103 @@ fun ClearCacheTool(vm: AeroViewModel) {
             return@LazyColumn
         }
 
-        // Summary & Session Controls Card
-        item(key = "summary") {
-            AeroCard {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("TOTAL ELIGIBLE CACHE", color = c.muted, fontFamily = AeroMono, fontSize = 10.5.sp, letterSpacing = 0.8.sp)
-                            Text(
-                                text = if (isScanning) "Scanning…" else formatBytes(totalBytes),
-                                color = c.ink,
-                                fontFamily = AeroDot,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 32.sp,
-                            )
-                            if (!isScanning) {
-                                Text(
-                                    "$eligibleCount eligible user-installed apps",
-                                    color = c.muted,
-                                    fontFamily = AeroSans,
-                                    fontSize = 12.5.sp,
-                                )
-                            }
-                        }
-                        IconButton(
-                            onClick = { triggerScan(manualReset = isFinishedState) },
-                            enabled = !isScanning && !isCleaning,
-                            modifier = Modifier.testTag("rescan_cache_button"),
-                        ) {
-                            Icon(Icons.Outlined.Refresh, contentDescription = "Rescan user apps", tint = c.ink)
-                        }
-                    }
-
-                    // Session Status Banner (COMPLETED / CANCELLED / ERROR)
-                    if (isFinishedState) {
-                        val (bannerColor, bannerIcon, bannerTitle) = when (progress.status) {
-                            CacheClearStatus.COMPLETED -> Triple(c.ok, Icons.Outlined.CheckCircleOutline, "Completed")
-                            CacheClearStatus.CANCELLED -> Triple(c.muted, Icons.Outlined.Cancel, "Cancelled")
-                            else -> Triple(c.accent, Icons.Outlined.ErrorOutline, "Error")
-                        }
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(bannerColor.copy(alpha = 0.10f))
-                                .border(1.dp, bannerColor.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                                .padding(12.dp)
-                                .testTag("cache_session_status_banner"),
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(bannerIcon, contentDescription = null, tint = bannerColor, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = bannerTitle.uppercase(),
-                                    color = c.ink,
-                                    fontFamily = AeroMono,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 12.sp,
-                                    letterSpacing = 0.6.sp,
-                                )
-                            }
-                            if (progress.statusMessage.isNotBlank()) {
-                                Text(
-                                    text = progress.statusMessage,
-                                    color = c.muted,
-                                    fontFamily = AeroSans,
-                                    fontSize = 12.5.sp,
-                                    lineHeight = 17.sp,
-                                )
-                            }
-                            progress.freedBytes?.let { freed ->
-                                Text(
-                                    text = "Space freed (measured): ${formatBytes(freed)}",
-                                    color = c.ink,
-                                    fontFamily = AeroMono,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 12.sp,
-                                )
-                            }
-                        }
-                    }
-
-                    // Live Progress & Result Counters
-                    if (isCleaning || isFinishedState) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            val totalForBar = progress.totalEligible.coerceAtLeast(1)
-                            LinearProgressIndicator(
-                                progress = {
-                                    (progress.processedCount.toFloat() / totalForBar).coerceIn(0f, 1f)
-                                },
-                                color = if (progress.status == CacheClearStatus.COMPLETED) c.ok else c.accent,
-                                trackColor = c.surface2,
-                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)),
-                            )
-                            if (isCleaning) {
-                                Text(
-                                    text = "Processing: ${progress.currentAppName.ifBlank { "…" }} (${progress.processedCount}/${progress.totalEligible})",
-                                    color = c.muted,
-                                    fontFamily = AeroMono,
-                                    fontSize = 11.5.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                SessionMetricPill("CLEARED", progress.succeededCount, c.ok, Modifier.weight(1f))
-                                SessionMetricPill("SKIPPED", progress.skippedCount, c.muted, Modifier.weight(1f))
-                                SessionMetricPill("FAILED", progress.failedCount, c.accent, Modifier.weight(1f))
-                            }
-                        }
-                    }
-
-                    // Primary Action Controls
+        // Redesigned Cleaning Progress & Completion Panel
+        if (isCleaning || isFinishedState) {
+            item(key = "cleaning_panel") {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                ) {
+                    ClearCacheProgressPanel(progress = progress)
                     if (isCleaning) {
                         AeroButton(
                             text = "Stop",
                             icon = Icons.Outlined.Stop,
                             variant = AeroButtonVariant.DANGER,
                             onClick = { CacheClearController.stop(ctx) },
-                            modifier = Modifier.fillMaxWidth().testTag("stop_clear_cache_button"),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .widthIn(max = 420.dp)
+                                .testTag("stop_clear_cache_button"),
                         )
-                    } else if (isFinishedState) {
+                    } else {
                         AeroButton(
                             text = "Start Again",
                             icon = Icons.Outlined.Refresh,
                             variant = AeroButtonVariant.ACCENT,
-                            enabled = !isScanning && entries.isNotEmpty(),
-                            onClick = { startClearAll(isRestart = true) },
-                            modifier = Modifier.fillMaxWidth().testTag("start_again_cache_button"),
-                        )
-                    } else {
-                        AeroButton(
-                            text = if (isA11yEnabled) "Clear All" else "Enable & Clear All",
-                            icon = Icons.Outlined.DeleteSweep,
-                            variant = AeroButtonVariant.ACCENT,
-                            enabled = !isScanning && entries.isNotEmpty(),
-                            onClick = { startClearAll(isRestart = false) },
-                            modifier = Modifier.fillMaxWidth().testTag("clear_all_cache_button"),
+                            enabled = !isScanning && !isStarting && selectedEntries.isNotEmpty(),
+                            onClick = { startClearAll() },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .widthIn(max = 420.dp)
+                                .testTag("start_again_cache_button"),
                         )
                     }
+                }
+            }
+        }
 
-                    Text(
-                        text = "User-installed apps only. System and updated system apps are excluded. Never taps Clear data, Clear storage, Uninstall, or Force stop.",
-                        color = c.muted,
-                        fontFamily = AeroSans,
-                        fontSize = 12.sp,
-                        lineHeight = 16.5.sp,
-                    )
+        // Summary & Scan Controls Card (shown before cleaning starts and after completion)
+        if (!isCleaning) {
+            item(key = "summary") {
+                AeroCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("TOTAL ELIGIBLE CACHE", color = c.muted, fontFamily = AeroMono, fontSize = 10.5.sp, letterSpacing = 0.8.sp)
+                                Text(
+                                    text = if (isScanning) "Scanning…" else formatBytes(totalBytes),
+                                    color = c.ink,
+                                    fontFamily = AeroDot,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 32.sp,
+                                )
+                                if (!isScanning) {
+                                    Text(
+                                        "${selectedEntries.size}/${entries.size} selected · ${formatBytes(selectedBytes)}",
+                                        color = c.muted,
+                                        fontFamily = AeroSans,
+                                        fontSize = 12.5.sp,
+                                    )
+                                }
+                            }
+                            IconButton(
+                                onClick = { triggerScan(manualReset = isFinishedState) },
+                                enabled = !isScanning && !isStarting,
+                                modifier = Modifier.testTag("rescan_cache_button"),
+                            ) {
+                                Icon(Icons.Outlined.Refresh, contentDescription = "Rescan user apps", tint = c.ink)
+                            }
+                        }
+
+                        if (!isFinishedState) {
+                            AeroButton(
+                                text = if (isA11yEnabled) {
+                                    "Clear Selected (${selectedEntries.size})"
+                                } else {
+                                    "Enable & Clear (${selectedEntries.size})"
+                                },
+                                icon = Icons.Outlined.DeleteSweep,
+                                variant = AeroButtonVariant.ACCENT,
+                                enabled = !isScanning && !isStarting && selectedEntries.isNotEmpty(),
+                                onClick = { startClearAll() },
+                                modifier = Modifier.fillMaxWidth().testTag("clear_all_cache_button"),
+                            )
+                        }
+
+                        Text(
+                            text = "User-installed apps only. System and updated system apps are excluded. Never taps Clear data, Clear storage, Uninstall, or Force stop.",
+                            color = c.muted,
+                            fontFamily = AeroSans,
+                            fontSize = 12.sp,
+                            lineHeight = 16.5.sp,
+                        )
+                    }
                 }
             }
         }
@@ -477,11 +482,53 @@ fun ClearCacheTool(vm: AeroViewModel) {
             }
         } else {
             item(key = "list_hdr") {
-                AeroSectionHeader("Eligible User-Installed Apps", count = "${entries.size}")
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        AeroSectionHeader(
+                            "Eligible User-Installed Apps",
+                            count = "${selectedEntries.size}/${entries.size}",
+                        )
+                    }
+                    TextButton(
+                        onClick = {
+                            selectedPackages = if (allSelected) {
+                                CacheSelectionHelper.deselectAll()
+                            } else {
+                                CacheSelectionHelper.selectAll(availablePackages)
+                            }
+                        },
+                        enabled = !isCleaning && !isScanning && !isStarting,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("toggle_select_all_cache_button"),
+                    ) {
+                        Text(
+                            text = if (allSelected) "Deselect All" else "Select All",
+                            color = if (!isCleaning && !isScanning && !isStarting) c.accent else c.muted,
+                            fontFamily = AeroSans,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 12.5.sp,
+                        )
+                    }
+                }
             }
             items(entries, key = { it.packageName }) { app ->
+                val isSelected = app.packageName in selectedPackages
                 AppCacheRow(
                     entry = app,
+                    selected = isSelected,
+                    selectionEnabled = !isCleaning && !isScanning && !isStarting,
+                    onToggleSelect = {
+                        selectedPackages = CacheSelectionHelper.toggle(
+                            selected = selectedPackages,
+                            packageName = app.packageName,
+                            availablePackages = availablePackages,
+                        )
+                    },
                     onClick = { CacheScanner.openAppDetailsSettings(ctx, app.packageName) },
                 )
             }
@@ -490,41 +537,11 @@ fun ClearCacheTool(vm: AeroViewModel) {
 }
 
 @Composable
-private fun SessionMetricPill(
-    label: String,
-    value: Int,
-    accent: Color,
-    modifier: Modifier = Modifier,
-) {
-    val c = AeroTheme.colors
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(c.surface2)
-            .border(1.dp, c.divider, RoundedCornerShape(10.dp))
-            .padding(vertical = 8.dp, horizontal = 6.dp),
-    ) {
-        Text(
-            text = "$value",
-            color = accent,
-            fontFamily = AeroDot,
-            fontWeight = FontWeight.Bold,
-            fontSize = 18.sp,
-        )
-        Text(
-            text = label,
-            color = c.muted,
-            fontFamily = AeroMono,
-            fontSize = 9.5.sp,
-            letterSpacing = 0.6.sp,
-        )
-    }
-}
-
-@Composable
 private fun AppCacheRow(
     entry: AppCacheEntry,
+    selected: Boolean,
+    selectionEnabled: Boolean,
+    onToggleSelect: () -> Unit,
     onClick: () -> Unit,
 ) {
     val c = AeroTheme.colors
@@ -539,10 +556,27 @@ private fun AppCacheRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(c.surface)
-            .border(1.dp, c.divider, RoundedCornerShape(14.dp))
+            .border(
+                width = 1.dp,
+                color = if (selected) c.accent.copy(alpha = 0.55f) else c.divider,
+                shape = RoundedCornerShape(14.dp),
+            )
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(start = 2.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
     ) {
+        Checkbox(
+            checked = selected,
+            onCheckedChange = { onToggleSelect() },
+            enabled = selectionEnabled,
+            colors = CheckboxDefaults.colors(
+                checkedColor = c.accent,
+                checkmarkColor = c.surface,
+                uncheckedColor = c.muted,
+                disabledCheckedColor = c.muted.copy(alpha = 0.5f),
+                disabledUncheckedColor = c.muted.copy(alpha = 0.35f),
+            ),
+            modifier = Modifier.testTag("cache_app_checkbox_${entry.packageName}"),
+        )
         if (iconBitmap != null) {
             Image(
                 bitmap = iconBitmap.asImageBitmap(),

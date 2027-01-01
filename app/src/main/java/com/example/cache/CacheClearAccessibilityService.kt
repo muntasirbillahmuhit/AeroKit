@@ -48,6 +48,10 @@ object CacheClearController {
         targets: List<CacheQueueTarget>,
         beforeTotalBytes: Long,
     ): Boolean {
+        val currentStatus = session.state.value.status
+        if (currentStatus == CacheClearStatus.CLEANING || currentStatus == CacheClearStatus.SCANNING) {
+            return false
+        }
         val service = activeService
         if (service == null || !isServiceConnected) {
             session.fail(reason = "Cache Cleaner accessibility service is not connected.")
@@ -201,6 +205,7 @@ class CacheClearAccessibilityService : AccessibilityService() {
         packageName: String,
         outcome: CacheItemOutcome,
         note: String = "",
+        freedBytesDelta: Long = 0L,
     ) {
         if (!CacheClearController.session.isActiveSession(sessionId)) return
         val next = CacheClearController.session.recordItemOutcome(
@@ -208,6 +213,7 @@ class CacheClearAccessibilityService : AccessibilityService() {
             packageName = packageName,
             outcome = outcome,
             note = note,
+            freedBytesDelta = freedBytesDelta,
         )
         // Cancel all timers/callbacks for the finished item before moving on.
         mainHandler.removeCallbacksAndMessages(null)
@@ -289,14 +295,32 @@ class CacheClearAccessibilityService : AccessibilityService() {
                 return
             }
 
+            if (!CacheScanner.isPackageStillEligible(this, target.packageName)) {
+                completeItemAndContinue(
+                    sessionId,
+                    target.packageName,
+                    CacheItemOutcome.SKIPPED,
+                    "Skipped ineligible package (${target.appName}).",
+                )
+                return
+            }
+
             if (!clickable.isEnabled) {
                 val alreadyTapped = session.hasTappedClearForCurrent(sessionId, target.packageName)
                 if (alreadyTapped) {
+                    val beforeBytes = activeBeforeCacheBytes
+                    val afterBytes = CacheScanner.queryAppCacheBytes(this, target.packageName)
+                    val deltaBytes = if (beforeBytes != null && afterBytes != null && afterBytes < beforeBytes) {
+                        beforeBytes - afterBytes
+                    } else {
+                        0L
+                    }
                     completeItemAndContinue(
                         sessionId,
                         target.packageName,
                         CacheItemOutcome.SUCCEEDED,
                         "Cleared cache for ${target.appName}.",
+                        freedBytesDelta = deltaBytes,
                     )
                 } else {
                     completeItemAndContinue(
@@ -334,7 +358,12 @@ class CacheClearAccessibilityService : AccessibilityService() {
                 if (current.packageName != target.packageName) return@postDelayed
 
                 val afterBytes = CacheScanner.queryAppCacheBytes(this, target.packageName)
-                val bytesReduced = beforeBytes != null && afterBytes != null && afterBytes < beforeBytes
+                val deltaBytes = if (beforeBytes != null && afterBytes != null && afterBytes < beforeBytes) {
+                    beforeBytes - afterBytes
+                } else {
+                    0L
+                }
+                val bytesReduced = deltaBytes > 0L
 
                 val buttonNowDisabled = isClearCacheButtonDisabledInActiveWindow(target.appName, navigatedIntoTarget = true)
                 when {
@@ -344,6 +373,7 @@ class CacheClearAccessibilityService : AccessibilityService() {
                             target.packageName,
                             CacheItemOutcome.SUCCEEDED,
                             "Cleared cache for ${target.appName}.",
+                            freedBytesDelta = deltaBytes,
                         )
                     }
                     else -> {
@@ -369,6 +399,16 @@ class CacheClearAccessibilityService : AccessibilityService() {
                     contentDescription = node.contentDescription?.toString(),
                 )
             } ?: return
+
+            if (!CacheScanner.isPackageStillEligible(this, target.packageName)) {
+                completeItemAndContinue(
+                    sessionId,
+                    target.packageName,
+                    CacheItemOutcome.SKIPPED,
+                    "Skipped ineligible package (${target.appName}).",
+                )
+                return
+            }
 
             val clickable = findClickableAncestor(storageNode) ?: return
             if (!clickable.isEnabled) return

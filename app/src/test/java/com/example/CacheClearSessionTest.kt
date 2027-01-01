@@ -5,6 +5,7 @@ import com.example.cache.CacheClearSessionController
 import com.example.cache.CacheClearStatus
 import com.example.cache.CacheItemOutcome
 import com.example.cache.CacheQueueTarget
+import com.example.cache.CacheSelectionHelper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -244,5 +245,184 @@ class CacheClearSessionTest {
         assertTrue(st.statusMessage.contains("1 cleared"))
         assertTrue(st.statusMessage.contains("1 skipped"))
         assertTrue(st.statusMessage.contains("1 failed"))
+    }
+
+    @Test
+    fun negativeUidIsExcluded() {
+        assertFalse(
+            CacheAppEligibility.isUserInstalledApp(
+                flags = 0,
+                uid = -1,
+                packageName = "com.invalid.uid",
+                selfPackageName = selfPkg,
+            ),
+        )
+        assertFalse(
+            CacheAppEligibility.isUserInstalledApp(
+                flags = 0,
+                uid = -10001,
+                packageName = "com.negative.uid",
+                selfPackageName = selfPkg,
+            ),
+        )
+    }
+
+    @Test
+    fun startCleaningRejectedWhileScanning() {
+        val controller = CacheClearSessionController()
+        val scanId = controller.beginScan()
+        assertNotNull(scanId)
+        assertEquals(CacheClearStatus.SCANNING, controller.state.value.status)
+
+        // Starting cleaning while SCANNING must be rejected.
+        assertNull(
+            controller.startCleaning(
+                targets = listOf(CacheQueueTarget("com.user.app", "App")),
+                beforeTotalBytes = 1000L,
+            ),
+        )
+        assertEquals(CacheClearStatus.SCANNING, controller.state.value.status)
+
+        assertTrue(controller.finishScan(scanId!!, eligibleCount = 1, totalCacheBytes = 1000L))
+        assertEquals(CacheClearStatus.IDLE, controller.state.value.status)
+
+        // Now starting cleaning succeeds.
+        assertNotNull(
+            controller.startCleaning(
+                targets = listOf(CacheQueueTarget("com.user.app", "App")),
+                beforeTotalBytes = 1000L,
+            ),
+        )
+        // Starting another scan while CLEANING must be rejected.
+        assertNull(controller.beginScan())
+    }
+
+    @Test
+    fun progressFractionNeverExceedsOneAndIsZeroForEmptyQueue() {
+        val controller = CacheClearSessionController()
+        // Empty queue completed -> progressFraction must remain 0f (not 1f).
+        controller.startCleaning(emptyList(), beforeTotalBytes = 0L)
+        assertEquals(CacheClearStatus.COMPLETED, controller.state.value.status)
+        assertEquals(0f, controller.state.value.progressFraction, 0.0001f)
+
+        // Normal multi-item queue monotonically progresses from 0f -> 0.5f -> 1f.
+        val id = controller.startCleaning(
+            targets = listOf(
+                CacheQueueTarget("com.user.one", "One"),
+                CacheQueueTarget("com.user.two", "Two"),
+            ),
+            beforeTotalBytes = 2000L,
+        )!!
+        assertEquals(0f, controller.state.value.progressFraction, 0.0001f)
+
+        controller.recordItemOutcome(id, "com.user.one", CacheItemOutcome.SUCCEEDED, freedBytesDelta = 500L)
+        assertEquals(0.5f, controller.state.value.progressFraction, 0.0001f)
+
+        // Duplicate callback cannot push progress backward or beyond 1f.
+        assertNull(controller.recordItemOutcome(id, "com.user.one", CacheItemOutcome.SUCCEEDED, freedBytesDelta = 500L))
+        assertEquals(0.5f, controller.state.value.progressFraction, 0.0001f)
+
+        controller.recordItemOutcome(id, "com.user.two", CacheItemOutcome.SKIPPED)
+        assertEquals(CacheClearStatus.COMPLETED, controller.state.value.status)
+        assertEquals(1f, controller.state.value.progressFraction, 0.0001f)
+    }
+
+    @Test
+    fun measuredFreedBytesOnlyCountSucceededItems() {
+        val controller = CacheClearSessionController()
+        val id = controller.startCleaning(
+            targets = listOf(
+                CacheQueueTarget("com.user.ok", "OkApp"),
+                CacheQueueTarget("com.user.skip", "SkipApp"),
+                CacheQueueTarget("com.user.fail", "FailApp"),
+            ),
+            beforeTotalBytes = 5000L,
+        )!!
+
+        controller.recordItemOutcome(id, "com.user.ok", CacheItemOutcome.SUCCEEDED, freedBytesDelta = 1200L)
+        controller.recordItemOutcome(id, "com.user.skip", CacheItemOutcome.SKIPPED, freedBytesDelta = 900L)
+        controller.recordItemOutcome(id, "com.user.fail", CacheItemOutcome.FAILED, freedBytesDelta = 800L)
+
+        val st = controller.state.value
+        assertEquals(CacheClearStatus.COMPLETED, st.status)
+        assertEquals(1200L, st.measuredFreedBytes)
+        assertEquals(1200L, st.freedBytes)
+
+        // Post-clean scan preserves exact per-app measured delta instead of global diff.
+        assertTrue(controller.recordPostCleanScan(id, afterTotalBytes = 1000L))
+        assertEquals(1200L, controller.state.value.freedBytes)
+    }
+
+    @Test
+    fun postCleanScanDoesNotFakeFreedBytesWhenZeroSucceeded() {
+        val controller = CacheClearSessionController()
+        val id = controller.startCleaning(
+            targets = listOf(
+                CacheQueueTarget("com.user.skip", "SkipApp"),
+                CacheQueueTarget("com.user.fail", "FailApp"),
+            ),
+            beforeTotalBytes = 4000L,
+        )!!
+
+        controller.recordItemOutcome(id, "com.user.skip", CacheItemOutcome.SKIPPED)
+        controller.recordItemOutcome(id, "com.user.fail", CacheItemOutcome.FAILED)
+        assertEquals(0, controller.state.value.succeededCount)
+        assertNull(controller.state.value.freedBytes)
+
+        // Even if background cache shrank by 1500L, freedBytes must stay null when 0 apps succeeded.
+        assertTrue(controller.recordPostCleanScan(id, afterTotalBytes = 2500L))
+        assertNull(controller.state.value.freedBytes)
+        // Duplicate post-clean scan for same session is rejected.
+        assertFalse(controller.recordPostCleanScan(id, afterTotalBytes = 1000L))
+    }
+
+    @Test
+    fun selectionHelper_selectAllDeselectAllToggleAndDeduplicate() {
+        val available = listOf("com.a", "com.b", "com.a", "  com.c  ", "")
+        val all = CacheSelectionHelper.selectAll(available)
+        assertEquals(setOf("com.a", "com.b", "com.c"), all)
+
+        val toggledOff = CacheSelectionHelper.toggle(all, "com.b", all)
+        assertEquals(setOf("com.a", "com.c"), toggledOff)
+
+        // Toggling unknown package has no effect.
+        assertEquals(toggledOff, CacheSelectionHelper.toggle(toggledOff, "com.unknown", all))
+
+        val toggledOn = CacheSelectionHelper.toggle(toggledOff, "com.b", all)
+        assertEquals(setOf("com.a", "com.b", "com.c"), toggledOn)
+
+        val normalized = CacheSelectionHelper.normalize(available, setOf("com.b", "com.removed", "com.b"))
+        assertEquals(setOf("com.b"), normalized)
+
+        assertTrue(CacheSelectionHelper.deselectAll().isEmpty())
+    }
+
+    @Test
+    fun selectionHelper_reconcilePreservesDeselectionsAndAutoSelectsNewApps() {
+        val initial = CacheSelectionHelper.reconcileAfterRescan(
+            previousAvailable = emptySet(),
+            previousSelected = emptySet(),
+            newAvailable = listOf("com.a", "com.b"),
+            hasInitializedSelection = false,
+        )
+        assertEquals(setOf("com.a", "com.b"), initial)
+
+        // User deselects com.b; com.c appears on rescan; com.a remains selected.
+        val afterRescan = CacheSelectionHelper.reconcileAfterRescan(
+            previousAvailable = setOf("com.a", "com.b"),
+            previousSelected = setOf("com.a"),
+            newAvailable = listOf("com.a", "com.b", "com.c"),
+            hasInitializedSelection = true,
+        )
+        assertEquals(setOf("com.a", "com.c"), afterRescan)
+
+        // User deselects everything, rescan finds same apps -> stays empty.
+        val keptEmpty = CacheSelectionHelper.reconcileAfterRescan(
+            previousAvailable = setOf("com.a", "com.b", "com.c"),
+            previousSelected = emptySet(),
+            newAvailable = listOf("com.a", "com.b", "com.c"),
+            hasInitializedSelection = true,
+        )
+        assertTrue(keptEmpty.isEmpty())
     }
 }
