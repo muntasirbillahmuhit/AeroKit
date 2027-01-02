@@ -43,3 +43,7 @@ AeroKit is a local-first, monochrome utility toolbox built natively for **Androi
 ```
 
 GitHub Actions builds, verifies, and uploads the Debug APK on pushes to `main`, `v*` tags, and manual runs even when signing secrets are not set. Configure the repository Actions secrets `KEYSTORE_BASE64` (Base64-encoded JKS), `KEYSTORE_PASSWORD`, `KEY_ALIAS` (`aerokit`), and `KEY_PASSWORD` to also enable signed release APK builds and R8 verification.
+
+## License
+
+AeroKit is licensed under the [MIT License](LICENSE).
