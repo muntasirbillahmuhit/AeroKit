@@ -55,6 +55,7 @@ object NetworkApi {
 
     private const val MAX_TRANSLATE_CHUNK_BYTES = 400
     private val HTTP_SCHEME_REGEX = Regex("^https?://", RegexOption.IGNORE_CASE)
+    private val WHITESPACE_REGEX = Regex("\\s+")
     private const val SPEED_DL_BYTES = 6_000_000
     private const val SPEED_UL_BYTES = 2_000_000
     private const val UPLOAD_CHUNK_BYTES = 32 * 1024
@@ -385,7 +386,7 @@ object NetworkApi {
 
             // Single line exceeds budget: split by words while keeping everything under maxUtf8Bytes.
             flushCurrent()
-            val words = line.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+            val words = line.trim().split(WHITESPACE_REGEX).filter { it.isNotEmpty() }
             for (word in words) {
                 val wordBytes = word.toByteArray(Charsets.UTF_8).size
                 if (wordBytes > maxUtf8Bytes) {
@@ -499,6 +500,7 @@ object NetworkApi {
                 parsed
             }
         }
+        primaryResult.onFailure { if (it is CancellationException) throw it }
         if (primaryResult.isSuccess) {
             return@withContext primaryResult
         }

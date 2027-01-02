@@ -3,14 +3,15 @@ package com.example
 import com.example.data.ToolRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ToolRegistryTest {
 
     @Test
-    fun catalog_has100UniqueToolsAcross10Categories() {
-        assertEquals(100, ToolRegistry.TOOLS.size)
+    fun catalog_has88UniqueToolsAcross10Categories() {
+        assertEquals(88, ToolRegistry.TOOLS.size)
         assertEquals(10, ToolRegistry.CATEGORIES.size)
         val uniqueIds = ToolRegistry.TOOLS.map { it.id }.toSet()
         assertEquals(ToolRegistry.TOOLS.size, uniqueIds.size)
@@ -20,11 +21,10 @@ class ToolRegistryTest {
         assertNotNull(ToolRegistry.toolById("root_checker"))
         assertNotNull(ToolRegistry.toolById("location_detector"))
         assertNotNull(ToolRegistry.toolById("text_to_speech"))
-        assertNotNull(ToolRegistry.toolById("text_repeater"))
         assertNotNull(ToolRegistry.toolById("text_encryption"))
         assertNotNull(ToolRegistry.toolById("color_picker"))
-        assertEquals(null, ToolRegistry.toolById("color_blender"))
-        assertEquals(null, ToolRegistry.toolById("pomodoro_timer"))
+        assertNull(ToolRegistry.toolById("color_blender"))
+        assertNull(ToolRegistry.toolById("pomodoro_timer"))
         assertNotNull(ToolRegistry.toolById("countdown_timer"))
         assertNotNull(ToolRegistry.toolById("voice_recorder"))
         assertNotNull(ToolRegistry.toolById("video_to_audio"))
@@ -42,18 +42,44 @@ class ToolRegistryTest {
         assertNotNull(ToolRegistry.toolById("pdf_compressor"))
         assertNotNull(ToolRegistry.toolById("refresh_rate_monitor"))
         listOf(
-            "camera_tester", "multi_touch_tester", "proximity_tester", "compass_calibrator",
+            "camera_tester", "multi_touch_tester",
             "gps_satellite_monitor", "usb_otg_detector",
-            "subnet_calculator", "http_header_inspector", "connection_monitor", "mac_address_lookup", "tls_checker",
-            "qr_safety_checker", "metadata_cleaner", "secure_deletion_guide", "totp_generator",
-            "random_number_generator", "text_integrity_checker",
-            "audio_tag_editor", "image_color_extractor", "image_blur", "video_thumbnail_extractor",
-            "exif_viewer", "ocr_text_extractor",
-            "unit_price_calculator", "date_difference_calculator", "wifi_qr_generator",
-            "text_diff_checker", "contrast_checker",
+            "subnet_calculator", "http_header_inspector", "mac_address_lookup", "tls_checker",
+            "metadata_cleaner", "totp_generator", "random_number_generator",
+            "audio_tag_editor", "image_blur", "video_thumbnail_extractor",
+            "unit_price_calculator", "date_difference_calculator",
+            "text_diff_checker", "contrast_checker", "sensor_tester",
+            "wifi_analyzer", "compass", "qr_generator", "qr_scanner",
         ).forEach { id ->
             assertNotNull("Missing registered tool: $id", ToolRegistry.toolById(id))
         }
+    }
+
+    @Test
+    fun deletedAndMergedIds_resolveSafely() {
+        listOf("clear_cache", "text_repeater", "secure_deletion_guide", "ocr_text_extractor").forEach { id ->
+            assertNull("Deleted tool should not be in catalog: $id", ToolRegistry.toolById(id))
+            assertNull("Deleted tool should resolve to null: $id", ToolRegistry.resolveToolTarget(id))
+        }
+
+        val expectedRedirects = mapOf(
+            "text_integrity_checker" to ("text_diff_checker" to "integrity"),
+            "qr_safety_checker" to ("qr_scanner" to null),
+            "wifi_qr_generator" to ("qr_generator" to "wifi"),
+            "exif_viewer" to ("metadata_cleaner" to "view"),
+            "image_color_extractor" to ("color_picker" to "extract"),
+            "compass_calibrator" to ("compass" to "calibrate"),
+            "proximity_tester" to ("sensor_tester" to "proximity"),
+            "connection_monitor" to ("wifi_analyzer" to "events"),
+        )
+        expectedRedirects.forEach { (oldId, targetPair) ->
+            assertNull("Merged ID should not be in active catalog: $oldId", ToolRegistry.toolById(oldId))
+            val resolved = ToolRegistry.resolveToolTarget(oldId)
+            assertNotNull("Merged ID should redirect: $oldId", resolved)
+            assertEquals(targetPair.first, resolved!!.first.id)
+            assertEquals(targetPair.second, resolved.second)
+        }
+        assertNull(ToolRegistry.resolveToolTarget("unknown_tool_xyz"))
     }
 
     @Test
@@ -72,33 +98,22 @@ class ToolRegistryTest {
         assertTrue(dns.isNotEmpty())
         assertEquals("dns_lookup", dns.first().id)
 
-        val root = ToolRegistry.searchTools("root checker")
-        assertEquals("root_checker", root.firstOrNull()?.id)
-
-        val loc = ToolRegistry.searchTools("location detector")
-        assertEquals("location_detector", loc.firstOrNull()?.id)
-
-        val tts = ToolRegistry.searchTools("text to speech")
-        assertEquals("text_to_speech", tts.firstOrNull()?.id)
-
-        val rep = ToolRegistry.searchTools("text repeater")
-        assertEquals("text_repeater", rep.firstOrNull()?.id)
-
-        val enc = ToolRegistry.searchTools("text encryption")
-        assertEquals("text_encryption", enc.firstOrNull()?.id)
-
-        val blend = ToolRegistry.searchTools("color blender")
-        assertEquals("color_picker", blend.firstOrNull()?.id)
-
-        val tone = ToolRegistry.searchTools("tone generator")
-        assertEquals("tone_generator", tone.firstOrNull()?.id)
-
-        val step = ToolRegistry.searchTools("step tracker")
-        assertEquals("step_tracker", step.firstOrNull()?.id)
-
-        val trans = ToolRegistry.searchTools("translator")
-        assertEquals("translator", trans.firstOrNull()?.id)
-
+        assertEquals("root_checker", ToolRegistry.searchTools("root checker").firstOrNull()?.id)
+        assertEquals("location_detector", ToolRegistry.searchTools("location detector").firstOrNull()?.id)
+        assertEquals("text_to_speech", ToolRegistry.searchTools("text to speech").firstOrNull()?.id)
+        assertEquals("text_encryption", ToolRegistry.searchTools("text encryption").firstOrNull()?.id)
+        assertEquals("color_picker", ToolRegistry.searchTools("color blender").firstOrNull()?.id)
+        assertEquals("color_picker", ToolRegistry.searchTools("color extractor").firstOrNull()?.id)
+        assertEquals("metadata_cleaner", ToolRegistry.searchTools("exif viewer").firstOrNull()?.id)
+        assertEquals("qr_generator", ToolRegistry.searchTools("wifi qr").firstOrNull()?.id)
+        assertEquals("qr_scanner", ToolRegistry.searchTools("qr safety").firstOrNull()?.id)
+        assertEquals("text_diff_checker", ToolRegistry.searchTools("integrity").firstOrNull()?.id)
+        assertEquals("compass", ToolRegistry.searchTools("calibrator").firstOrNull()?.id)
+        assertEquals("sensor_tester", ToolRegistry.searchTools("proximity").firstOrNull()?.id)
+        assertEquals("wifi_analyzer", ToolRegistry.searchTools("connection").firstOrNull()?.id)
+        assertEquals("tone_generator", ToolRegistry.searchTools("tone generator").firstOrNull()?.id)
+        assertEquals("step_tracker", ToolRegistry.searchTools("step tracker").firstOrNull()?.id)
+        assertEquals("translator", ToolRegistry.searchTools("translator").firstOrNull()?.id)
         assertEquals("voice_recorder", ToolRegistry.searchTools("voice recorder").firstOrNull()?.id)
         assertEquals("video_to_audio", ToolRegistry.searchTools("video to audio").firstOrNull()?.id)
         assertEquals("timezone_converter", ToolRegistry.searchTools("time zone converter").firstOrNull()?.id)

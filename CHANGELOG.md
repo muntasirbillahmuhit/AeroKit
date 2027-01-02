@@ -2,7 +2,36 @@
 
 All notable changes to AeroKit are documented in this file.
 
-## [Unreleased] — Architecture Reorganization & Refactoring
+## [Unreleased] — Encryption Upgrade & Tool Consolidation (88 Tools)
+
+### Security
+- **Upgraded Text Encryption** (`TextToolsLogic.kt`, `TextEncryptionTool.kt`):
+  - Replaced zero-padded/truncated keys with **PBKDF2-HMAC-SHA256** (random 16-byte salt, 600,000 iterations), with an RFC 2898 HMAC-SHA256 fallback for API 24–25.
+  - Switched encryption to **AES-GCM** (`AES/GCM/NoPadding`, random 12-byte IV, 128-bit auth tag) with a `v2:` envelope prefix.
+  - Preserved decryption for legacy unprefixed AES-CBC payloads, labelled clearly as legacy in the UI.
+  - Executed encrypt/decrypt work off the main thread with a progress indicator.
+
+### Changed
+- Merged 8 overlapping utilities into unified tabbed tools (preserving all functions and search keywords):
+  - `text_integrity_checker` → `text_diff_checker` (Line Diff / Integrity Check)
+  - `qr_safety_checker` → `qr_scanner` (risk inspection & confirm-before-open dialog preserved)
+  - `wifi_qr_generator` → `qr_generator` (Text / URL / Wi-Fi)
+  - `exif_viewer` → `metadata_cleaner` (Clean Metadata / View EXIF)
+  - `image_color_extractor` → `color_picker` (Pick & Blend / Extract Palette)
+  - `compass_calibrator` → `compass` (Heading / Calibration)
+  - `proximity_tester` → `sensor_tester` (All Sensors / Proximity)
+  - `connection_monitor` → `wifi_analyzer` (Overview / Live Events)
+- Added centralized `ToolRegistry.DELETED_TOOL_IDS`, `TOOL_REDIRECTS`, and `resolveToolTarget()` so navigation, favorites, recents, quick access, and JSON backup restore redirect merged IDs and safely ignore deleted IDs.
+- Moved the educational **Secure Deletion Guide** content into **Settings → About → Secure Deletion Guide**.
+- Final tool count: **88 tools** across 10 categories.
+
+### Removed
+- Deleted `ocr_text_extractor` (OCR Text Extractor) and removed the `com.google.mlkit:text-recognition` dependency and version catalog entry.
+- Deleted `clear_cache` along with `CacheClearAccessibilityService`, `CacheClearSession`, `CacheNodeMatcher`, `CacheScanner`, `cache_clear_accessibility_service.xml`, `PACKAGE_USAGE_STATS`, cache history storage/model, and related strings/tests. (`QUERY_ALL_PACKAGES` is retained because `AppManagerTool` requires it.)
+- Deleted `text_repeater` and its logic/tests.
+- Deleted standalone `secure_deletion_guide` tool (content moved to About).
+
+## Earlier — Architecture Reorganization & Refactoring
 
 ### Added
 - `ui/navigation/AeroRouteResolver.kt`: Centralized deep-link validation (`STATIC_VALID_ROUTES`, category and converter tab resolution) and back-stack tool mapping.

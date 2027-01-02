@@ -35,6 +35,7 @@ object QrSafetyLogic {
     private val SHORTENER_HOSTS = setOf("bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "rb.gy", "cutt.ly", "shorturl.at", "tiny.cc")
     private val SUSPICIOUS_TLDS = setOf(".zip", ".mov", ".tk", ".ml", ".ga", ".cf", ".gq", ".xyz", ".top", ".click")
     private val IPV4_HOST_REGEX = Regex("^\\d{1,3}(\\.\\d{1,3}){3}$")
+    private val URI_SCHEME_REGEX = Regex("^([a-zA-Z][a-zA-Z0-9+.-]*):")
 
     fun analyzePayload(raw: String): SafetyReport {
         val trimmed = raw.trim()
@@ -50,7 +51,7 @@ object QrSafetyLogic {
             return SafetyReport(trimmed, "Empty", null, null, RiskLevel.CAUTION, listOf("Empty QR payload."), false)
         }
 
-        val schemeMatch = Regex("^([a-zA-Z][a-zA-Z0-9+.-]*):").find(trimmed)
+        val schemeMatch = URI_SCHEME_REGEX.find(trimmed)
         val scheme = schemeMatch?.groupValues?.getOrNull(1)?.lowercase()
 
         if (scheme == "wifi") {

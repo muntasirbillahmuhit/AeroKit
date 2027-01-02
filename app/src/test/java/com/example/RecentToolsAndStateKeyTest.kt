@@ -6,6 +6,7 @@ import com.example.data.RecentToolEntry
 import com.example.data.SettingsSection
 import com.example.data.ToolRegistry
 import com.example.data.deduplicateRecentEntries
+import com.example.data.normalizeFavoriteToolIds
 import com.example.data.recordToolOpenInList
 import com.example.data.stateKey
 import kotlinx.serialization.json.Json
@@ -102,5 +103,45 @@ class RecentToolsAndStateKeyTest {
         }
         assertEquals(keys.size, keys.toSet().size)
         assertTrue(AppView.Tab(AppTab.HOME).stateKey().startsWith("tab_"))
+    }
+
+    @Test
+    fun normalizeFavoriteToolIds_redirectsMergedAndDropsDeleted() {
+        val raw = listOf(
+            "clear_cache",
+            "wifi_qr_generator",
+            "qr_generator",
+            "text_repeater",
+            "exif_viewer",
+            "secure_deletion_guide",
+            "compass_calibrator",
+            "unknown_id",
+        )
+        assertEquals(
+            listOf("qr_generator", "metadata_cleaner", "compass"),
+            normalizeFavoriteToolIds(raw),
+        )
+    }
+
+    @Test
+    fun recentEntries_redirectsMergedAndIgnoresDeleted() {
+        val raw = listOf(
+            RecentToolEntry("clear_cache", 900L),
+            RecentToolEntry("wifi_qr_generator", 500L),
+            RecentToolEntry("qr_generator", 300L),
+            RecentToolEntry("proximity_tester", 400L),
+            RecentToolEntry("text_repeater", 800L),
+            RecentToolEntry("secure_deletion_guide", 700L),
+        )
+        val deduped = deduplicateRecentEntries(raw)
+        assertEquals(listOf("qr_generator", "sensor_tester"), deduped.map { it.toolId })
+        assertEquals(500L, deduped.first().timestampMillis)
+
+        val afterDeletedOpen = recordToolOpenInList(deduped, "clear_cache", timestampMillis = 999L)
+        assertEquals(deduped, afterDeletedOpen)
+
+        val afterMergedOpen = recordToolOpenInList(deduped, "connection_monitor", timestampMillis = 600L)
+        assertEquals("wifi_analyzer", afterMergedOpen.first().toolId)
+        assertEquals(600L, afterMergedOpen.first().timestampMillis)
     }
 }

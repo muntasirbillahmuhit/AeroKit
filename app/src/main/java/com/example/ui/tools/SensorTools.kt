@@ -61,13 +61,17 @@ private fun cardinalDirection(deg: Float): String {
 }
 
 @Composable
-fun CompassTool(vm: AeroViewModel) {
+fun CompassTool(vm: AeroViewModel, initialTab: String? = null) {
     val c = AeroTheme.colors
     val ctx = LocalContext.current
     val tool = remember { ToolRegistry.toolById("compass")!! }
     val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
+    var activeTab by remember(initialTab) { mutableIntStateOf(if (initialTab == "calibrate") 1 else 0) }
     var heading by remember { mutableStateOf<Float?>(null) }
+    var fieldStrengthUt by remember { mutableStateOf<Float?>(null) }
+    var accuracy by remember { mutableIntStateOf(SensorManager.SENSOR_STATUS_NO_CONTACT) }
+    var hasMagSensor by remember { mutableStateOf(true) }
     var targetBearing by remember { mutableStateOf<Int?>(null) }
     var manualAngle by remember { mutableFloatStateOf(0f) }
 
@@ -77,6 +81,7 @@ fun CompassTool(vm: AeroViewModel) {
         val rotSensor = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
         val accel = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         val mag = sm.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+        hasMagSensor = mag != null
         val grav = FloatArray(3)
         val geomag = FloatArray(3)
         var hasGrav = false
@@ -88,110 +93,198 @@ fun CompassTool(vm: AeroViewModel) {
 
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
-                if (event.sensor.type == Sensor.TYPE_ROTATION_VECTOR) {
-                    SensorManager.getRotationMatrixFromVector(rMat, event.values)
-                } else {
-                    if (event.sensor.type == Sensor.TYPE_ACCELEROMETER) {
-                        System.arraycopy(event.values, 0, grav, 0, 3); hasGrav = true
-                    } else if (event.sensor.type == Sensor.TYPE_MAGNETIC_FIELD) {
-                        System.arraycopy(event.values, 0, geomag, 0, 3); hasMag = true
+                when (event.sensor.type) {
+                    Sensor.TYPE_MAGNETIC_FIELD -> {
+                        System.arraycopy(event.values, 0, geomag, 0, 3)
+                        hasMag = true
+                        fieldStrengthUt = sqrt(
+                            geomag[0] * geomag[0] + geomag[1] * geomag[1] + geomag[2] * geomag[2],
+                        )
                     }
-                    if (!hasGrav || !hasMag) return
-                    if (!SensorManager.getRotationMatrix(rMat, null, grav, geomag)) return
+                    Sensor.TYPE_ACCELEROMETER -> {
+                        System.arraycopy(event.values, 0, grav, 0, 3)
+                        hasGrav = true
+                    }
                 }
-                val rotation = dm?.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: Surface.ROTATION_0
-                when (rotation) {
-                    Surface.ROTATION_90 -> SensorManager.remapCoordinateSystem(rMat, SensorManager.AXIS_Y, SensorManager.AXIS_MINUS_X, outR)
-                    Surface.ROTATION_180 -> SensorManager.remapCoordinateSystem(rMat, SensorManager.AXIS_MINUS_X, SensorManager.AXIS_MINUS_Y, outR)
-                    Surface.ROTATION_270 -> SensorManager.remapCoordinateSystem(rMat, SensorManager.AXIS_MINUS_Y, SensorManager.AXIS_X, outR)
-                    else -> System.arraycopy(rMat, 0, outR, 0, 9)
+                val hasRotation = if (event.sensor.type == Sensor.TYPE_ROTATION_VECTOR) {
+                    SensorManager.getRotationMatrixFromVector(rMat, event.values)
+                    true
+                } else if (rotSensor == null && hasGrav && hasMag) {
+                    SensorManager.getRotationMatrix(rMat, null, grav, geomag)
+                } else {
+                    false
                 }
-                SensorManager.getOrientation(outR, orient)
-                val deg = ((Math.toDegrees(orient[0].toDouble()).toFloat() % 360f) + 360f) % 360f
-                heading = deg
+                if (hasRotation) {
+                    val rotation = dm?.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: Surface.ROTATION_0
+                    when (rotation) {
+                        Surface.ROTATION_90 -> SensorManager.remapCoordinateSystem(rMat, SensorManager.AXIS_Y, SensorManager.AXIS_MINUS_X, outR)
+                        Surface.ROTATION_180 -> SensorManager.remapCoordinateSystem(rMat, SensorManager.AXIS_MINUS_X, SensorManager.AXIS_MINUS_Y, outR)
+                        Surface.ROTATION_270 -> SensorManager.remapCoordinateSystem(rMat, SensorManager.AXIS_MINUS_Y, SensorManager.AXIS_X, outR)
+                        else -> System.arraycopy(rMat, 0, outR, 0, 9)
+                    }
+                    SensorManager.getOrientation(outR, orient)
+                    val deg = ((Math.toDegrees(orient[0].toDouble()).toFloat() % 360f) + 360f) % 360f
+                    heading = deg
+                }
             }
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+            override fun onAccuracyChanged(sensor: Sensor?, acc: Int) {
+                if (sensor?.type == Sensor.TYPE_MAGNETIC_FIELD || sensor?.type == Sensor.TYPE_ROTATION_VECTOR) {
+                    accuracy = acc
+                }
+            }
         }
 
         if (rotSensor != null) sm.registerListener(listener, rotSensor, SensorManager.SENSOR_DELAY_UI)
-        else {
-            accel?.let { sm.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI) }
-            mag?.let { sm.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI) }
-        }
+        accel?.let { sm.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI) }
+        mag?.let { sm.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI) }
         onDispose { sm.unregisterListener(listener) }
     }
 
     val displayHeading = heading ?: manualAngle
     val bearingDelta = targetBearing?.let { ((((it - displayHeading) % 360f) + 540f) % 360f) - 180f }
+    val (accLabel, accHint) = when (accuracy) {
+        SensorManager.SENSOR_STATUS_ACCURACY_HIGH -> "HIGH" to "Magnetometer is well calibrated."
+        SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM -> "MEDIUM" to "Usable heading. Perform a slow figure-8 wave for best accuracy."
+        SensorManager.SENSOR_STATUS_ACCURACY_LOW -> "LOW" to "Interference detected. Move away from magnets or metal and wave in a figure-8."
+        else -> "UNRELIABLE" to "Sensor needs calibration or lacks magnetic lock. Rotate device along all 3 axes."
+    }
 
     StandardToolScreen(horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
         StandardToolHeader(title = tool.name, subtitle = tool.shortSubtitle, onBack = { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs)
 
-        AeroCard {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(250.dp)) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val cx = size.width / 2f
-                        val cy = size.height / 2f
-                        val r = size.minDimension / 2f - 10.dp.toPx()
-                        drawCircle(c.divider, r, Offset(cx, cy), style = Stroke(2.dp.toPx()))
-                        drawCircle(c.divider.copy(alpha = 0.5f), r - 12.dp.toPx(), Offset(cx, cy), style = Stroke(1.dp.toPx()))
-                        rotate(-displayHeading, Offset(cx, cy)) {
-                            for (i in 0 until 72) {
-                                val deg = i * 5f
-                                val rad = Math.toRadians((deg - 90f).toDouble())
-                                val isMajor = deg % 30f == 0f
-                                val rIn = r - (if (isMajor) 20.dp.toPx() else 10.dp.toPx())
-                                val rOut = r - 2.dp.toPx()
-                                drawLine(
-                                    color = if (deg == 0f) c.accent else c.muted,
-                                    start = Offset(cx + rIn * cos(rad).toFloat(), cy + rIn * sin(rad).toFloat()),
-                                    end = Offset(cx + rOut * cos(rad).toFloat(), cy + rOut * sin(rad).toFloat()),
-                                    strokeWidth = if (isMajor) 2.5.dp.toPx() else 1.dp.toPx(),
-                                )
-                            }
-                            targetBearing?.let { tb ->
-                                rotate(tb.toFloat(), Offset(cx, cy)) {
-                                    val tri = Path().apply {
-                                        moveTo(cx, cy - r + 2.dp.toPx())
-                                        lineTo(cx - 7.dp.toPx(), cy - r + 16.dp.toPx())
-                                        lineTo(cx + 7.dp.toPx(), cy - r + 16.dp.toPx())
-                                        close()
+        SegmentedOptionBar(
+            options = listOf("Heading", "Calibration"),
+            selectedIndex = activeTab,
+            onSelect = { activeTab = it },
+            modifier = Modifier.testTag("compass_mode_tabs"),
+        )
+
+        if (activeTab == 0) {
+            AeroCard {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(250.dp)) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val cx = size.width / 2f
+                            val cy = size.height / 2f
+                            val r = size.minDimension / 2f - 10.dp.toPx()
+                            drawCircle(c.divider, r, Offset(cx, cy), style = Stroke(2.dp.toPx()))
+                            drawCircle(c.divider.copy(alpha = 0.5f), r - 12.dp.toPx(), Offset(cx, cy), style = Stroke(1.dp.toPx()))
+                            rotate(-displayHeading, Offset(cx, cy)) {
+                                for (i in 0 until 72) {
+                                    val deg = i * 5f
+                                    val rad = Math.toRadians((deg - 90f).toDouble())
+                                    val isMajor = deg % 30f == 0f
+                                    val rIn = r - (if (isMajor) 20.dp.toPx() else 10.dp.toPx())
+                                    val rOut = r - 2.dp.toPx()
+                                    drawLine(
+                                        color = if (deg == 0f) c.accent else c.muted,
+                                        start = Offset(cx + rIn * cos(rad).toFloat(), cy + rIn * sin(rad).toFloat()),
+                                        end = Offset(cx + rOut * cos(rad).toFloat(), cy + rOut * sin(rad).toFloat()),
+                                        strokeWidth = if (isMajor) 2.5.dp.toPx() else 1.dp.toPx(),
+                                    )
+                                }
+                                targetBearing?.let { tb ->
+                                    rotate(tb.toFloat(), Offset(cx, cy)) {
+                                        val tri = Path().apply {
+                                            moveTo(cx, cy - r + 2.dp.toPx())
+                                            lineTo(cx - 7.dp.toPx(), cy - r + 16.dp.toPx())
+                                            lineTo(cx + 7.dp.toPx(), cy - r + 16.dp.toPx())
+                                            close()
+                                        }
+                                        drawPath(tri, c.ok)
                                     }
-                                    drawPath(tri, c.ok)
                                 }
                             }
+                            // Fixed top indicator
+                            drawLine(c.accent, Offset(cx, 0f), Offset(cx, 20.dp.toPx()), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
                         }
-                        // Fixed top indicator
-                        drawLine(c.accent, Offset(cx, 0f), Offset(cx, 20.dp.toPx()), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("${displayHeading.roundToInt()}°", color = c.ink, fontFamily = AeroDot, fontWeight = FontWeight.Bold, fontSize = 42.sp)
+                            Text(cardinalDirection(displayHeading), color = c.accent, fontFamily = AeroMono, fontWeight = FontWeight.Bold, fontSize = 14.sp, letterSpacing = 2.sp)
+                        }
                     }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("${displayHeading.roundToInt()}°", color = c.ink, fontFamily = AeroDot, fontWeight = FontWeight.Bold, fontSize = 42.sp)
-                        Text(cardinalDirection(displayHeading), color = c.accent, fontFamily = AeroMono, fontWeight = FontWeight.Bold, fontSize = 14.sp, letterSpacing = 2.sp)
-                    }
-                }
-                Spacer(Modifier.height(14.dp))
-                AeroButton(
-                    text = if (targetBearing == null) "Lock Bearing" else "Unlock ($targetBearing°)",
-                    icon = if (targetBearing == null) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
-                    variant = AeroButtonVariant.SECONDARY,
-                    onClick = { targetBearing = if (targetBearing == null) displayHeading.roundToInt() else null },
-                )
-                bearingDelta?.let {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "Target delta: ${if (it > 0) "+${it.roundToInt()}° R" else "${it.roundToInt()}° L"}",
-                        color = c.muted, fontFamily = AeroMono, fontSize = 12.sp,
+                    Spacer(Modifier.height(14.dp))
+                    AeroButton(
+                        text = if (targetBearing == null) "Lock Bearing" else "Unlock ($targetBearing°)",
+                        icon = if (targetBearing == null) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
+                        variant = AeroButtonVariant.SECONDARY,
+                        onClick = { targetBearing = if (targetBearing == null) displayHeading.roundToInt() else null },
                     )
+                    bearingDelta?.let {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Target delta: ${if (it > 0) "+${it.roundToInt()}° R" else "${it.roundToInt()}° L"}",
+                            color = c.muted, fontFamily = AeroMono, fontSize = 12.sp,
+                        )
+                    }
                 }
             }
-        }
 
-        if (heading == null) {
-            AeroCard {
-                Text("Waiting for magnetometer / rotation vector sensor. Use manual protractor preview below if your device lacks one.", color = c.muted, fontFamily = AeroSans, fontSize = 12.5.sp)
-                Spacer(Modifier.height(8.dp))
-                Slider(value = manualAngle, onValueChange = { manualAngle = it }, valueRange = 0f..359f, colors = SliderDefaults.colors(thumbColor = c.accent, activeTrackColor = c.accent))
+            if (heading == null) {
+                AeroCard {
+                    Text("Waiting for magnetometer / rotation vector sensor. Use manual protractor preview below if your device lacks one.", color = c.muted, fontFamily = AeroSans, fontSize = 12.5.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Slider(value = manualAngle, onValueChange = { manualAngle = it }, valueRange = 0f..359f, colors = SliderDefaults.colors(thumbColor = c.accent, activeTrackColor = c.accent))
+                }
+            }
+        } else {
+            if (!hasMagSensor) {
+                AeroEmptyState(
+                    icon = Icons.Outlined.ScreenRotation,
+                    title = "Magnetometer unavailable",
+                    message = "This device does not expose a magnetic field sensor required for compass calibration.",
+                )
+            } else {
+                AeroCard {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(180.dp)) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val r = size.minDimension / 2f - 10.dp.toPx()
+                                val center = Offset(size.width / 2f, size.height / 2f)
+                                drawCircle(color = c.surface2, radius = r, center = center)
+                                drawCircle(color = c.divider, radius = r, center = center, style = Stroke(width = 2.dp.toPx()))
+                                val rad = Math.toRadians(((heading ?: 0f) - 90f).toDouble())
+                                val tip = Offset(
+                                    center.x + (r - 12.dp.toPx()) * cos(rad).toFloat(),
+                                    center.y + (r - 12.dp.toPx()) * sin(rad).toFloat(),
+                                )
+                                drawLine(color = c.accent, start = center, end = tip, strokeWidth = 4.dp.toPx())
+                                drawCircle(color = c.ink, radius = 6.dp.toPx(), center = center)
+                            }
+                            Text(
+                                text = heading?.let { cardinalDirection(it) } ?: "—",
+                                color = c.ink,
+                                fontFamily = AeroDot,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 26.sp,
+                                modifier = Modifier.padding(top = 62.dp),
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            ImageMetricTile("Heading", heading?.let { "%.1f°".format(it) } ?: "—", modifier = Modifier.weight(1f))
+                            ImageMetricTile("Field Strength", fieldStrengthUt?.let { "%.1f µT".format(it) } ?: "—", modifier = Modifier.weight(1f))
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        ImageMetricTile(
+                            label = "Calibration Accuracy",
+                            value = accLabel,
+                            valueColor = if (accuracy == SensorManager.SENSOR_STATUS_ACCURACY_HIGH) c.ink else c.accent,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = accHint,
+                            color = c.muted,
+                            fontFamily = AeroSans,
+                            fontSize = 12.5.sp,
+                        )
+                    }
+                }
+                ToolInfoBanner(
+                    text = "Calibration steps: (1) Step away from laptops, speakers, or magnetic phone cases. (2) Hold your phone flat and tilt smoothly in a wide figure-8 motion 3–4 times. (3) Typical Earth magnetic field strength is ~25–65 µT; significantly higher values indicate interference.",
+                    icon = Icons.Outlined.ScreenRotation,
+                )
             }
         }
     }

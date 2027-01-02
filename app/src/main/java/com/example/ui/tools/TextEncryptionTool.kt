@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -35,20 +36,26 @@ import com.example.ui.components.*
 import com.example.ui.theme.AeroMono
 import com.example.ui.theme.AeroSans
 import com.example.ui.theme.AeroTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun TextEncryptionTool(vm: AeroViewModel) {
     val c = AeroTheme.colors
     val tool = remember { ToolRegistry.toolById("text_encryption")!! }
     val favs by vm.favoriteIds.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
 
     var input by remember { mutableStateOf("") }
-    var algorithm by remember { mutableStateOf(EncryptionAlgorithm.AES_128) }
+    var algorithm by remember { mutableStateOf(EncryptionAlgorithm.AES_256) }
     var algorithmExpanded by remember { mutableStateOf(false) }
     var secretKey by remember { mutableStateOf("") }
     var showKey by remember { mutableStateOf(false) }
     var output by remember { mutableStateOf("") }
     var outputLabel by remember { mutableStateOf("Result") }
+    var isLegacyResult by remember { mutableStateOf(false) }
+    var isBusy by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     StandardToolScreen {
@@ -120,7 +127,7 @@ fun TextEncryptionTool(vm: AeroViewModel) {
                         .clip(RoundedCornerShape(12.dp))
                         .background(c.bg)
                         .border(1.dp, c.divider, RoundedCornerShape(12.dp))
-                        .clickable { algorithmExpanded = true }
+                        .clickable(enabled = !isBusy) { algorithmExpanded = true }
                         .padding(horizontal = 14.dp, vertical = 12.dp)
                         .testTag("encryption_algorithm_dropdown"),
                 ) {
@@ -165,7 +172,7 @@ fun TextEncryptionTool(vm: AeroViewModel) {
             if (algorithm.requiresKey) {
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    text = "SECRET KEY",
+                    text = "SECRET PASSPHRASE",
                     color = c.muted,
                     fontFamily = AeroMono,
                     fontSize = 10.5.sp,
@@ -180,7 +187,7 @@ fun TextEncryptionTool(vm: AeroViewModel) {
                     },
                     placeholder = {
                         Text(
-                            text = "Enter secret key…",
+                            text = "Enter passphrase…",
                             color = c.muted,
                             fontFamily = AeroSans,
                             fontSize = 13.5.sp,
@@ -192,7 +199,7 @@ fun TextEncryptionTool(vm: AeroViewModel) {
                         IconButton(onClick = { showKey = !showKey }) {
                             Icon(
                                 imageVector = if (showKey) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                contentDescription = if (showKey) "Hide secret key" else "Show secret key",
+                                contentDescription = if (showKey) "Hide secret passphrase" else "Show secret passphrase",
                                 tint = c.muted,
                                 modifier = Modifier.size(18.dp),
                             )
@@ -213,7 +220,7 @@ fun TextEncryptionTool(vm: AeroViewModel) {
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Key will be padded/truncated to ${algorithm.keyLengthBytes} characters",
+                    text = "Derived with PBKDF2-HMAC-SHA256 (${"%,d".format(TextToolsLogic.PBKDF2_ITERATIONS)} iterations) and a random 16-byte salt.",
                     color = c.muted,
                     fontFamily = AeroSans,
                     fontSize = 12.sp,
@@ -226,52 +233,101 @@ fun TextEncryptionTool(vm: AeroViewModel) {
             modifier = Modifier.fillMaxWidth(),
         ) {
             AeroButton(
-                text = if (algorithm == EncryptionAlgorithm.SHA_256) "Hash" else "Encrypt",
+                text = if (isBusy) "Working…" else if (algorithm == EncryptionAlgorithm.SHA_256) "Hash" else "Encrypt",
                 icon = Icons.Outlined.Lock,
                 variant = AeroButtonVariant.ACCENT,
+                enabled = !isBusy,
                 onClick = {
-                    TextToolsLogic.encryptOrHashText(input, algorithm, secretKey)
-                        .onSuccess {
-                            output = it
-                            outputLabel = when (algorithm) {
-                                EncryptionAlgorithm.SHA_256 -> "SHA-256 Hash"
-                                EncryptionAlgorithm.BASE64 -> "Encoded Output"
-                                else -> "Encrypted Output"
+                    if (isBusy) return@AeroButton
+                    val curInput = input
+                    val curAlg = algorithm
+                    val curKey = secretKey
+                    scope.launch {
+                        isBusy = true
+                        val result = withContext(Dispatchers.Default) {
+                            TextToolsLogic.encryptOrHashText(curInput, curAlg, curKey)
+                        }
+                        isBusy = false
+                        result
+                            .onSuccess {
+                                output = it
+                                isLegacyResult = false
+                                outputLabel = when (curAlg) {
+                                    EncryptionAlgorithm.SHA_256 -> "SHA-256 Hash"
+                                    EncryptionAlgorithm.BASE64 -> "Encoded Output"
+                                    else -> "Encrypted Output (v2 AES-GCM)"
+                                }
+                                errorMsg = null
+                                vm.haptic(12L)
                             }
-                            errorMsg = null
-                            vm.haptic(12L)
-                        }
-                        .onFailure {
-                            errorMsg = it.message ?: "Encryption failed."
-                            vm.showToast(errorMsg!!, ToastTone.ERROR)
-                        }
+                            .onFailure {
+                                errorMsg = it.message ?: "Encryption failed."
+                                vm.showToast(errorMsg!!, ToastTone.ERROR)
+                            }
+                    }
                 },
                 modifier = Modifier
                     .weight(1f)
                     .testTag("encryption_encrypt_button"),
             )
             AeroButton(
-                text = "Decrypt",
+                text = if (isBusy) "Working…" else "Decrypt",
                 icon = Icons.Outlined.LockOpen,
                 variant = AeroButtonVariant.SECONDARY,
-                enabled = algorithm.supportsDecrypt,
+                enabled = algorithm.supportsDecrypt && !isBusy,
                 onClick = {
-                    TextToolsLogic.decryptText(input, algorithm, secretKey)
-                        .onSuccess {
-                            output = it
-                            outputLabel = if (algorithm == EncryptionAlgorithm.BASE64) "Decoded Output" else "Decrypted Output"
-                            errorMsg = null
-                            vm.haptic(12L)
+                    if (isBusy) return@AeroButton
+                    val curInput = input
+                    val curAlg = algorithm
+                    val curKey = secretKey
+                    scope.launch {
+                        isBusy = true
+                        val result = withContext(Dispatchers.Default) {
+                            TextToolsLogic.decryptTextDetailed(curInput, curAlg, curKey)
                         }
-                        .onFailure {
-                            errorMsg = it.message ?: "Decryption failed. Check key and ciphertext."
-                            vm.showToast(errorMsg!!, ToastTone.ERROR)
-                        }
+                        isBusy = false
+                        result
+                            .onSuccess { dec ->
+                                output = dec.text
+                                isLegacyResult = dec.isLegacy
+                                outputLabel = when {
+                                    curAlg == EncryptionAlgorithm.BASE64 -> "Decoded Output"
+                                    dec.isLegacy -> "Decrypted Output · Legacy"
+                                    else -> "Decrypted Output"
+                                }
+                                errorMsg = null
+                                vm.haptic(12L)
+                            }
+                            .onFailure {
+                                errorMsg = it.message ?: "Decryption failed. Check passphrase and ciphertext."
+                                vm.showToast(errorMsg!!, ToastTone.ERROR)
+                            }
+                    }
                 },
                 modifier = Modifier
                     .weight(1f)
                     .testTag("encryption_decrypt_button"),
             )
+        }
+
+        if (isBusy && algorithm.requiresKey) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(horizontal = 4.dp),
+            ) {
+                CircularProgressIndicator(
+                    color = c.accent,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = "Running PBKDF2-HMAC-SHA256 key derivation…",
+                    color = c.muted,
+                    fontFamily = AeroSans,
+                    fontSize = 12.sp,
+                )
+            }
         }
 
         if (!errorMsg.isNullOrBlank()) {
@@ -303,6 +359,34 @@ fun TextEncryptionTool(vm: AeroViewModel) {
         if (output.isNotEmpty()) {
             AeroCard {
                 AeroSectionHeader(outputLabel)
+                if (isLegacyResult) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(c.accent.copy(alpha = 0.1f))
+                            .border(1.dp, c.accent.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                            .testTag("encryption_legacy_badge"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.WarningAmber,
+                            contentDescription = "Legacy encryption format",
+                            tint = c.accent,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = "Legacy AES-CBC format detected (unauthenticated, zero-padded key). Re-encrypt this text to upgrade it to v2 AES-GCM.",
+                            color = c.ink,
+                            fontFamily = AeroSans,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                        )
+                    }
+                }
                 Spacer(Modifier.height(10.dp))
                 Box(
                     modifier = Modifier
@@ -345,7 +429,10 @@ fun TextEncryptionTool(vm: AeroViewModel) {
                         text = "Clear",
                         variant = AeroButtonVariant.GHOST,
                         compact = true,
-                        onClick = { output = "" },
+                        onClick = {
+                            output = ""
+                            isLegacyResult = false
+                        },
                         modifier = Modifier.testTag("encryption_clear_output"),
                     )
                 }
@@ -355,7 +442,9 @@ fun TextEncryptionTool(vm: AeroViewModel) {
         AeroCard {
             AeroSectionHeader("Algorithm Info", leadingIcon = Icons.Outlined.Info)
             Spacer(Modifier.height(10.dp))
-            AlgorithmBullet("AES-128 / AES-256: Symmetric encryption using your secret key and a random 16-byte IV per message.")
+            AlgorithmBullet("AES-256 / AES-128 (v2): Authenticated AES-GCM encryption with a random 12-byte IV, 128-bit tag, and PBKDF2-HMAC-SHA256 (600,000 iterations, random 16-byte salt).")
+            Spacer(Modifier.height(6.dp))
+            AlgorithmBullet("Legacy AES-CBC: Older unprefixed ciphertexts can still be decrypted for compatibility and are labelled as legacy.")
             Spacer(Modifier.height(6.dp))
             AlgorithmBullet("Base64: Reversible text encoding for safe transport, not true encryption.")
             Spacer(Modifier.height(6.dp))

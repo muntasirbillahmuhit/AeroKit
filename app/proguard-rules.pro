@@ -37,8 +37,7 @@
     public static boolean isLoggable(java.lang.String, int);
 }
 
-# Note: ML Kit Text Recognition (com.google.mlkit:text-recognition), CameraX, and
-# Jetpack Compose ship their own consumer ProGuard rules inside their AARs.
+# Note: CameraX and Jetpack Compose ship their own consumer ProGuard rules inside their AARs.
 
 # Optional third-party references
 -dontwarn com.google.zxing.**

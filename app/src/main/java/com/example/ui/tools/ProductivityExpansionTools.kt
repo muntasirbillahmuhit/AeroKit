@@ -240,15 +240,19 @@ fun DateDifferenceTool(vm: AeroViewModel) {
 }
 
 @Composable
-fun TextDiffCheckerTool(vm: AeroViewModel) {
+fun TextDiffCheckerTool(vm: AeroViewModel, initialTab: String? = null) {
     val tool = remember { ToolRegistry.toolById("text_diff_checker")!! }
     val favs by vm.favoriteIds.collectAsStateWithLifecycle()
     val c = AeroTheme.colors
 
+    var activeTab by remember(initialTab) { mutableIntStateOf(if (initialTab == "integrity") 1 else 0) }
     var left by remember { mutableStateOf("") }
     var right by remember { mutableStateOf("") }
     val summary = remember(left, right) {
         if (left.isEmpty() && right.isEmpty()) null else TextDiffLogic.diffLines(left, right)
+    }
+    val integrityReport = remember(left, right) {
+        if (left.isEmpty() && right.isEmpty()) null else com.example.data.logic.TextIntegrityLogic.compareTexts(left, right)
     }
 
     StandardToolScreen(horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
@@ -260,10 +264,35 @@ fun TextDiffCheckerTool(vm: AeroViewModel) {
             isFavorite = tool.id in favs,
         )
 
+        SegmentedOptionBar(
+            options = listOf("Line Diff", "Integrity Check"),
+            selectedIndex = activeTab,
+            onSelect = { activeTab = it },
+            modifier = Modifier.testTag("text_diff_mode_tabs"),
+        )
+
         AeroCard {
-            AeroTextField(left, { left = it }, label = "Original Text", singleLine = false, minLines = 3, mono = true)
+            AeroTextField(
+                value = left,
+                onValueChange = { left = it },
+                label = if (activeTab == 0) "Original Text" else "Text A",
+                placeholder = if (activeTab == 0) "Paste original text…" else "Paste original text…",
+                singleLine = false,
+                minLines = 3,
+                mono = true,
+                modifier = Modifier.testTag("text_integrity_a"),
+            )
             Spacer(Modifier.height(10.dp))
-            AeroTextField(right, { right = it }, label = "Modified Text", singleLine = false, minLines = 3, mono = true)
+            AeroTextField(
+                value = right,
+                onValueChange = { right = it },
+                label = if (activeTab == 0) "Modified Text" else "Text B",
+                placeholder = if (activeTab == 0) "Paste modified text…" else "Paste text to verify…",
+                singleLine = false,
+                minLines = 3,
+                mono = true,
+                modifier = Modifier.testTag("text_integrity_b"),
+            )
             Spacer(Modifier.height(10.dp))
             AeroButton(
                 text = "Clear Both",
@@ -274,7 +303,7 @@ fun TextDiffCheckerTool(vm: AeroViewModel) {
             )
         }
 
-        if (summary != null) {
+        if (activeTab == 0 && summary != null) {
             AeroCard {
                 AeroSectionHeader(
                     title = "Line Diff",
@@ -315,6 +344,33 @@ fun TextDiffCheckerTool(vm: AeroViewModel) {
                         )
                     }
                 }
+            }
+        } else if (activeTab == 1 && integrityReport != null) {
+            val tint = if (integrityReport.isMatch) c.ink else c.accent
+            AeroCard {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = if (integrityReport.isMatch) "EXACT MATCH" else "MISMATCH",
+                        color = tint,
+                        fontFamily = AeroMono,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        letterSpacing = 0.8.sp,
+                    )
+                    CopyButton(
+                        text = integrityReport.toReportText(),
+                        label = "Copy Report",
+                        onCopy = { vm.copyText(it, "Integrity report copied") },
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                ImageMetricTile("Text A SHA-256 (${integrityReport.charsA} chars)", integrityReport.hashA, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                ImageMetricTile("Text B SHA-256 (${integrityReport.charsB} chars)", integrityReport.hashB, modifier = Modifier.fillMaxWidth())
             }
         }
     }

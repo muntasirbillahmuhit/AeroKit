@@ -1,25 +1,13 @@
 package com.example.ui.tools
 
-import android.Manifest
-import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.camera.core.CameraSelector
-import androidx.camera.core.ImageCapture
-import androidx.camera.core.ImageCaptureException
-import androidx.camera.core.Preview
-import androidx.camera.lifecycle.ProcessCameraProvider
-import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.Slider
@@ -28,7 +16,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -36,9 +23,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.content.ContextCompat
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.AeroMimeTypes
 import com.example.data.ToastTone
@@ -51,14 +35,9 @@ import com.example.ui.components.*
 import com.example.ui.theme.AeroMono
 import com.example.ui.theme.AeroSans
 import com.example.ui.theme.AeroTheme
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.util.concurrent.Executors
 import kotlin.math.roundToLong
 
 @Composable
@@ -329,215 +308,6 @@ fun VideoThumbnailExtractorTool(vm: AeroViewModel) {
                         enabled = frameBitmap != null,
                         onClick = { saveLauncher.launch("aerokit_frame_${positionMs.roundToLong() / 1000L}s.png") },
                         modifier = Modifier.weight(1f).testTag("video_thumb_save_button"),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun OcrTextExtractorTool(vm: AeroViewModel) {
-    val tool = remember { ToolRegistry.toolById("ocr_text_extractor")!! }
-    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val scope = rememberCoroutineScope()
-    val c = AeroTheme.colors
-
-    val recognizer = remember { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
-    DisposableEffect(Unit) {
-        onDispose { runCatching { recognizer.close() } }
-    }
-
-    var hasCamPerm by remember {
-        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
-    }
-    var cameraActive by remember { mutableStateOf(false) }
-    var isProcessing by remember { mutableStateOf(false) }
-    var extractedText by remember { mutableStateOf("") }
-    var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
-
-    fun runOcr(bitmap: Bitmap) {
-        previewBitmap = bitmap
-        isProcessing = true
-        val image = InputImage.fromBitmap(bitmap, 0)
-        recognizer.process(image)
-            .addOnSuccessListener { result ->
-                extractedText = result.text.trim()
-                if (extractedText.isEmpty()) {
-                    vm.showToast("No readable Latin text found in image", ToastTone.DEFAULT)
-                } else {
-                    vm.haptic(14L)
-                }
-                isProcessing = false
-            }
-            .addOnFailureListener { err ->
-                vm.showToast(err.message ?: "OCR failed", ToastTone.ERROR)
-                isProcessing = false
-            }
-    }
-
-    val camPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        hasCamPerm = granted
-        if (granted) cameraActive = true else vm.showToast("Camera permission denied", ToastTone.ERROR)
-    }
-
-    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        uri ?: return@rememberLauncherForActivityResult
-        scope.launch {
-            val bmp = withContext(Dispatchers.IO) {
-                runCatching {
-                    val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
-                    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
-                }.getOrNull()
-            }
-            if (bmp != null) runOcr(bmp)
-            else vm.showToast("Could not decode image", ToastTone.ERROR)
-        }
-    }
-
-    StandardToolScreen(horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
-        StandardToolHeader(
-            title = tool.name,
-            subtitle = tool.shortSubtitle,
-            onBack = { vm.goBack() },
-            toolId = tool.id,
-            isFavorite = tool.id in favs,
-        )
-
-        ToolInfoBanner(
-            text = "Powered by bundled on-device Google ML Kit (Latin script). Images never leave your device.",
-            icon = Icons.Outlined.DocumentScanner,
-        )
-
-        AeroCard {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AeroButton(
-                    text = if (cameraActive) "Close Camera" else "Capture Photo",
-                    icon = if (cameraActive) Icons.Outlined.Close else Icons.Outlined.CameraAlt,
-                    variant = AeroButtonVariant.ACCENT,
-                    onClick = {
-                        if (cameraActive) cameraActive = false
-                        else if (hasCamPerm) cameraActive = true
-                        else camPermLauncher.launch(Manifest.permission.CAMERA)
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                AeroButton(
-                    text = "Import Image",
-                    icon = Icons.Outlined.AddPhotoAlternate,
-                    variant = AeroButtonVariant.SECONDARY,
-                    onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            if (cameraActive && hasCamPerm) {
-                val executor = remember { Executors.newSingleThreadExecutor() }
-                var captureRef by remember { mutableStateOf<ImageCapture?>(null) }
-                var providerRef by remember { mutableStateOf<ProcessCameraProvider?>(null) }
-                DisposableEffect(executor) {
-                    onDispose {
-                        runCatching { providerRef?.unbindAll() }
-                        executor.shutdown()
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(260.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .border(1.dp, c.divider, RoundedCornerShape(14.dp)),
-                ) {
-                    AndroidView(
-                        factory = { ctx ->
-                            val pv = PreviewView(ctx)
-                            val future = ProcessCameraProvider.getInstance(ctx)
-                            future.addListener({
-                                runCatching {
-                                    val provider = future.get()
-                                    providerRef = provider
-                                    val preview = Preview.Builder().build().also { it.surfaceProvider = pv.surfaceProvider }
-                                    val cap = ImageCapture.Builder().build()
-                                    captureRef = cap
-                                    provider.unbindAll()
-                                    provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, cap)
-                                }
-                            }, ContextCompat.getMainExecutor(ctx))
-                            pv
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                AeroButton(
-                    text = "Snap & Extract Text",
-                    variant = AeroButtonVariant.PRIMARY,
-                    enabled = captureRef != null,
-                    onClick = {
-                        val cap = captureRef ?: return@AeroButton
-                        val temp = File.createTempFile("aerokit_ocr_", ".jpg", context.cacheDir)
-                        cap.takePicture(
-                            ImageCapture.OutputFileOptions.Builder(temp).build(),
-                            executor,
-                            object : ImageCapture.OnImageSavedCallback {
-                                override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
-                                    val bmp = BitmapFactory.decodeFile(temp.absolutePath)
-                                    temp.delete()
-                                    ContextCompat.getMainExecutor(context).execute {
-                                        cameraActive = false
-                                        if (bmp != null) runOcr(bmp)
-                                    }
-                                }
-
-                                override fun onError(exception: ImageCaptureException) {
-                                    temp.delete()
-                                    ContextCompat.getMainExecutor(context).execute {
-                                        vm.showToast("Capture failed", ToastTone.ERROR)
-                                    }
-                                }
-                            },
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
-
-        val bmp = previewBitmap
-        if (bmp != null) {
-            ImagePreviewFrame(minHeight = 140.dp, maxHeight = 220.dp) {
-                Image(
-                    bitmap = bmp.asImageBitmap(),
-                    contentDescription = "OCR source preview",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                if (isProcessing) {
-                    ImageProcessingPill("Recognizing text…", modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp))
-                }
-            }
-        }
-
-        if (extractedText.isNotEmpty()) {
-            AeroCard {
-                AeroSectionHeader(
-                    title = "Extracted Text",
-                    count = "${extractedText.length} chars",
-                    trailing = {
-                        CopyButton(text = extractedText, label = "Copy", onCopy = { vm.copyText(it, "Extracted text copied") })
-                    },
-                )
-                Spacer(Modifier.height(8.dp))
-                SelectionContainer {
-                    Text(
-                        text = extractedText,
-                        color = c.ink,
-                        fontFamily = AeroMono,
-                        fontSize = 12.sp,
-                        lineHeight = 18.sp,
                     )
                 }
             }

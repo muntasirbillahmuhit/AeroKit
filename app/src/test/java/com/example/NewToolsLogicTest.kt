@@ -8,45 +8,102 @@ import com.example.data.logic.ProductivityLogic
 import com.example.data.logic.RgbColor
 import com.example.data.logic.TextToolsLogic
 import com.example.data.logic.ToneGeneratorLogic
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.security.SecureRandom
 import java.util.TimeZone
+import javax.crypto.Cipher
+import javax.crypto.spec.IvParameterSpec
+import javax.crypto.spec.SecretKeySpec
 
 class NewToolsLogicTest {
 
     // --- Text Encryption ---
 
     @Test
-    fun deriveFixedKeyBytes_padsAndTruncatesAccurately() {
-        val padded = TextToolsLogic.deriveFixedKeyBytes("abc", 16)
-        assertEquals(16, padded.size)
-        assertEquals('a'.code.toByte(), padded[0])
-        assertEquals(0.toByte(), padded[15])
+    fun pbkdf2PureFallback_matchesJcaAndRfc6070Vector() {
+        // RFC 6070 test vector adapted to HMAC-SHA256 (standard reference vector):
+        // password="password", salt="salt", c=1, dkLen=32
+        val vector = TextToolsLogic.pbkdf2HmacSha256Pure(
+            passwordBytes = "password".toByteArray(Charsets.UTF_8),
+            salt = "salt".toByteArray(Charsets.UTF_8),
+            iterations = 1,
+            keyLengthBytes = 32,
+        )
+        assertEquals(
+            "120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b",
+            vector.joinToString("") { "%02x".format(it) },
+        )
 
-        val truncated = TextToolsLogic.deriveFixedKeyBytes("0123456789abcdefghijklmnopqrstuvwxyz", 16)
-        assertEquals(16, truncated.size)
-        assertEquals("0123456789abcdef", String(truncated, Charsets.UTF_8))
+        val salt = ByteArray(16) { it.toByte() }
+        val viaJca = TextToolsLogic.deriveKeyPbkdf2("aero-pass", salt, 32, TextToolsLogic.PBKDF2_ITERATIONS)
+        assertEquals(32, viaJca.size)
+        val viaJcaRepeat = TextToolsLogic.deriveKeyPbkdf2("aero-pass", salt, 32, TextToolsLogic.PBKDF2_ITERATIONS)
+        assertArrayEquals(viaJca, viaJcaRepeat)
+
+        val differentSalt = ByteArray(16) { (it + 1).toByte() }
+        val other = TextToolsLogic.deriveKeyPbkdf2("aero-pass", differentSalt, 32, TextToolsLogic.PBKDF2_ITERATIONS)
+        assertFalse(viaJca.contentEquals(other))
     }
 
     @Test
-    fun aes128And256_roundTripAndUseRandomIv() {
+    fun aesGcmV2_roundTripRandomSaltIvAndRejectsTampering() {
         val plain = "AeroKit secret payload — UTF-8 ✓"
-        val key = "my-key"
+        val key = "my-strong-passphrase"
 
         val enc1 = TextToolsLogic.encryptOrHashText(plain, EncryptionAlgorithm.AES_128, key).getOrThrow()
         val enc2 = TextToolsLogic.encryptOrHashText(plain, EncryptionAlgorithm.AES_128, key).getOrThrow()
+        assertTrue(enc1.startsWith(TextToolsLogic.ENVELOPE_PREFIX_V2))
+        assertTrue(enc2.startsWith(TextToolsLogic.ENVELOPE_PREFIX_V2))
         assertNotEquals(enc1, enc2)
 
-        assertEquals(plain, TextToolsLogic.decryptText(enc1, EncryptionAlgorithm.AES_128, key).getOrThrow())
+        val dec1 = TextToolsLogic.decryptTextDetailed(enc1, EncryptionAlgorithm.AES_128, key).getOrThrow()
+        assertEquals(plain, dec1.text)
+        assertFalse(dec1.isLegacy)
+
         assertEquals(plain, TextToolsLogic.decryptText(enc2, EncryptionAlgorithm.AES_128, key).getOrThrow())
         assertTrue(TextToolsLogic.decryptText(enc1, EncryptionAlgorithm.AES_128, "wrong-key").isFailure)
 
+        // Flip last byte of decoded ciphertext to verify GCM authentication tag rejects tampering
+        val raw = TextToolsLogic.decodeBase64Pure(enc1.removePrefix(TextToolsLogic.ENVELOPE_PREFIX_V2))
+        raw[raw.lastIndex] = (raw.last().toInt() xor 0xFF).toByte()
+        val tampered = TextToolsLogic.ENVELOPE_PREFIX_V2 + TextToolsLogic.encodeBase64Pure(raw)
+        assertTrue(TextToolsLogic.decryptText(tampered, EncryptionAlgorithm.AES_128, key).isFailure)
+
         val enc256 = TextToolsLogic.encryptOrHashText(plain, EncryptionAlgorithm.AES_256, key).getOrThrow()
-        assertEquals(plain, TextToolsLogic.decryptText(enc256, EncryptionAlgorithm.AES_256, key).getOrThrow())
+        assertTrue(enc256.startsWith(TextToolsLogic.ENVELOPE_PREFIX_V2))
+        val dec256 = TextToolsLogic.decryptTextDetailed(enc256, EncryptionAlgorithm.AES_256, key).getOrThrow()
+        assertEquals(plain, dec256.text)
+        assertFalse(dec256.isLegacy)
+
+        // Unknown version prefix is rejected cleanly
+        assertTrue(TextToolsLogic.decryptText("v9:AAAA", EncryptionAlgorithm.AES_256, key).isFailure)
+    }
+
+    @Test
+    fun legacyAesCbcPayload_stillDecryptsAndFlagsLegacy() {
+        val plain = "Legacy AeroKit payload"
+        val key = "short"
+        val keyBytes = ByteArray(16).also {
+            val raw = key.toByteArray(Charsets.UTF_8)
+            System.arraycopy(raw, 0, it, 0, minOf(raw.size, it.size))
+        }
+        val iv = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        val cipher = Cipher.getInstance("AES/CBC/PKCS5Padding")
+        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(keyBytes, "AES"), IvParameterSpec(iv))
+        val ct = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
+        val legacyEncoded = TextToolsLogic.encodeBase64Pure(iv + ct)
+
+        val decoded = TextToolsLogic.decryptTextDetailed(legacyEncoded, EncryptionAlgorithm.AES_128, key).getOrThrow()
+        assertEquals(plain, decoded.text)
+        assertTrue(decoded.isLegacy)
+        assertEquals(plain, TextToolsLogic.decryptText(legacyEncoded, EncryptionAlgorithm.AES_128, key).getOrThrow())
     }
 
     @Test

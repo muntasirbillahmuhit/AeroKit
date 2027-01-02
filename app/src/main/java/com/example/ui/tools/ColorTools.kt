@@ -1,5 +1,7 @@
 package com.example.ui.tools
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color as AndroidColor
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -45,6 +47,7 @@ import androidx.core.graphics.toColorInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.ToastTone
 import com.example.data.ToolRegistry
+import com.example.data.logic.ColorExtractorLogic
 import com.example.state.AeroViewModel
 import com.example.ui.components.*
 import com.example.ui.theme.AeroDot
@@ -79,13 +82,14 @@ private fun rgbToHslString(r: Int, g: Int, b: Int): String {
 }
 
 @Composable
-fun ColorPickerTool(vm: AeroViewModel) {
+fun ColorPickerTool(vm: AeroViewModel, initialTab: String? = null) {
     val c = AeroTheme.colors
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val tool = remember { ToolRegistry.toolById("color_picker")!! }
     val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
+    var activeTab by remember(initialTab) { mutableIntStateOf(if (initialTab == "extract") 1 else 0) }
     var r by remember { mutableFloatStateOf(215f) }
     var g by remember { mutableFloatStateOf(25f) }
     var b by remember { mutableFloatStateOf(32f) }
@@ -93,6 +97,9 @@ fun ColorPickerTool(vm: AeroViewModel) {
     var isLoadingPhoto by remember { mutableStateOf(false) }
     var lastTapNorm by remember { mutableStateOf<Offset?>(null) }
     var swatches by remember { mutableStateOf(vm.storage.loadColorSwatches()) }
+    var paletteBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var extractedColors by remember { mutableStateOf<List<ColorExtractorLogic.ExtractedColor>>(emptyList()) }
+    var isExtracting by remember { mutableStateOf(false) }
 
     val rInt = r.roundToInt()
     val gInt = g.roundToInt()
@@ -119,6 +126,45 @@ fun ColorPickerTool(vm: AeroViewModel) {
     }
     val openPicker = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
+    val palettePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        scope.launch {
+            isExtracting = true
+            val res = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) error("Cannot decode image bounds")
+                    var sample = 1
+                    while (max(bounds.outWidth, bounds.outHeight) / sample > 1280) sample *= 2
+                    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                    val bmp = ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+                        ?: error("Cannot decode image")
+                    try {
+                        val smallW = 64
+                        val smallH = (64f * bmp.height.toFloat() / max(1f, bmp.width.toFloat())).roundToInt().coerceIn(16, 96)
+                        val small = Bitmap.createScaledBitmap(bmp, smallW, smallH, true)
+                        val px = IntArray(smallW * smallH)
+                        small.getPixels(px, 0, smallW, 0, 0, smallW, smallH)
+                        if (small !== bmp) small.recycle()
+                        bmp to ColorExtractorLogic.extractDominantColors(px, maxColors = 8)
+                    } catch (e: Exception) {
+                        bmp.recycle()
+                        throw e
+                    }
+                }.getOrNull()
+            }
+            if (res != null) {
+                paletteBitmap = res.first
+                extractedColors = res.second
+                vm.haptic(10L)
+            } else {
+                vm.showToast("Failed to extract colors from image", ToastTone.ERROR)
+            }
+            isExtracting = false
+        }
+    }
+
     StandardToolScreen(maxContentWidth = 600.dp) {
         StandardToolHeader(
             title = tool.name,
@@ -128,6 +174,88 @@ fun ColorPickerTool(vm: AeroViewModel) {
             isFavorite = tool.id in favs,
             bottomSpacing = 0.dp,
         )
+
+        SegmentedOptionBar(
+            options = listOf("Pick & Blend", "Extract Palette"),
+            selectedIndex = activeTab,
+            onSelect = { activeTab = it },
+            modifier = Modifier.testTag("color_picker_mode_tabs"),
+        )
+
+        if (activeTab == 1) {
+            val bmp = paletteBitmap
+            if (bmp == null) {
+                ImageUploadArea(
+                    title = "Select an image to extract colors",
+                    subtitle = "Finds dominant palette colors with HEX, RGB & HSL values",
+                    isLoading = isExtracting,
+                    icon = Icons.Outlined.ColorLens,
+                    testTag = "color_extractor_picker",
+                    onClick = { palettePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                )
+            } else {
+                ImageSettingsCard {
+                    ImagePreviewFrame(minHeight = 180.dp, maxHeight = 260.dp) {
+                        Image(
+                            bitmap = bmp.asImageBitmap(),
+                            contentDescription = "Source palette image",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    AeroButton(
+                        text = "Choose Another Image",
+                        variant = AeroButtonVariant.SECONDARY,
+                        compact = true,
+                        onClick = { palettePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                if (extractedColors.isNotEmpty()) {
+                    AeroCard {
+                        AeroSectionHeader(title = "Dominant Palette", count = "${extractedColors.size}")
+                        Spacer(Modifier.height(10.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            extractedColors.forEach { col ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(c.surface2)
+                                        .clickable {
+                                            r = col.r.toFloat()
+                                            g = col.g.toFloat()
+                                            b = col.b.toFloat()
+                                            activeTab = 0
+                                            vm.haptic(8L)
+                                        }
+                                        .padding(10.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(Color(col.r, col.g, col.b))
+                                            .border(1.dp, c.divider, RoundedCornerShape(10.dp)),
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("${col.hex}  ·  %.1f%%".format(col.sharePercent), color = c.ink, fontFamily = AeroMono, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        Text("RGB(${col.r}, ${col.g}, ${col.b})", color = c.muted, fontFamily = AeroMono, fontSize = 10.5.sp)
+                                        Text("HSL(${col.hsl})", color = c.muted, fontFamily = AeroMono, fontSize = 10.5.sp)
+                                    }
+                                    CopyButton(text = col.hex, label = "HEX", onCopy = { vm.copyText(it, "Copied ${col.hex}") })
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            return@StandardToolScreen
+        }
 
         ImageSettingsCard(contentPadding = PaddingValues(12.dp)) {
             Box(

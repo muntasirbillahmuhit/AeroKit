@@ -1,9 +1,15 @@
 package com.example.data.logic
 
 import java.security.MessageDigest
+import java.security.NoSuchAlgorithmException
 import java.security.SecureRandom
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
+import javax.crypto.Mac
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.IvParameterSpec
+import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 import kotlin.math.ceil
 
@@ -16,11 +22,9 @@ data class WordStats(
     val readTimeLabel: String,
 )
 
-data class RepeatResult(
+data class DecryptionResult(
     val text: String,
-    val requestedCount: Int,
-    val actualCount: Int,
-    val wasTruncated: Boolean,
+    val isLegacy: Boolean,
 )
 
 enum class EncryptionAlgorithm(
@@ -120,53 +124,87 @@ object TextToolsLogic {
         return lines.joinToString("\n")
     }
 
-    const val MIN_REPEAT_COUNT = 1
-    const val MAX_REPEAT_COUNT = 1000
-    const val MAX_REPEAT_OUTPUT_CHARS = 100_000
+    private val cryptoRng = SecureRandom()
 
-    fun repeatText(
-        input: String,
-        requestedCount: Int,
-        separateWithNewLine: Boolean,
-        maxOutputChars: Int = MAX_REPEAT_OUTPUT_CHARS,
-    ): RepeatResult {
-        val safeCount = requestedCount.coerceIn(MIN_REPEAT_COUNT, MAX_REPEAT_COUNT)
-        if (input.isEmpty()) {
-            return RepeatResult("", safeCount, 0, false)
+    const val ENVELOPE_PREFIX_V2 = "v2:"
+    const val PBKDF2_ITERATIONS = 600_000
+    const val PBKDF2_SALT_BYTES = 16
+    const val AES_GCM_IV_BYTES = 12
+    const val AES_GCM_TAG_BITS = 128
+    private const val AES_GCM_TAG_BYTES = AES_GCM_TAG_BITS / 8
+    private const val AES_GCM_TRANSFORMATION = "AES/GCM/NoPadding"
+
+    private const val LEGACY_AES_IV_BYTES = 16
+    private const val LEGACY_AES_TRANSFORMATION = "AES/CBC/PKCS5Padding"
+
+    /**
+     * Derives a key using PBKDF2-HMAC-SHA256 with a random salt and at least
+     * [PBKDF2_ITERATIONS] iterations. Uses JCA [SecretKeyFactory] when available
+     * (API 26+ and JVM) and falls back to an RFC 2898 HMAC-SHA256 implementation
+     * on API 24–25 where `PBKDF2WithHmacSHA256` is not registered.
+     */
+    fun deriveKeyPbkdf2(
+        secretKey: String,
+        salt: ByteArray,
+        keyLengthBytes: Int,
+        iterations: Int = PBKDF2_ITERATIONS,
+    ): ByteArray {
+        require(secretKey.isNotEmpty()) { "Passphrase cannot be empty." }
+        require(salt.size >= PBKDF2_SALT_BYTES) { "Salt must be at least $PBKDF2_SALT_BYTES bytes." }
+        require(iterations >= PBKDF2_ITERATIONS) {
+            "PBKDF2 iterations must be at least $PBKDF2_ITERATIONS."
         }
-        val separator = if (separateWithNewLine) "\n" else " "
-        val sb = StringBuilder()
-        var actual = 0
-        var truncated = false
-        for (i in 0 until safeCount) {
-            val needed = input.length + if (i > 0) separator.length else 0
-            if (actual > 0 && sb.length + needed > maxOutputChars) {
-                truncated = true
-                break
+        val chars = secretKey.toCharArray()
+        return try {
+            val spec = PBEKeySpec(chars, salt, iterations, keyLengthBytes * 8)
+            try {
+                SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+            } finally {
+                spec.clearPassword()
             }
-            if (i > 0) sb.append(separator)
-            if (input.length > maxOutputChars && actual == 0) {
-                sb.append(input.substring(0, maxOutputChars))
-                actual = 1
-                truncated = true
-                break
-            }
-            sb.append(input)
-            actual++
+        } catch (_: NoSuchAlgorithmException) {
+            pbkdf2HmacSha256Pure(secretKey.toByteArray(Charsets.UTF_8), salt, iterations, keyLengthBytes)
+        } finally {
+            chars.fill('\u0000')
         }
-        return RepeatResult(
-            text = sb.toString(),
-            requestedCount = safeCount,
-            actualCount = actual,
-            wasTruncated = truncated,
-        )
     }
 
-    private val cryptoRng = SecureRandom()
-    private const val AES_IV_BYTES = 16
-    private const val AES_TRANSFORMATION = "AES/CBC/PKCS5Padding"
+    internal fun pbkdf2HmacSha256Pure(
+        passwordBytes: ByteArray,
+        salt: ByteArray,
+        iterations: Int,
+        keyLengthBytes: Int,
+    ): ByteArray {
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(passwordBytes, "HmacSHA256"))
+        val hashLen = mac.macLength
+        val blocks = (keyLengthBytes + hashLen - 1) / hashLen
+        val out = ByteArray(keyLengthBytes)
+        var outPos = 0
+        for (block in 1..blocks) {
+            val blockIndex = byteArrayOf(
+                ((block ushr 24) and 0xFF).toByte(),
+                ((block ushr 16) and 0xFF).toByte(),
+                ((block ushr 8) and 0xFF).toByte(),
+                (block and 0xFF).toByte(),
+            )
+            mac.update(salt)
+            var u = mac.doFinal(blockIndex)
+            val t = u.copyOf()
+            for (iter in 2..iterations) {
+                u = mac.doFinal(u)
+                for (j in t.indices) {
+                    t[j] = (t[j].toInt() xor u[j].toInt()).toByte()
+                }
+            }
+            val copyLen = minOf(hashLen, keyLengthBytes - outPos)
+            System.arraycopy(t, 0, out, outPos, copyLen)
+            outPos += copyLen
+        }
+        return out
+    }
 
-    fun deriveFixedKeyBytes(secretKey: String, lengthBytes: Int): ByteArray {
+    private fun deriveLegacyFixedKeyBytes(secretKey: String, lengthBytes: Int): ByteArray {
         val raw = secretKey.toByteArray(Charsets.UTF_8)
         val out = ByteArray(lengthBytes)
         val copyLen = minOf(raw.size, lengthBytes)
@@ -184,16 +222,26 @@ object TextToolsLogic {
             val bytes = input.toByteArray(Charsets.UTF_8)
             when (algorithm) {
                 EncryptionAlgorithm.AES_128, EncryptionAlgorithm.AES_256 -> {
-                    require(secretKey.isNotEmpty()) { "Enter a secret key for ${algorithm.label}." }
-                    val keyBytes = deriveFixedKeyBytes(secretKey, algorithm.keyLengthBytes)
-                    val iv = ByteArray(AES_IV_BYTES).also { cryptoRng.nextBytes(it) }
-                    val cipher = Cipher.getInstance(AES_TRANSFORMATION)
-                    cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(keyBytes, "AES"), IvParameterSpec(iv))
-                    val encrypted = cipher.doFinal(bytes)
-                    val combined = ByteArray(iv.size + encrypted.size)
-                    System.arraycopy(iv, 0, combined, 0, iv.size)
-                    System.arraycopy(encrypted, 0, combined, iv.size, encrypted.size)
-                    encodeBase64Pure(combined)
+                    require(secretKey.isNotEmpty()) { "Enter a secret passphrase for ${algorithm.label}." }
+                    val salt = ByteArray(PBKDF2_SALT_BYTES).also { cryptoRng.nextBytes(it) }
+                    val iv = ByteArray(AES_GCM_IV_BYTES).also { cryptoRng.nextBytes(it) }
+                    val keyBytes = deriveKeyPbkdf2(secretKey, salt, algorithm.keyLengthBytes, PBKDF2_ITERATIONS)
+                    try {
+                        val cipher = Cipher.getInstance(AES_GCM_TRANSFORMATION)
+                        cipher.init(
+                            Cipher.ENCRYPT_MODE,
+                            SecretKeySpec(keyBytes, "AES"),
+                            GCMParameterSpec(AES_GCM_TAG_BITS, iv),
+                        )
+                        val encrypted = cipher.doFinal(bytes)
+                        val combined = ByteArray(salt.size + iv.size + encrypted.size)
+                        System.arraycopy(salt, 0, combined, 0, salt.size)
+                        System.arraycopy(iv, 0, combined, salt.size, iv.size)
+                        System.arraycopy(encrypted, 0, combined, salt.size + iv.size, encrypted.size)
+                        ENVELOPE_PREFIX_V2 + encodeBase64Pure(combined)
+                    } finally {
+                        keyBytes.fill(0)
+                    }
                 }
                 EncryptionAlgorithm.BASE64 -> encodeBase64Pure(bytes)
                 EncryptionAlgorithm.SHA_256 -> {
@@ -208,26 +256,76 @@ object TextToolsLogic {
         input: String,
         algorithm: EncryptionAlgorithm,
         secretKey: String,
-    ): Result<String> {
+    ): Result<String> = decryptTextDetailed(input, algorithm, secretKey).map { it.text }
+
+    fun decryptTextDetailed(
+        input: String,
+        algorithm: EncryptionAlgorithm,
+        secretKey: String,
+    ): Result<DecryptionResult> {
         if (input.isEmpty()) return Result.failure(IllegalArgumentException("Enter text to decrypt."))
         return runCatching {
+            val trimmed = input.trim()
             when (algorithm) {
                 EncryptionAlgorithm.AES_128, EncryptionAlgorithm.AES_256 -> {
-                    require(secretKey.isNotEmpty()) { "Enter the secret key used to encrypt this text." }
-                    val combined = decodeBase64Pure(input.trim())
-                    require(combined.size > AES_IV_BYTES) {
-                        "Invalid ciphertext. Expected Base64 output with 16-byte IV."
+                    require(secretKey.isNotEmpty()) { "Enter the secret passphrase used to encrypt this text." }
+                    if (trimmed.startsWith(ENVELOPE_PREFIX_V2)) {
+                        val payloadB64 = trimmed.removePrefix(ENVELOPE_PREFIX_V2)
+                        val combined = decodeBase64Pure(payloadB64)
+                        val minLen = PBKDF2_SALT_BYTES + AES_GCM_IV_BYTES + AES_GCM_TAG_BYTES
+                        require(combined.size >= minLen) {
+                            "Invalid v2 ciphertext. Payload is truncated or corrupted."
+                        }
+                        val salt = combined.copyOfRange(0, PBKDF2_SALT_BYTES)
+                        val iv = combined.copyOfRange(PBKDF2_SALT_BYTES, PBKDF2_SALT_BYTES + AES_GCM_IV_BYTES)
+                        val encrypted = combined.copyOfRange(PBKDF2_SALT_BYTES + AES_GCM_IV_BYTES, combined.size)
+                        val keyBytes = deriveKeyPbkdf2(secretKey, salt, algorithm.keyLengthBytes, PBKDF2_ITERATIONS)
+                        try {
+                            val cipher = Cipher.getInstance(AES_GCM_TRANSFORMATION)
+                            cipher.init(
+                                Cipher.DECRYPT_MODE,
+                                SecretKeySpec(keyBytes, "AES"),
+                                GCMParameterSpec(AES_GCM_TAG_BITS, iv),
+                            )
+                            val plain = try {
+                                cipher.doFinal(encrypted)
+                            } catch (_: AEADBadTagException) {
+                                throw IllegalArgumentException(
+                                    "Decryption failed. Wrong passphrase, wrong AES mode, or tampered ciphertext."
+                                )
+                            }
+                            DecryptionResult(String(plain, Charsets.UTF_8), isLegacy = false)
+                        } finally {
+                            keyBytes.fill(0)
+                        }
+                    } else if (trimmed.contains(':')) {
+                        val prefix = trimmed.substringBefore(':')
+                        throw IllegalArgumentException("Unsupported ciphertext version prefix: '$prefix:'.")
+                    } else {
+                        // Legacy AES-CBC fallback (unprefixed Base64 with 16-byte IV and zero-padded/truncated key).
+                        val combined = decodeBase64Pure(trimmed)
+                        require(combined.size > LEGACY_AES_IV_BYTES) {
+                            "Invalid ciphertext. Expected v2 AES-GCM output or legacy Base64 AES-CBC payload."
+                        }
+                        val iv = combined.copyOfRange(0, LEGACY_AES_IV_BYTES)
+                        val encrypted = combined.copyOfRange(LEGACY_AES_IV_BYTES, combined.size)
+                        val keyBytes = deriveLegacyFixedKeyBytes(secretKey, algorithm.keyLengthBytes)
+                        try {
+                            val cipher = Cipher.getInstance(LEGACY_AES_TRANSFORMATION)
+                            cipher.init(
+                                Cipher.DECRYPT_MODE,
+                                SecretKeySpec(keyBytes, "AES"),
+                                IvParameterSpec(iv),
+                            )
+                            val plain = cipher.doFinal(encrypted)
+                            DecryptionResult(String(plain, Charsets.UTF_8), isLegacy = true)
+                        } finally {
+                            keyBytes.fill(0)
+                        }
                     }
-                    val iv = combined.copyOfRange(0, AES_IV_BYTES)
-                    val encrypted = combined.copyOfRange(AES_IV_BYTES, combined.size)
-                    val keyBytes = deriveFixedKeyBytes(secretKey, algorithm.keyLengthBytes)
-                    val cipher = Cipher.getInstance(AES_TRANSFORMATION)
-                    cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(keyBytes, "AES"), IvParameterSpec(iv))
-                    val plain = cipher.doFinal(encrypted)
-                    String(plain, Charsets.UTF_8)
                 }
                 EncryptionAlgorithm.BASE64 -> {
-                    String(decodeBase64Pure(input.trim()), Charsets.UTF_8)
+                    DecryptionResult(String(decodeBase64Pure(trimmed), Charsets.UTF_8), isLegacy = false)
                 }
                 EncryptionAlgorithm.SHA_256 -> {
                     throw IllegalArgumentException("SHA-256 is a one-way cryptographic hash and cannot be decrypted.")

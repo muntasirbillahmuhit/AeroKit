@@ -35,6 +35,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.AppTab
 import com.example.data.AppView
 import com.example.data.NavDirection
+import com.example.data.ToolRegistry
 import com.example.data.stateKey
 import com.example.state.AeroViewModel
 import com.example.ui.components.AeroEmptyState
@@ -165,7 +166,22 @@ private fun AeroApp(vm: AeroViewModel) {
 
 @Composable
 private fun ToolRouter(vm: AeroViewModel, toolId: String, initialTab: String?) {
-    when (toolId) {
+    val resolved = remember(toolId, initialTab) {
+        val pair = ToolRegistry.resolveToolTarget(toolId) ?: return@remember null
+        pair.first.id to (initialTab ?: pair.second)
+    }
+    if (resolved == null) {
+        AeroEmptyState(
+            icon = Icons.Outlined.Build,
+            title = "Tool unavailable",
+            message = "This utility has been removed or is not available.",
+            actionLabel = "Back to Home",
+            onAction = { vm.navigateTab(AppTab.HOME) },
+        )
+        return
+    }
+    val (activeToolId, activeTab) = resolved
+    when (activeToolId) {
         // Calculators
         "basic_calculator" -> BasicCalculatorTool(vm)
         "scientific_calculator" -> ScientificCalculatorTool(vm)
@@ -177,7 +193,7 @@ private fun ToolRouter(vm: AeroViewModel, toolId: String, initialTab: String?) {
 
         // Converters
         "length_converter", "weight_converter", "temperature_converter", "currency_converter" ->
-            ConverterTool(vm, toolId, initialTab)
+            ConverterTool(vm, activeToolId, activeTab)
 
         // Text
         "word_counter" -> WordCounterTool(vm)
@@ -185,22 +201,17 @@ private fun ToolRouter(vm: AeroViewModel, toolId: String, initialTab: String?) {
         "text_cleaner" -> TextCleanerTool(vm)
         "quick_notes" -> QuickNotesTool(vm)
         "text_to_speech" -> TextToSpeechTool(vm)
-        "text_repeater" -> TextRepeaterTool(vm)
         "text_encryption" -> TextEncryptionTool(vm)
         "translator" -> TranslatorTool(vm)
-        "text_integrity_checker" -> TextIntegrityCheckerTool(vm)
-        "text_diff_checker" -> TextDiffCheckerTool(vm)
-        "ocr_text_extractor" -> OcrTextExtractorTool(vm)
+        "text_diff_checker" -> TextDiffCheckerTool(vm, activeTab)
 
         // Image
         "image_compressor" -> ImageCompressorTool(vm)
         "image_resizer" -> ImageResizerTool(vm)
         "image_cropper" -> ImageCropperTool(vm)
-        "color_picker" -> ColorPickerTool(vm)
+        "color_picker" -> ColorPickerTool(vm, activeTab)
         "image_converter" -> ImageConverterTool(vm)
-        "metadata_cleaner" -> MetadataCleanerTool(vm)
-        "exif_viewer" -> ExifViewerTool(vm)
-        "image_color_extractor" -> ImageColorExtractorTool(vm)
+        "metadata_cleaner" -> MetadataCleanerTool(vm, activeTab)
         "image_blur" -> ImageBlurTool(vm)
         "contrast_checker" -> ContrastCheckerTool(vm)
 
@@ -213,7 +224,7 @@ private fun ToolRouter(vm: AeroViewModel, toolId: String, initialTab: String?) {
         "pdf_compressor" -> PdfCompressorTool(vm)
 
         // Network
-        "wifi_analyzer" -> WifiAnalyzerTool(vm)
+        "wifi_analyzer" -> WifiAnalyzerTool(vm, activeTab)
         "speed_test" -> SpeedTestTool(vm)
         "ping_test" -> PingTestTool(vm)
         "dns_lookup" -> DnsLookupTool(vm)
@@ -221,7 +232,6 @@ private fun ToolRouter(vm: AeroViewModel, toolId: String, initialTab: String?) {
         "network_report" -> NetworkReportTool(vm)
         "subnet_calculator" -> SubnetCalculatorTool(vm)
         "http_header_inspector" -> HttpHeaderInspectorTool(vm)
-        "connection_monitor" -> ConnectionMonitorTool(vm)
         "mac_address_lookup" -> MacAddressLookupTool(vm)
         "tls_checker" -> TlsCheckerTool(vm)
 
@@ -239,7 +249,7 @@ private fun ToolRouter(vm: AeroViewModel, toolId: String, initialTab: String?) {
         "video_thumbnail_extractor" -> VideoThumbnailExtractorTool(vm)
 
         // Sensors
-        "compass" -> CompassTool(vm)
+        "compass" -> CompassTool(vm, activeTab)
         "bubble_level" -> BubbleLevelTool(vm)
         "sound_meter" -> SoundMeterTool(vm)
         "light_meter" -> LightMeterTool(vm)
@@ -248,13 +258,11 @@ private fun ToolRouter(vm: AeroViewModel, toolId: String, initialTab: String?) {
         "flashlight" -> FlashlightTool(vm)
         "tone_generator" -> ToneGeneratorTool(vm)
         "step_tracker" -> StepTrackerTool(vm)
-        "proximity_tester" -> ProximityTesterTool(vm)
-        "compass_calibrator" -> CompassCalibratorTool(vm)
         "gps_satellite_monitor" -> GpsSatelliteMonitorTool(vm)
 
         // Developer
         "json_formatter" -> JsonFormatterTool(vm)
-        "qr_generator" -> QrGeneratorTool(vm)
+        "qr_generator" -> QrGeneratorTool(vm, activeTab)
         "qr_scanner" -> QrScannerTool(vm)
         "password_generator" -> PasswordGeneratorTool(vm)
         "uuid_generator" -> UuidGeneratorTool(vm)
@@ -262,17 +270,14 @@ private fun ToolRouter(vm: AeroViewModel, toolId: String, initialTab: String?) {
         "base64_encoder" -> Base64EncoderTool(vm)
         "haptic_tester" -> VibrationMeterTool(vm)
         "file_hash" -> FileHashTool(vm)
-        "qr_safety_checker" -> QrSafetyCheckerTool(vm)
         "totp_generator" -> TotpGeneratorTool(vm)
         "random_number_generator" -> RandomNumberGeneratorTool(vm)
-        "wifi_qr_generator" -> WifiQrGeneratorTool(vm)
 
         // System
         "device_info" -> DeviceInfoTool(vm)
         "battery_monitor" -> BatteryMonitorTool(vm)
         "storage_analyzer" -> StorageAnalyzerTool(vm)
-        "clear_cache" -> ClearCacheTool(vm)
-        "sensor_tester" -> SensorTesterTool(vm)
+        "sensor_tester" -> SensorTesterTool(vm, activeTab)
         "root_checker" -> RootCheckerTool(vm)
         "location_detector" -> LocationDetectorTool(vm)
         "apk_analyzer" -> ApkAnalyzerTool(vm)
@@ -282,12 +287,11 @@ private fun ToolRouter(vm: AeroViewModel, toolId: String, initialTab: String?) {
         "camera_tester" -> CameraTesterTool(vm)
         "multi_touch_tester" -> MultiTouchTesterTool(vm)
         "usb_otg_detector" -> UsbOtgDetectorTool(vm)
-        "secure_deletion_guide" -> SecureDeletionGuideTool(vm)
 
         else -> AeroEmptyState(
             icon = Icons.Outlined.Build,
             title = "Tool not found",
-            message = "Unknown utility ID: $toolId",
+            message = "Unknown utility ID: $activeToolId",
             actionLabel = "Back to Home",
             onAction = { vm.navigateTab(AppTab.HOME) },
         )

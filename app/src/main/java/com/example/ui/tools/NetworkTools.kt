@@ -2,10 +2,13 @@ package com.example.ui.tools
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,20 +42,63 @@ import com.example.ui.theme.AeroSans
 import com.example.ui.theme.AeroTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
+private data class NetworkSnapshot(
+    val connected: Boolean,
+    val transports: List<String>,
+    val validated: Boolean,
+    val metered: Boolean,
+    val hasInternet: Boolean,
+    val downstreamKbps: Int,
+    val upstreamKbps: Int,
+)
+
+private fun readNetworkSnapshot(cm: ConnectivityManager?): NetworkSnapshot {
+    if (cm == null) return NetworkSnapshot(false, emptyList(), false, false, false, 0, 0)
+    val network = cm.activeNetwork ?: return NetworkSnapshot(false, emptyList(), false, false, false, 0, 0)
+    val caps = cm.getNetworkCapabilities(network) ?: return NetworkSnapshot(false, emptyList(), false, false, false, 0, 0)
+    val transports = buildList {
+        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) add("Wi-Fi")
+        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) add("Cellular")
+        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) add("Ethernet")
+        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) add("VPN")
+        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH)) add("Bluetooth")
+    }
+    return NetworkSnapshot(
+        connected = true,
+        transports = transports,
+        validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+        metered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
+        hasInternet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+        downstreamKbps = caps.linkDownstreamBandwidthKbps,
+        upstreamKbps = caps.linkUpstreamBandwidthKbps,
+    )
+}
+
 @Composable
-fun WifiAnalyzerTool(vm: AeroViewModel) {
+fun WifiAnalyzerTool(vm: AeroViewModel, initialTab: String? = null) {
     val c = AeroTheme.colors
     val ctx = LocalContext.current
     val tool = remember { ToolRegistry.toolById("wifi_analyzer")!! }
     val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
+    var activeTab by remember(initialTab) { mutableIntStateOf(if (initialTab == "events") 1 else 0) }
+    val cm = remember(ctx) { ctx.getSystemService(ConnectivityManager::class.java) }
+    var snapshot by remember { mutableStateOf(readNetworkSnapshot(cm)) }
+    var events by remember { mutableStateOf<List<String>>(emptyList()) }
+    val timeFmt = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
+
+    fun pushEvent(msg: String) {
+        events = (listOf("${timeFmt.format(Date())} · $msg") + events).take(25)
+    }
+
     fun readNetworkInfo(): List<Pair<String, String>> {
-        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val net = cm.activeNetwork
-        val caps = cm.getNetworkCapabilities(net)
-        val lp = cm.getLinkProperties(net)
+        val net = cm?.activeNetwork
+        val caps = cm?.getNetworkCapabilities(net)
+        val lp = cm?.getLinkProperties(net)
         val wifiInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             caps?.transportInfo as? WifiInfo
         } else {
@@ -92,28 +139,158 @@ fun WifiAnalyzerTool(vm: AeroViewModel) {
 
     var rows by remember { mutableStateOf(readNetworkInfo()) }
 
+    DisposableEffect(cm) {
+        if (cm == null) return@DisposableEffect onDispose {}
+        val mainHandler = Handler(Looper.getMainLooper())
+        var disposed = false
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                mainHandler.post {
+                    if (disposed) return@post
+                    snapshot = readNetworkSnapshot(cm)
+                    rows = readNetworkInfo()
+                    pushEvent("Network available (${snapshot.transports.joinToString("/").ifBlank { "Other" }})")
+                }
+            }
+
+            override fun onLost(network: Network) {
+                mainHandler.post {
+                    if (disposed) return@post
+                    snapshot = readNetworkSnapshot(cm)
+                    rows = readNetworkInfo()
+                    pushEvent("Network lost")
+                }
+            }
+
+            override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+                mainHandler.post {
+                    if (disposed) return@post
+                    snapshot = readNetworkSnapshot(cm)
+                    rows = readNetworkInfo()
+                }
+            }
+        }
+        runCatching { cm.registerDefaultNetworkCallback(callback) }
+        onDispose {
+            disposed = true
+            mainHandler.removeCallbacksAndMessages(null)
+            runCatching { cm.unregisterNetworkCallback(callback) }
+        }
+    }
+
     StandardToolScreen(horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
         StandardToolHeader(
-            title = tool.name, subtitle = tool.shortSubtitle, onBack = { vm.goBack() },
+            title = tool.name,
+            subtitle = tool.shortSubtitle,
+            onBack = { vm.goBack() },
             toolId = tool.id,
             isFavorite = tool.id in favs,
         )
-        AeroCard(contentPadding = PaddingValues(0.dp)) {
-            rows.forEachIndexed { idx, (k, v) ->
-                Row(
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                ) {
-                    Text(k.uppercase(), color = c.muted, fontFamily = AeroMono, fontSize = 11.sp, modifier = Modifier.weight(0.45f))
-                    Text(v, color = c.ink, fontFamily = AeroMono, fontWeight = FontWeight.Medium, fontSize = 12.5.sp)
+
+        SegmentedOptionBar(
+            options = listOf("Overview", "Live Events"),
+            selectedIndex = activeTab,
+            onSelect = { activeTab = it },
+            modifier = Modifier.testTag("wifi_analyzer_mode_tabs"),
+        )
+
+        if (activeTab == 0) {
+            AeroCard(contentPadding = PaddingValues(0.dp)) {
+                rows.forEachIndexed { idx, (k, v) ->
+                    Row(
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    ) {
+                        Text(k.uppercase(), color = c.muted, fontFamily = AeroMono, fontSize = 11.sp, modifier = Modifier.weight(0.45f))
+                        Text(v, color = c.ink, fontFamily = AeroMono, fontWeight = FontWeight.Medium, fontSize = 12.5.sp)
+                    }
+                    if (idx < rows.lastIndex) HorizontalDivider(color = c.divider)
                 }
-                if (idx < rows.lastIndex) HorizontalDivider(color = c.divider)
             }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            AeroButton("Refresh", icon = Icons.Outlined.Refresh, variant = AeroButtonVariant.SECONDARY, onClick = { rows = readNetworkInfo() }, modifier = Modifier.weight(1f))
-            CopyButton(text = rows.joinToString("\n") { "${it.first}: ${it.second}" }, onCopy = { vm.copyText(it) }, label = "Copy Details", modifier = Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                AeroButton("Refresh", icon = Icons.Outlined.Refresh, variant = AeroButtonVariant.SECONDARY, onClick = {
+                    rows = readNetworkInfo()
+                    snapshot = readNetworkSnapshot(cm)
+                }, modifier = Modifier.weight(1f))
+                CopyButton(text = rows.joinToString("\n") { "${it.first}: ${it.second}" }, onCopy = { vm.copyText(it) }, label = "Copy Details", modifier = Modifier.weight(1f))
+            }
+        } else {
+            ToolInfoBanner(
+                text = "Respects Android privacy restrictions — monitors active transport types and capability flags without requesting location or reading private identifiers like SSID/BSSID.",
+                icon = Icons.Outlined.CellTower,
+            )
+
+            AeroCard {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    ImageMetricTile(
+                        label = "Status",
+                        value = if (snapshot.connected) "CONNECTED" else "OFFLINE",
+                        valueColor = if (snapshot.connected) c.ink else c.accent,
+                        modifier = Modifier.weight(1f),
+                    )
+                    ImageMetricTile(
+                        label = "Validated",
+                        value = if (snapshot.validated) "Yes" else "No",
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    ImageMetricTile(
+                        label = "Transport",
+                        value = snapshot.transports.joinToString(", ").ifBlank { "None" },
+                        modifier = Modifier.weight(1f),
+                    )
+                    ImageMetricTile(
+                        label = "Metered",
+                        value = if (snapshot.metered) "Yes" else "Unmetered",
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    ImageMetricTile("Est. Down", if (snapshot.downstreamKbps > 0) "${snapshot.downstreamKbps / 1000} Mbps" else "—", modifier = Modifier.weight(1f))
+                    ImageMetricTile("Est. Up", if (snapshot.upstreamKbps > 0) "${snapshot.upstreamKbps / 1000} Mbps" else "—", modifier = Modifier.weight(1f))
+                }
+            }
+
+            AeroCard {
+                AeroSectionHeader(
+                    title = "Live Connectivity Events",
+                    count = "${events.size}",
+                    trailing = if (events.isNotEmpty()) {
+                        {
+                            AeroButton("Clear", variant = AeroButtonVariant.GHOST, compact = true, onClick = { events = emptyList() })
+                        }
+                    } else null,
+                )
+                Spacer(Modifier.height(8.dp))
+                if (events.isEmpty()) {
+                    Text(
+                        text = "Monitoring network callbacks… Switch Wi-Fi, mobile data, or Airplane Mode to log transitions.",
+                        color = c.muted,
+                        fontFamily = AeroSans,
+                        fontSize = 12.5.sp,
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        events.forEach { ev ->
+                            Text(
+                                text = ev,
+                                color = c.ink,
+                                fontFamily = AeroMono,
+                                fontSize = 11.sp,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(c.surface2)
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

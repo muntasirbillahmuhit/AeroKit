@@ -93,101 +93,6 @@ private fun readExifFieldsFromFile(file: File): List<String> = runCatching {
     }
 }.getOrDefault(emptyList())
 
-@Composable
-fun ExifViewerTool(vm: AeroViewModel) {
-    val tool = remember { ToolRegistry.toolById("exif_viewer")!! }
-    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val c = AeroTheme.colors
-
-    var fileName by remember { mutableStateOf<String?>(null) }
-    var isLoading by remember { mutableStateOf(false) }
-    var exifFields by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
-
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        uri ?: return@rememberLauncherForActivityResult
-        scope.launch {
-            isLoading = true
-            val res = withContext(Dispatchers.IO) {
-                val name = resolveDisplayName(context, uri)
-                name to readExifFields(context, uri)
-            }
-            fileName = res.first
-            exifFields = res.second
-            isLoading = false
-        }
-    }
-
-    StandardToolScreen(horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
-        StandardToolHeader(
-            title = tool.name,
-            subtitle = tool.shortSubtitle,
-            onBack = { vm.goBack() },
-            toolId = tool.id,
-            isFavorite = tool.id in favs,
-        )
-
-        ToolInfoBanner(
-            text = "All image metadata is inspected locally on your device and never transmitted externally.",
-            icon = Icons.Outlined.PhotoCamera,
-        )
-
-        if (fileName == null) {
-            ImageUploadArea(
-                title = "Select an image to read EXIF",
-                subtitle = "Inspect camera model, exposure, ISO, date, orientation & GPS tags",
-                isLoading = isLoading,
-                icon = Icons.Outlined.PhotoCamera,
-                testTag = "exif_picker_area",
-                onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-            )
-        } else {
-            SelectedFileBar(
-                name = fileName!!,
-                meta = "${exifFields.size} metadata field(s) found",
-                icon = Icons.Outlined.PhotoCamera,
-                onReplace = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                onRemove = {
-                    fileName = null
-                    exifFields = emptyList()
-                },
-            )
-
-            AeroCard {
-                AeroSectionHeader(
-                    title = "EXIF Metadata",
-                    count = "${exifFields.size}",
-                    trailing = if (exifFields.isNotEmpty()) {
-                        {
-                            CopyButton(
-                                text = exifFields.joinToString("\n") { "${it.first}: ${it.second}" },
-                                label = "Copy",
-                                onCopy = { vm.copyText(it, "EXIF copied") },
-                            )
-                        }
-                    } else null,
-                )
-                Spacer(Modifier.height(10.dp))
-                if (exifFields.isEmpty()) {
-                    Text(
-                        text = "No readable EXIF metadata tags were found in this image.",
-                        color = c.muted,
-                        fontFamily = AeroSans,
-                        fontSize = 13.sp,
-                    )
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        exifFields.forEach { (k, v) ->
-                            ImageMetricTile(k, v, modifier = Modifier.fillMaxWidth())
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 private data class CleanedMetadataResult(
     val tempFile: File,
     val outputName: String,
@@ -198,13 +103,14 @@ private data class CleanedMetadataResult(
 )
 
 @Composable
-fun MetadataCleanerTool(vm: AeroViewModel) {
+fun MetadataCleanerTool(vm: AeroViewModel, initialTab: String? = null) {
     val tool = remember { ToolRegistry.toolById("metadata_cleaner")!! }
     val favs by vm.favoriteIds.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val c = AeroTheme.colors
 
+    var activeTab by remember(initialTab) { mutableIntStateOf(if (initialTab == "view") 1 else 0) }
     var sourceUri by remember { mutableStateOf<Uri?>(null) }
     var fileName by remember { mutableStateOf<String?>(null) }
     var foundTags by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
@@ -300,17 +206,28 @@ fun MetadataCleanerTool(vm: AeroViewModel) {
             isFavorite = tool.id in favs,
         )
 
+        SegmentedOptionBar(
+            options = listOf("Clean Metadata", "View EXIF"),
+            selectedIndex = activeTab,
+            onSelect = { activeTab = it },
+            modifier = Modifier.testTag("metadata_mode_tabs"),
+        )
+
         ToolInfoBanner(
-            text = "Creates a brand-new re-encoded JPEG copy with EXIF stripped while leaving your original untouched. Note: Android EXIF verification covers standard EXIF tags; non-standard vendor/XMP chunks may differ by decoder.",
-            icon = Icons.Outlined.CleaningServices,
+            text = if (activeTab == 0) {
+                "Creates a brand-new re-encoded JPEG copy with EXIF stripped while leaving your original untouched. Android EXIF verification covers standard EXIF tags; non-standard vendor/XMP chunks may differ by decoder."
+            } else {
+                "All image metadata is inspected locally on your device and never transmitted externally."
+            },
+            icon = if (activeTab == 0) Icons.Outlined.CleaningServices else Icons.Outlined.PhotoCamera,
         )
 
         if (fileName == null) {
             ImageUploadArea(
-                title = "Select an image to sanitize",
-                subtitle = "Strip camera, date & GPS EXIF metadata into a fresh copy",
+                title = if (activeTab == 0) "Select an image to inspect & sanitize" else "Select an image to read EXIF",
+                subtitle = "Inspect camera model, ISO, exposure, date & GPS tags or strip them into a clean copy",
                 isLoading = isProcessing,
-                icon = Icons.Outlined.CleaningServices,
+                icon = if (activeTab == 0) Icons.Outlined.CleaningServices else Icons.Outlined.PhotoCamera,
                 testTag = "metadata_cleaner_picker",
                 onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             )
@@ -318,7 +235,7 @@ fun MetadataCleanerTool(vm: AeroViewModel) {
             SelectedFileBar(
                 name = fileName!!,
                 meta = "${foundTags.count { it.first != "Pixel Dimensions" }} EXIF tag(s) detected",
-                icon = Icons.Outlined.CleaningServices,
+                icon = if (activeTab == 0) Icons.Outlined.CleaningServices else Icons.Outlined.PhotoCamera,
                 onReplace = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 onRemove = {
                     cleaned?.tempFile?.delete()
@@ -329,58 +246,91 @@ fun MetadataCleanerTool(vm: AeroViewModel) {
                 },
             )
 
-            AeroButton(
-                text = if (isProcessing) "Cleaning…" else "Create Clean Copy",
-                icon = Icons.Outlined.CleaningServices,
-                variant = AeroButtonVariant.ACCENT,
-                enabled = !isProcessing,
-                onClick = { cleanCopy() },
-                modifier = Modifier.fillMaxWidth().testTag("metadata_clean_button"),
-            )
-        }
-
-        val res = cleaned
-        if (res != null) {
-            AeroCard {
-                AeroSectionHeader(title = "Verification Report")
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    ImageMetricTile("Original", if (res.originalSize > 0) formatBytes(res.originalSize) else "—", modifier = Modifier.weight(1f))
-                    ImageMetricTile("Cleaned", formatBytes(res.cleanedSize), modifier = Modifier.weight(1f))
-                }
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = if (res.removedLabels.isEmpty()) {
-                        "No removable EXIF fields were present in the source image."
-                    } else {
-                        "Removed (${res.removedLabels.size}): ${res.removedLabels.joinToString(", ")}"
-                    },
-                    color = c.ink,
-                    fontFamily = AeroMono,
-                    fontSize = 11.sp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(c.surface2)
-                        .padding(10.dp),
-                )
-                if (res.remainingLabels.isNotEmpty()) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "Remaining tags after re-encode: ${res.remainingLabels.joinToString(", ")}",
-                        color = c.accent,
-                        fontFamily = AeroSans,
-                        fontSize = 12.sp,
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
+            if (activeTab == 0) {
                 AeroButton(
-                    text = "Save Clean Copy",
-                    icon = Icons.Outlined.Save,
-                    variant = AeroButtonVariant.PRIMARY,
-                    onClick = { saveLauncher.launch(res.outputName) },
-                    modifier = Modifier.fillMaxWidth().testTag("metadata_save_button"),
+                    text = if (isProcessing) "Cleaning…" else "Create Clean Copy",
+                    icon = Icons.Outlined.CleaningServices,
+                    variant = AeroButtonVariant.ACCENT,
+                    enabled = !isProcessing,
+                    onClick = { cleanCopy() },
+                    modifier = Modifier.fillMaxWidth().testTag("metadata_clean_button"),
                 )
+
+                val res = cleaned
+                if (res != null) {
+                    AeroCard {
+                        AeroSectionHeader(title = "Verification Report")
+                        Spacer(Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            ImageMetricTile("Original", if (res.originalSize > 0) formatBytes(res.originalSize) else "—", modifier = Modifier.weight(1f))
+                            ImageMetricTile("Cleaned", formatBytes(res.cleanedSize), modifier = Modifier.weight(1f))
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = if (res.removedLabels.isEmpty()) {
+                                "No removable EXIF fields were present in the source image."
+                            } else {
+                                "Removed (${res.removedLabels.size}): ${res.removedLabels.joinToString(", ")}"
+                            },
+                            color = c.ink,
+                            fontFamily = AeroMono,
+                            fontSize = 11.sp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(c.surface2)
+                                .padding(10.dp),
+                        )
+                        if (res.remainingLabels.isNotEmpty()) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = "Remaining tags after re-encode: ${res.remainingLabels.joinToString(", ")}",
+                                color = c.accent,
+                                fontFamily = AeroSans,
+                                fontSize = 12.sp,
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        AeroButton(
+                            text = "Save Clean Copy",
+                            icon = Icons.Outlined.Save,
+                            variant = AeroButtonVariant.PRIMARY,
+                            onClick = { saveLauncher.launch(res.outputName) },
+                            modifier = Modifier.fillMaxWidth().testTag("metadata_save_button"),
+                        )
+                    }
+                }
+            } else {
+                AeroCard {
+                    AeroSectionHeader(
+                        title = "EXIF Metadata",
+                        count = "${foundTags.size}",
+                        trailing = if (foundTags.isNotEmpty()) {
+                            {
+                                CopyButton(
+                                    text = foundTags.joinToString("\n") { "${it.first}: ${it.second}" },
+                                    label = "Copy",
+                                    onCopy = { vm.copyText(it, "EXIF copied") },
+                                )
+                            }
+                        } else null,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    if (foundTags.isEmpty()) {
+                        Text(
+                            text = "No readable EXIF metadata tags were found in this image.",
+                            color = c.muted,
+                            fontFamily = AeroSans,
+                            fontSize = 13.sp,
+                        )
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            foundTags.forEach { (k, v) ->
+                                ImageMetricTile(k, v, modifier = Modifier.fillMaxWidth())
+                            }
+                        }
+                    }
+                }
             }
         }
     }

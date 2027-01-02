@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.NewReleases
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -59,6 +60,7 @@ import com.example.ui.theme.AeroSans
 import com.example.ui.theme.AeroTheme
 
 private enum class AboutInfoDialog(val title: String) {
+    SECURE_DELETION("Secure Deletion Guide"),
     WHATS_NEW("What's New"),
     LICENSES("Open-source Licenses"),
     CREDITS("Third-party Credits"),
@@ -115,6 +117,12 @@ internal fun AboutAeroKitContent(vm: AeroViewModel) {
 
     val moreRows = remember {
         listOf(
+            AboutMoreRowData(
+                icon = Icons.Outlined.Security,
+                title = "Secure Deletion Guide",
+                testTag = "about_secure_deletion_row",
+                dialog = AboutInfoDialog.SECURE_DELETION,
+            ),
             AboutMoreRowData(
                 icon = Icons.Outlined.NewReleases,
                 title = "What's New",
@@ -464,13 +472,55 @@ private fun AboutDetailDialog(
                     .verticalScroll(rememberScrollState()),
             ) {
                 when (dialog) {
+                    AboutInfoDialog.SECURE_DELETION -> {
+                        Text(
+                            text = "Educational privacy guide. AeroKit does not perform fake 'file shredding' because user-space overwriting cannot guarantee erasure on flash storage.",
+                            color = c.accent,
+                            fontFamily = AeroSans,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 12.5.sp,
+                            lineHeight = 18.sp,
+                        )
+                        val sections = listOf(
+                            "Why Overwriting Fails on Flash Storage" to
+                                "Modern phones use UFS or eMMC flash memory with wear-leveling and copy-on-write controllers. When an app overwrites a file, the controller often writes new data to a different physical block, leaving old bytes until TRIM or garbage collection runs.",
+                            "Android File Deletion Reality" to
+                                "Deleting a file through Android's Storage Access Framework or file managers removes its directory entry and frees space for future use, but user-space apps cannot directly address or physically wipe raw flash blocks.",
+                            "What Actually Protects Deleted Data" to
+                                "1) File-Based Encryption (FBE) keeps stored blocks unreadable without the device hardware keys. 2) Factory Reset performs cryptographic erasure by destroying those keys. 3) Always check cloud Trash and backups separately.",
+                            "Recommended Safe Deletion Steps" to
+                                "Delete sensitive files normally, empty Trash / Recently Deleted in your gallery or cloud apps, and avoid storing secrets unencrypted. Before selling or recycling a device, perform a full Factory Reset.",
+                        )
+                        sections.forEachIndexed { idx, (heading, body) ->
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    text = heading,
+                                    color = c.ink,
+                                    fontFamily = AeroSans,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp,
+                                )
+                                Text(
+                                    text = body,
+                                    color = c.muted,
+                                    fontFamily = AeroSans,
+                                    fontSize = 12.5.sp,
+                                    lineHeight = 18.sp,
+                                )
+                            }
+                            if (idx < sections.lastIndex) {
+                                HorizontalDivider(color = c.divider)
+                            }
+                        }
+                    }
+
                     AboutInfoDialog.WHATS_NEW -> {
                         val notes = listOf(
+                            "Upgraded Text Encryption to PBKDF2-HMAC-SHA256 (600,000 iterations, random salt) with AES-GCM v2 and legacy AES-CBC decryption support.",
+                            "Consolidated overlapping utilities into a streamlined 88-tool catalog with automatic redirects for merged tools.",
+                            "Removed Clear Cache (including the Accessibility Service and Usage Access permission), Text Repeater, OCR Text Extractor (ML Kit), and moved the Secure Deletion Guide into About.",
                             "Redesigned About AeroKit screen with structured app info, developer details, and license views.",
                             "Modernized Home dashboard with recent searches, intelligent suggestions, and Explore Categories.",
-                            "Preserved the original AeroKit theme palette across light and dark modes.",
-                            "Unified global ToolCard design with smooth press-scale feedback.",
-                            "Improved Clear Cache eligibility filtering and single-pass execution.",
                         )
                         notes.forEach { note ->
                             Row(verticalAlignment = Alignment.Top) {

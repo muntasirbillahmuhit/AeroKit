@@ -7,13 +7,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BlurOn
-import androidx.compose.material.icons.outlined.ColorLens
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -21,8 +17,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -34,7 +28,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.AeroMimeTypes
 import com.example.data.ToastTone
 import com.example.data.ToolRegistry
-import com.example.data.logic.ColorExtractorLogic
 import com.example.data.logic.ImageBlurLogic
 import com.example.state.AeroViewModel
 import com.example.ui.components.*
@@ -44,122 +37,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
-
-@Composable
-fun ImageColorExtractorTool(vm: AeroViewModel) {
-    val tool = remember { ToolRegistry.toolById("image_color_extractor")!! }
-    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val c = AeroTheme.colors
-
-    var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var colors by remember { mutableStateOf<List<ColorExtractorLogic.ExtractedColor>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(false) }
-
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        uri ?: return@rememberLauncherForActivityResult
-        scope.launch {
-            isLoading = true
-            val res = withContext(Dispatchers.IO) {
-                runCatching {
-                    val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
-                    val bmp = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
-                        ?: error("Cannot decode image")
-                    val smallW = 64
-                    val smallH = (64f * bmp.height.toFloat() / bmp.width.toFloat()).roundToInt().coerceIn(16, 96)
-                    val small = Bitmap.createScaledBitmap(bmp, smallW, smallH, true)
-                    val px = IntArray(smallW * smallH)
-                    small.getPixels(px, 0, smallW, 0, 0, smallW, smallH)
-                    if (small !== bmp) small.recycle()
-                    bmp to ColorExtractorLogic.extractDominantColors(px, maxColors = 8)
-                }.getOrNull()
-            }
-            if (res != null) {
-                previewBitmap = res.first
-                colors = res.second
-                vm.haptic(10L)
-            } else {
-                vm.showToast("Failed to extract colors from image", ToastTone.ERROR)
-            }
-            isLoading = false
-        }
-    }
-
-    StandardToolScreen(horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
-        StandardToolHeader(
-            title = tool.name,
-            subtitle = tool.shortSubtitle,
-            onBack = { vm.goBack() },
-            toolId = tool.id,
-            isFavorite = tool.id in favs,
-        )
-
-        if (previewBitmap == null) {
-            ImageUploadArea(
-                title = "Select an image to extract colors",
-                subtitle = "Finds dominant palette colors with HEX, RGB & HSL values",
-                isLoading = isLoading,
-                icon = Icons.Outlined.ColorLens,
-                testTag = "color_extractor_picker",
-                onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-            )
-        } else {
-            ImageSettingsCard {
-                ImagePreviewFrame(minHeight = 180.dp, maxHeight = 260.dp) {
-                    Image(
-                        bitmap = previewBitmap!!.asImageBitmap(),
-                        contentDescription = "Source palette image",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                AeroButton(
-                    text = "Choose Another Image",
-                    variant = AeroButtonVariant.SECONDARY,
-                    compact = true,
-                    onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-
-            if (colors.isNotEmpty()) {
-                AeroCard {
-                    AeroSectionHeader(title = "Dominant Palette", count = "${colors.size}")
-                    Spacer(Modifier.height(10.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        colors.forEach { col ->
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(c.surface2)
-                                    .padding(10.dp),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(Color(col.r, col.g, col.b))
-                                        .border(1.dp, c.divider, RoundedCornerShape(10.dp)),
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("${col.hex}  ·  %.1f%%".format(col.sharePercent), color = c.ink, fontFamily = AeroMono, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                    Text("RGB(${col.r}, ${col.g}, ${col.b})", color = c.muted, fontFamily = AeroMono, fontSize = 10.5.sp)
-                                    Text("HSL(${col.hsl})", color = c.muted, fontFamily = AeroMono, fontSize = 10.5.sp)
-                                }
-                                CopyButton(text = col.hex, label = "HEX", onCopy = { vm.copyText(it, "Copied ${col.hex}") })
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 fun ImageBlurTool(vm: AeroViewModel) {

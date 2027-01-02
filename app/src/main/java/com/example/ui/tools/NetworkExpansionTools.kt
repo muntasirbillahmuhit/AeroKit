@@ -1,27 +1,15 @@
 package com.example.ui.tools
 
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
-import android.os.Handler
-import android.os.Looper
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CellTower
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Lan
 import androidx.compose.material.icons.outlined.Router
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -30,12 +18,8 @@ import com.example.data.logic.MacOuiLookupLogic
 import com.example.data.logic.SubnetCalculatorLogic
 import com.example.state.AeroViewModel
 import com.example.ui.components.*
-import com.example.ui.theme.AeroMono
 import com.example.ui.theme.AeroSans
 import com.example.ui.theme.AeroTheme
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @Composable
 fun SubnetCalculatorTool(vm: AeroViewModel) {
@@ -214,167 +198,4 @@ fun MacAddressLookupTool(vm: AeroViewModel) {
             }
         }
     }
-}
-
-private data class NetworkSnapshot(
-    val connected: Boolean,
-    val transports: List<String>,
-    val validated: Boolean,
-    val metered: Boolean,
-    val hasInternet: Boolean,
-    val downstreamKbps: Int,
-    val upstreamKbps: Int,
-)
-
-@Composable
-fun ConnectionMonitorTool(vm: AeroViewModel) {
-    val tool = remember { ToolRegistry.toolById("connection_monitor")!! }
-    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val c = AeroTheme.colors
-
-    val cm = remember(context) { context.getSystemService(ConnectivityManager::class.java) }
-    var snapshot by remember { mutableStateOf(readNetworkSnapshot(cm)) }
-    var events by remember { mutableStateOf<List<String>>(emptyList()) }
-    val timeFmt = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
-
-    fun pushEvent(msg: String) {
-        events = (listOf("${timeFmt.format(Date())} · $msg") + events).take(25)
-    }
-
-    DisposableEffect(cm) {
-        if (cm == null) return@DisposableEffect onDispose {}
-        val mainHandler = Handler(Looper.getMainLooper())
-        val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) {
-                mainHandler.post {
-                    snapshot = readNetworkSnapshot(cm)
-                    pushEvent("Network available (${snapshot.transports.joinToString("/").ifBlank { "Other" }})")
-                }
-            }
-
-            override fun onLost(network: Network) {
-                mainHandler.post {
-                    snapshot = readNetworkSnapshot(cm)
-                    pushEvent("Network lost")
-                }
-            }
-
-            override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
-                mainHandler.post {
-                    snapshot = readNetworkSnapshot(cm)
-                }
-            }
-        }
-        runCatching { cm.registerDefaultNetworkCallback(callback) }
-        onDispose { runCatching { cm.unregisterNetworkCallback(callback) } }
-    }
-
-    StandardToolScreen(horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
-        StandardToolHeader(
-            title = tool.name,
-            subtitle = tool.shortSubtitle,
-            onBack = { vm.goBack() },
-            toolId = tool.id,
-            isFavorite = tool.id in favs,
-        )
-
-        ToolInfoBanner(
-            text = "Respects Android privacy restrictions — monitors active transport types and capability flags without requesting location or reading private identifiers like SSID/BSSID.",
-            icon = Icons.Outlined.CellTower,
-        )
-
-        AeroCard {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                ImageMetricTile(
-                    label = "Status",
-                    value = if (snapshot.connected) "CONNECTED" else "OFFLINE",
-                    valueColor = if (snapshot.connected) c.ink else c.accent,
-                    modifier = Modifier.weight(1f),
-                )
-                ImageMetricTile(
-                    label = "Validated",
-                    value = if (snapshot.validated) "Yes" else "No",
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                ImageMetricTile(
-                    label = "Transport",
-                    value = snapshot.transports.joinToString(", ").ifBlank { "None" },
-                    modifier = Modifier.weight(1f),
-                )
-                ImageMetricTile(
-                    label = "Metered",
-                    value = if (snapshot.metered) "Yes" else "Unmetered",
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                ImageMetricTile("Est. Down", if (snapshot.downstreamKbps > 0) "${snapshot.downstreamKbps / 1000} Mbps" else "—", modifier = Modifier.weight(1f))
-                ImageMetricTile("Est. Up", if (snapshot.upstreamKbps > 0) "${snapshot.upstreamKbps / 1000} Mbps" else "—", modifier = Modifier.weight(1f))
-            }
-        }
-
-        AeroCard {
-            AeroSectionHeader(
-                title = "Live Connectivity Events",
-                count = "${events.size}",
-                trailing = if (events.isNotEmpty()) {
-                    {
-                        AeroButton("Clear", variant = AeroButtonVariant.GHOST, compact = true, onClick = { events = emptyList() })
-                    }
-                } else null,
-            )
-            Spacer(Modifier.height(8.dp))
-            if (events.isEmpty()) {
-                Text(
-                    text = "Monitoring network callbacks… Switch Wi-Fi, mobile data, or Airplane Mode to log transitions.",
-                    color = c.muted,
-                    fontFamily = AeroSans,
-                    fontSize = 12.5.sp,
-                )
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    events.forEach { ev ->
-                        Text(
-                            text = ev,
-                            color = c.ink,
-                            fontFamily = AeroMono,
-                            fontSize = 11.sp,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(c.surface2)
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-private fun readNetworkSnapshot(cm: ConnectivityManager?): NetworkSnapshot {
-    if (cm == null) return NetworkSnapshot(false, emptyList(), false, false, false, 0, 0)
-    val network = cm.activeNetwork ?: return NetworkSnapshot(false, emptyList(), false, false, false, 0, 0)
-    val caps = cm.getNetworkCapabilities(network) ?: return NetworkSnapshot(false, emptyList(), false, false, false, 0, 0)
-    val transports = buildList {
-        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) add("Wi-Fi")
-        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) add("Cellular")
-        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) add("Ethernet")
-        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) add("VPN")
-        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH)) add("Bluetooth")
-    }
-    return NetworkSnapshot(
-        connected = true,
-        transports = transports,
-        validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
-        metered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
-        hasInternet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
-        downstreamKbps = caps.linkDownstreamBandwidthKbps,
-        upstreamKbps = caps.linkUpstreamBandwidthKbps,
-    )
 }

@@ -128,10 +128,10 @@ class AeroViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openTool(toolId: String, initialTab: String? = null) {
-        val tool = ToolRegistry.toolById(toolId) ?: return
-        val target = AppView.Tool(toolId, initialTab ?: tool.initialTab)
+        val (tool, resolvedTab) = ToolRegistry.resolveToolTarget(toolId) ?: return
+        val target = AppView.Tool(tool.id, initialTab ?: resolvedTab)
         if (_view.value == target) return
-        recordToolOpened(toolId)
+        recordToolOpened(tool.id)
         _navDirection.value = NavDirection.PUSH
         _backStack.update { (it + _view.value).takeLast(MAX_BACK_STACK_SIZE) }
         _view.value = target
@@ -208,11 +208,11 @@ class AeroViewModel(application: Application) : AndroidViewModel(application) {
 
     // Favorites
     fun toggleFavorite(toolId: String) {
-        if (ToolRegistry.toolById(toolId) == null) return
+        val resolvedId = ToolRegistry.resolveToolTarget(toolId)?.first?.id ?: return
         haptic(10L)
         _favoriteIds.update { prev ->
-            val exists = toolId in prev
-            val next = if (exists) prev.filterNot { it == toolId } else listOf(toolId) + prev
+            val exists = resolvedId in prev
+            val next = if (exists) prev.filterNot { it == resolvedId } else listOf(resolvedId) + prev
             storage.saveFavorites(next)
             showToast(if (exists) "Removed from favorites" else "Pinned to favorites")
             next

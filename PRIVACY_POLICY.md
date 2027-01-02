@@ -11,14 +11,14 @@ AeroKit is designed as an offline-first utility toolkit. We do not operate propr
 
 ## 1. Data Stored Locally on Your Device
 
-The following data stays exclusively on your device (in `SharedPreferences`, local Room databases, or app files) unless you explicitly export or share it:
+The following data stays exclusively on your device (in `SharedPreferences` or app files) unless you explicitly export or share it:
 
-- Favorites, recently used tools, theme, haptic, and sound preferences
-- To-do tasks, notes, timer/stopwatch state, and calculator definitions
-- Clear Cache cleaning session history (Room database)
-- Exported files (compressed/resized/cropped images, PDFs, QR/barcode images) saved to destinations you choose using Android's system document picker
+- Favorites, recently used tools, recent searches, theme, haptic, and reduced-motion preferences
+- To-do tasks, notes, timer/stopwatch state, step tracker state, and calculator history
+- Text encrypted via Text Encryption is processed locally on-device using PBKDF2-HMAC-SHA256 (600,000 iterations, random salt) and AES-GCM (`v2:` prefix, random 12-byte IV). Legacy AES-CBC ciphertexts remain decryptable locally and are labelled as legacy.
+- Exported files (compressed/resized/cropped images, PDFs, QR/barcode images, extracted audio/thumbnails) saved to destinations you choose using Android's system document picker
 
-You can clear saved preferences from **Settings → Storage & Data** or uninstall the app to remove all locally stored data.
+You can clear saved preferences from **Settings → Storage** or uninstall the app to remove all locally stored data.
 
 ---
 
@@ -29,16 +29,14 @@ Permissions are requested only when needed by the specific tool you choose to us
 | Permission | Purpose |
 | --- | --- |
 | `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` | Used only when you invoke network utilities (Weather, Currency, IP Info, Speed Test, Ping, DNS Lookup, Translator). |
-| `CAMERA` | Used only by QR & Barcode Scanner and flashlight control. Camera frames are processed locally on-device and never uploaded. |
+| `CAMERA` | Used only by QR Scanner & Safety, Camera Tester, Document Scanner, and flashlight control. Camera frames are processed locally on-device and never uploaded. |
 | `RECORD_AUDIO` | Used only by Sound Meter (to compute live decibel levels locally), Speech to Text (to transcribe speech when you tap Start Listening), and Voice Recorder (to save M4A audio recordings locally inside app storage). |
-| `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION` | Required by Android to read location coordinates in Location Detector when you request them. Location is never tracked in the background or uploaded by AeroKit. |
+| `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION` | Required by Android to read location coordinates in Location Detector, GPS Satellite Monitor, and optional local lookups when you request them. Location is never tracked in the background or uploaded by AeroKit. |
 | `ACTIVITY_RECOGNITION` | Used only by Step Tracker to read on-device step sensor counts when tracking is enabled. |
-| `VIBRATE` | Used for optional haptic feedback and the Haptic Tester tool. |
-| `QUERY_ALL_PACKAGES` | Used only by Clear Cache to list installed apps with their icons, names, and cache sizes. |
-| `PACKAGE_USAGE_STATS` *(optional, user-granted)* | Used only if you explicitly grant Usage Access inside Clear Cache to measure real per-app cache sizes via Android's `StorageStatsManager`. |
-| Accessibility Service *(optional, user-enabled)* | Used **only** in Clear Cache after you read the disclosure, enable the service in system settings, and tap **Clear All**. It opens each app's App Info > Storage screen and taps only **Clear cache** — never **Clear data** or **Clear storage** — and stops immediately if you tap **Stop**. |
+| `VIBRATE` | Used for optional haptic feedback and the Vibration Meter tool. |
+| `QUERY_ALL_PACKAGES` | Used only by App Manager to list installed user and system apps, inspect version metadata, launch apps, or open Android App Info. |
 
-For media selection (Image Compressor, Resizer, Cropper, Color Picker & Blender, PDF tools), AeroKit uses Android's zero-permission Photo Picker and Storage Access Framework (SAF).
+For media selection (Image Compressor, Resizer, Cropper, Color Picker & Palette, EXIF & Metadata Cleaner, Image Blur, PDF tools), AeroKit uses Android's zero-permission Photo Picker and Storage Access Framework (SAF).
 
 ---
 

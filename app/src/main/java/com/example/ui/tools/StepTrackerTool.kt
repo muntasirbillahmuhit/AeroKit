@@ -109,7 +109,7 @@ fun StepTrackerTool(vm: AeroViewModel) {
         if (!state.isTracking || !permissionGranted || !hasHardwareSensor) {
             onDispose {}
         } else {
-            val activeSensor = stepCounter ?: stepDetector!!
+            val activeSensor = stepCounter ?: stepDetector ?: return@DisposableEffect onDispose {}
             val listener = object : SensorEventListener {
                 override fun onSensorChanged(event: SensorEvent?) {
                     event ?: return

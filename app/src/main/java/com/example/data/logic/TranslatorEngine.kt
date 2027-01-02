@@ -3,6 +3,7 @@ package com.example.data.logic
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -42,8 +43,11 @@ object TranslatorEngine {
         }
 
         val resolvedSrc = if (sourceCode == "auto" || sourceCode.isBlank()) "auto" else sourceCode
-        NetworkApi.translateText(cleanText, resolvedSrc, tgt)
-            .map { it.copy(providerName = "") }
-            .recoverCatching { throw IllegalStateException(GENERIC_ERROR) }
+        val outcome = NetworkApi.translateText(cleanText, resolvedSrc, tgt)
+        outcome.onFailure { if (it is CancellationException) throw it }
+        outcome.fold(
+            onSuccess = { Result.success(it.copy(providerName = "")) },
+            onFailure = { Result.failure(IllegalStateException(GENERIC_ERROR)) },
+        )
     }
 }

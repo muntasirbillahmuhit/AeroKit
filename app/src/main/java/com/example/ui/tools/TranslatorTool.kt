@@ -72,8 +72,9 @@ fun TranslatorTool(vm: AeroViewModel) {
                 }
                 .onFailure {
                     result = null
-                    errorMsg = "Unable to translate right now. Try again."
-                    vm.showToast(errorMsg!!, ToastTone.ERROR)
+                    val message = "Unable to translate right now. Try again."
+                    errorMsg = message
+                    vm.showToast(message, ToastTone.ERROR)
                 }
             isLoading = false
         }
@@ -207,6 +208,8 @@ fun TranslatorTool(vm: AeroViewModel) {
                 .testTag("translator_translate_button"),
         )
 
+        val currentError = errorMsg
+        val currentResult = result
         when {
             isLoading -> {
                 AeroCard(contentPadding = PaddingValues(vertical = 36.dp, horizontal = 16.dp)) {
@@ -229,7 +232,7 @@ fun TranslatorTool(vm: AeroViewModel) {
                     }
                 }
             }
-            !errorMsg.isNullOrBlank() -> {
+            !currentError.isNullOrBlank() -> {
                 AeroCard(
                     modifier = Modifier.border(1.dp, c.accent.copy(alpha = 0.45f), RoundedCornerShape(16.dp)),
                     contentPadding = PaddingValues(16.dp),
@@ -240,7 +243,7 @@ fun TranslatorTool(vm: AeroViewModel) {
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Icon(Icons.Outlined.ErrorOutline, contentDescription = null, tint = c.accent, modifier = Modifier.size(18.dp))
-                            Text(errorMsg!!, color = c.accent, fontFamily = AeroSans, fontSize = 13.sp)
+                            Text(currentError, color = c.accent, fontFamily = AeroSans, fontSize = 13.sp)
                         }
                         AeroButton(
                             text = "Retry",
@@ -251,8 +254,8 @@ fun TranslatorTool(vm: AeroViewModel) {
                     }
                 }
             }
-            result != null -> {
-                val res = result!!
+            currentResult != null -> {
+                val res = currentResult
                 AeroCard(modifier = Modifier.testTag("translator_result_card")) {
                     val detectedLabel = if (sourceLang.code == "auto" && !res.detectedSourceCode.isNullOrBlank()) {
                         "${NetworkApi.languageNameForCode(res.detectedSourceCode)} → ${targetLang.name}"

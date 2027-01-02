@@ -79,8 +79,10 @@ private fun formatDurationMmSs(ms: Long): String {
     return String.format(Locale.US, "%02d:%02d", mins, secs)
 }
 
+private val INVALID_FILENAME_CHARS = Regex("[\\\\/:*?\"<>|]")
+
 private fun sanitizeRecordingName(raw: String): String {
-    val cleaned = raw.trim().replace(Regex("[\\\\/:*?\"<>|]"), "_").take(64)
+    val cleaned = raw.trim().replace(INVALID_FILENAME_CHARS, "_").take(64)
     return cleaned.ifBlank { "Recording" }
 }
 

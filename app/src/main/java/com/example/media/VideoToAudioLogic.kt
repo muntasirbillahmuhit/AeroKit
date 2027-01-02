@@ -370,13 +370,15 @@ object VideoToAudioLogic {
         return b0 == 0xFF && (b1 and 0xF0) == 0xF0
     }
 
+    private val WHITESPACE_REGEX = Regex("\\s+")
+
     fun sanitizeBaseFileName(raw: String?): String {
         if (raw.isNullOrBlank()) return "extracted_audio"
         val trimmed = raw.trim()
         val withoutExt = trimmed.substringBeforeLast('.', missingDelimiterValue = trimmed)
         val cleaned = withoutExt
             .replace(ILLEGAL_FILE_CHARS, "_")
-            .replace(Regex("\\s+"), "_")
+            .replace(WHITESPACE_REGEX, "_")
             .trim('_', '.', ' ')
             .take(64)
             .trimEnd('_', '.')

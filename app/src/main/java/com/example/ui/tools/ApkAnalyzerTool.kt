@@ -119,7 +119,8 @@ fun ApkAnalyzerTool(vm: AeroViewModel) {
             icon = Icons.Outlined.Security,
         )
 
-        if (result == null) {
+        val currentResult = result
+        if (currentResult == null) {
             ImageUploadArea(
                 title = "Select an APK file to inspect",
                 subtitle = "Analyze package metadata, permissions, ABIs & SHA-256 signature",
@@ -131,7 +132,7 @@ fun ApkAnalyzerTool(vm: AeroViewModel) {
                 onClick = { apkPicker.launch(arrayOf(AeroMimeTypes.APK, AeroMimeTypes.ANY)) },
             )
         } else {
-            val info = result!!
+            val info = currentResult
             SelectedFileBar(
                 name = info.fileName,
                 meta = "${info.packageName} · ${formatBytes(info.fileSizeBytes)}",
@@ -148,7 +149,7 @@ fun ApkAnalyzerTool(vm: AeroViewModel) {
             )
         }
 
-        if (errorMessage != null) {
+        errorMessage?.let { errText ->
             AeroCard {
                 Row(
                     verticalAlignment = Alignment.Top,
@@ -169,7 +170,7 @@ fun ApkAnalyzerTool(vm: AeroViewModel) {
                             fontSize = 14.sp,
                         )
                         Text(
-                            text = errorMessage!!,
+                            text = errText,
                             color = c.muted,
                             fontFamily = AeroSans,
                             fontSize = 12.5.sp,
@@ -179,8 +180,7 @@ fun ApkAnalyzerTool(vm: AeroViewModel) {
             }
         }
 
-        if (result != null) {
-            val info = result!!
+        currentResult?.let { info ->
             AeroCard {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -520,7 +520,7 @@ private fun parseApkFromUri(context: Context, uri: Uri): ApkAnalysisResult {
         } else {
             pkgInfo.versionCode.toLong()
         }
-        val minSdk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) appInfo?.minSdkVersion else null
+        val minSdk = appInfo?.minSdkVersion
         val targetSdk = appInfo?.targetSdkVersion
         val permissions = pkgInfo.requestedPermissions?.sorted().orEmpty()
 

@@ -16,6 +16,7 @@ import android.os.Environment
 import android.os.StatFs
 import android.view.Display
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -28,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -231,20 +233,38 @@ fun StorageAnalyzerTool(vm: AeroViewModel) {
 }
 
 @Composable
-fun SensorTesterTool(vm: AeroViewModel) {
+fun SensorTesterTool(vm: AeroViewModel, initialTab: String? = null) {
     val c = AeroTheme.colors
     val ctx = LocalContext.current
     val tool = remember { ToolRegistry.toolById("sensor_tester")!! }
     val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
-    val sm = remember { ctx.getSystemService(Context.SENSOR_SERVICE) as SensorManager }
-    val sensors = remember { sm.getSensorList(Sensor.TYPE_ALL) }
+    var activeTab by remember(initialTab) { mutableIntStateOf(if (initialTab == "proximity") 1 else 0) }
+    val sm = remember(ctx) { ctx.getSystemService(SensorManager::class.java) }
+    val sensors = remember(sm) { sm?.getSensorList(Sensor.TYPE_ALL).orEmpty() }
+    val proximitySensor = remember(sm) { sm?.getDefaultSensor(Sensor.TYPE_PROXIMITY) }
     val liveValues = remember { mutableStateMapOf<Int, String>() }
 
-    DisposableEffect(Unit) {
+    var distanceCm by remember { mutableStateOf<Float?>(null) }
+    var eventCount by remember { mutableIntStateOf(0) }
+    var nearTransitions by remember { mutableIntStateOf(0) }
+    var wasNear by remember { mutableStateOf<Boolean?>(null) }
+
+    DisposableEffect(sm, proximitySensor) {
+        if (sm == null) return@DisposableEffect onDispose {}
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
                 liveValues[event.sensor.type] = event.values.take(3).joinToString(", ") { "%.2f".format(it) }
+                if (proximitySensor != null && event.sensor.type == Sensor.TYPE_PROXIMITY) {
+                    val value = event.values.firstOrNull() ?: return
+                    distanceCm = value
+                    eventCount++
+                    val isNear = value < proximitySensor.maximumRange
+                    if (wasNear != isNear) {
+                        if (isNear) nearTransitions++
+                        wasNear = isNear
+                    }
+                }
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
         }
@@ -262,23 +282,110 @@ fun SensorTesterTool(vm: AeroViewModel) {
     }
 
     StandardToolScreen(horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
-        StandardToolHeader(title = tool.name, subtitle = "${sensors.size} sensors detected", onBack = { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs)
+        StandardToolHeader(
+            title = tool.name,
+            subtitle = if (activeTab == 0) "${sensors.size} sensors detected" else "Near / far proximity test",
+            onBack = { vm.goBack() },
+            toolId = tool.id,
+            isFavorite = tool.id in favs,
+        )
 
-        AeroCard(contentPadding = PaddingValues(0.dp)) {
-            sensors.forEachIndexed { idx, s ->
-                val live = liveValues[s.type]
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(s.name, color = c.ink, fontFamily = AeroSans, fontWeight = FontWeight.Medium, fontSize = 13.5.sp)
-                        Text("${s.vendor} · ${s.stringType.substringAfterLast('.')}", color = c.muted, fontFamily = AeroMono, fontSize = 10.sp)
+        SegmentedOptionBar(
+            options = listOf("All Sensors", "Proximity"),
+            selectedIndex = activeTab,
+            onSelect = { activeTab = it },
+            modifier = Modifier.testTag("sensor_tester_mode_tabs"),
+        )
+
+        if (activeTab == 0) {
+            AeroCard(contentPadding = PaddingValues(0.dp)) {
+                sensors.forEachIndexed { idx, s ->
+                    val live = liveValues[s.type]
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(s.name, color = c.ink, fontFamily = AeroSans, fontWeight = FontWeight.Medium, fontSize = 13.5.sp)
+                            Text("${s.vendor} · ${s.stringType.substringAfterLast('.')}", color = c.muted, fontFamily = AeroMono, fontSize = 10.sp)
+                        }
+                        if (live != null) {
+                            Text(live, color = c.accent, fontFamily = AeroMono, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+                        } else {
+                            Text("OK", color = c.ok, fontFamily = AeroMono, fontSize = 10.5.sp)
+                        }
                     }
-                    if (live != null) {
-                        Text(live, color = c.accent, fontFamily = AeroMono, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
-                    } else {
-                        Text("OK", color = c.ok, fontFamily = AeroMono, fontSize = 10.5.sp)
+                    if (idx < sensors.lastIndex) HorizontalDivider(color = c.divider)
+                }
+            }
+        } else {
+            if (proximitySensor == null) {
+                AeroEmptyState(
+                    icon = Icons.Outlined.Radar,
+                    title = "Proximity sensor unavailable",
+                    message = "This device does not expose a hardware TYPE_PROXIMITY sensor.",
+                )
+            } else {
+                val dist = distanceCm
+                val isNear = dist != null && dist < proximitySensor.maximumRange
+                AeroCard {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 18.dp),
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(120.dp)
+                                .clip(RoundedCornerShape(60.dp))
+                                .background(if (isNear) c.accent.copy(alpha = 0.16f) else c.surface2)
+                                .border(2.dp, if (isNear) c.accent else c.divider, RoundedCornerShape(60.dp)),
+                        ) {
+                            Text(
+                                text = when {
+                                    distanceCm == null -> "WAIT"
+                                    isNear -> "NEAR"
+                                    else -> "FAR"
+                                },
+                                color = if (isNear) c.accent else c.ink,
+                                fontFamily = AeroDot,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 24.sp,
+                                modifier = Modifier.testTag("proximity_state_label"),
+                            )
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            text = distanceCm?.let { "%.2f cm".format(it) } ?: "Waiting for sensor event…",
+                            color = c.ink,
+                            fontFamily = AeroMono,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Move your hand near the top bezel sensor to test near/far transitions.",
+                            color = c.muted,
+                            fontFamily = AeroSans,
+                            fontSize = 12.5.sp,
+                        )
                     }
                 }
-                if (idx < sensors.lastIndex) HorizontalDivider(color = c.divider)
+
+                AeroCard {
+                    AeroSectionHeader(title = "Sensor Specifications")
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        ImageMetricTile("Max Range", "%.1f cm".format(proximitySensor.maximumRange), modifier = Modifier.weight(1f))
+                        ImageMetricTile("Resolution", "%.2f cm".format(proximitySensor.resolution), modifier = Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        ImageMetricTile("Events", "$eventCount", modifier = Modifier.weight(1f))
+                        ImageMetricTile("Near Triggers", "$nearTransitions", modifier = Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    ImageMetricTile("Hardware", "${proximitySensor.vendor} · ${proximitySensor.name}", modifier = Modifier.fillMaxWidth())
+                }
             }
         }
     }

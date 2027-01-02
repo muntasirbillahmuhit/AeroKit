@@ -57,12 +57,9 @@ fun toolIcon(toolId: String): ImageVector = when (toolId) {
     "text_cleaner" -> Icons.Outlined.CleaningServices
     "quick_notes" -> Icons.AutoMirrored.Outlined.StickyNote2
     "text_to_speech" -> Icons.AutoMirrored.Outlined.VolumeUp
-    "text_repeater" -> Icons.Outlined.Repeat
     "text_encryption" -> Icons.Outlined.Lock
     "translator" -> Icons.Outlined.Translate
-    "text_integrity_checker" -> Icons.Outlined.VerifiedUser
     "text_diff_checker" -> Icons.Outlined.Difference
-    "ocr_text_extractor" -> Icons.Outlined.DocumentScanner
     // Image
     "image_compressor" -> Icons.Outlined.Compress
     "image_resizer" -> Icons.Outlined.AspectRatio
@@ -70,8 +67,6 @@ fun toolIcon(toolId: String): ImageVector = when (toolId) {
     "color_picker" -> Icons.Outlined.Palette
     "image_converter" -> Icons.Outlined.Transform
     "metadata_cleaner" -> Icons.Outlined.CleaningServices
-    "exif_viewer" -> Icons.Outlined.PhotoCamera
-    "image_color_extractor" -> Icons.Outlined.ColorLens
     "image_blur" -> Icons.Outlined.BlurOn
     "contrast_checker" -> Icons.Outlined.Contrast
     // PDF
@@ -90,7 +85,6 @@ fun toolIcon(toolId: String): ImageVector = when (toolId) {
     "network_report" -> Icons.Outlined.Description
     "subnet_calculator" -> Icons.Outlined.Lan
     "http_header_inspector" -> Icons.Outlined.Http
-    "connection_monitor" -> Icons.Outlined.CellTower
     "mac_address_lookup" -> Icons.Outlined.Router
     "tls_checker" -> Icons.Outlined.Https
     // Productivity
@@ -115,8 +109,6 @@ fun toolIcon(toolId: String): ImageVector = when (toolId) {
     "flashlight" -> Icons.Outlined.FlashlightOn
     "tone_generator" -> Icons.Outlined.GraphicEq
     "step_tracker" -> Icons.AutoMirrored.Outlined.DirectionsWalk
-    "proximity_tester" -> Icons.Outlined.Radar
-    "compass_calibrator" -> Icons.Outlined.ScreenRotation
     "gps_satellite_monitor" -> Icons.Outlined.SatelliteAlt
     // Developer
     "json_formatter" -> Icons.Outlined.DataObject
@@ -128,15 +120,12 @@ fun toolIcon(toolId: String): ImageVector = when (toolId) {
     "base64_encoder" -> Icons.Outlined.Code
     "haptic_tester" -> Icons.Outlined.Vibration
     "file_hash" -> Icons.Outlined.Tag
-    "qr_safety_checker" -> Icons.Outlined.GppMaybe
     "totp_generator" -> Icons.Outlined.Password
     "random_number_generator" -> Icons.Outlined.Casino
-    "wifi_qr_generator" -> Icons.Outlined.WifiPassword
     // System
     "device_info" -> Icons.Outlined.Smartphone
     "battery_monitor" -> Icons.Outlined.BatteryChargingFull
     "storage_analyzer" -> Icons.Outlined.Storage
-    "clear_cache" -> Icons.Outlined.DeleteSweep
     "sensor_tester" -> Icons.Outlined.Troubleshoot
     "root_checker" -> Icons.Outlined.Shield
     "location_detector" -> Icons.Outlined.MyLocation
@@ -147,7 +136,6 @@ fun toolIcon(toolId: String): ImageVector = when (toolId) {
     "camera_tester" -> Icons.Outlined.CameraAlt
     "multi_touch_tester" -> Icons.Outlined.TouchApp
     "usb_otg_detector" -> Icons.Outlined.Usb
-    "secure_deletion_guide" -> Icons.Outlined.DeleteForever
     else -> Icons.Outlined.Build
 }
 

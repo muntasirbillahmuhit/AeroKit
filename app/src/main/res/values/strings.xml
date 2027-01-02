@@ -1,6 +1,4 @@
 <resources>
     <string name="app_name">AeroKit</string>
-    <string name="cache_cleaner_service_label">AeroKit Cache Cleaner</string>
-    <string name="cache_cleaner_service_description">Opens each app\'s Storage settings and taps only the Clear cache button when you start Clear All. Never clears app data or runs in the background on its own.</string>
 </resources>
 

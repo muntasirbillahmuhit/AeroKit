@@ -1,12 +1,6 @@
 package com.example.ui.tools
 
 import android.content.Context
-import android.graphics.Bitmap
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -16,9 +10,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
@@ -26,27 +17,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.data.AeroMimeTypes
 import com.example.data.ToastTone
 import com.example.data.ToolRegistry
-import com.example.data.logic.BarcodeSymbology
-import com.example.data.logic.DeveloperLogic
 import com.example.data.logic.TotpLogic
 import com.example.data.logic.TotpLogic.HashAlgorithm
 import com.example.data.logic.TotpLogic.TotpConfig
-import com.example.data.logic.WifiQrLogic
-import com.example.data.logic.WifiQrLogic.SecurityType
 import com.example.state.AeroViewModel
 import com.example.ui.components.*
 import com.example.ui.theme.AeroDot
 import com.example.ui.theme.AeroMono
 import com.example.ui.theme.AeroSans
 import com.example.ui.theme.AeroTheme
-import com.google.zxing.BarcodeFormat
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -252,9 +234,9 @@ fun TotpGeneratorTool(vm: AeroViewModel) {
                     minLines = 3,
                 )
             }
-            if (errorMsg != null) {
+            errorMsg?.let { msg ->
                 Spacer(Modifier.height(8.dp))
-                Text(errorMsg!!, color = c.accent, fontFamily = AeroSans, fontSize = 12.sp)
+                Text(msg, color = c.accent, fontFamily = AeroSans, fontSize = 12.sp)
             }
             Spacer(Modifier.height(10.dp))
             AeroButton(
@@ -299,115 +281,5 @@ fun TotpGeneratorTool(vm: AeroViewModel) {
                 }
             },
         )
-    }
-}
-
-@Composable
-fun WifiQrGeneratorTool(vm: AeroViewModel) {
-    val tool = remember { ToolRegistry.toolById("wifi_qr_generator")!! }
-    val favs by vm.favoriteIds.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val c = AeroTheme.colors
-
-    var ssid by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var security by remember { mutableStateOf(SecurityType.WPA) }
-    var hidden by remember { mutableStateOf(false) }
-
-    val payloadRes = remember(ssid, password, security, hidden) {
-        if (ssid.isBlank()) null else WifiQrLogic.buildPayload(ssid, password, security, hidden)
-    }
-    val qrBitmap by remember(payloadRes) {
-        mutableStateOf(
-            payloadRes?.getOrNull()?.let { payload ->
-                DeveloperLogic.renderBarcodeBitmap(
-                    BarcodeSymbology("qrcode", "QR Code", BarcodeFormat.QR_CODE, "", "", true),
-                    payload,
-                ).getOrNull()
-            },
-        )
-    }
-
-    val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(AeroMimeTypes.PNG)) { uri ->
-        val bmp = qrBitmap ?: return@rememberLauncherForActivityResult
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val ok = withContext(Dispatchers.IO) {
-                runCatching {
-                    context.contentResolver.openOutputStream(uri)?.use { out ->
-                        bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
-                    } ?: error("Cannot open destination")
-                }.isSuccess
-            }
-            if (ok) vm.showToast("Saved Wi-Fi QR PNG", ToastTone.OK)
-            else vm.showToast("Failed to save PNG", ToastTone.ERROR)
-        }
-    }
-
-    StandardToolScreen(horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
-        StandardToolHeader(
-            title = tool.name,
-            subtitle = tool.shortSubtitle,
-            onBack = { vm.goBack() },
-            toolId = tool.id,
-            isFavorite = tool.id in favs,
-        )
-
-        ToolInfoBanner(
-            text = "Wi-Fi credentials stay strictly local on your device and are never logged or transmitted.",
-            icon = Icons.Outlined.WifiPassword,
-        )
-
-        AeroCard {
-            AeroTextField(ssid, { ssid = it }, label = "Network Name (SSID)", placeholder = "MyHomeWiFi", modifier = Modifier.testTag("wifi_qr_ssid"))
-            Spacer(Modifier.height(10.dp))
-            val types = SecurityType.entries
-            SegmentedOptionBar(
-                options = listOf("WPA/WPA2/3", "WEP", "Open"),
-                selectedIndex = types.indexOf(security),
-                onSelect = { security = types[it] },
-            )
-            if (security != SecurityType.NONE) {
-                Spacer(Modifier.height(10.dp))
-                AeroTextField(password, { password = it }, label = "Password", placeholder = "Network password…", mono = true)
-            }
-            Spacer(Modifier.height(6.dp))
-            ToggleSwitchRow("Hidden Network", hidden, { hidden = it })
-        }
-
-        payloadRes?.onFailure { err ->
-            AeroCard { Text(err.message ?: "Invalid Wi-Fi configuration", color = c.accent, fontFamily = AeroSans, fontSize = 13.sp) }
-        }
-
-        val bmp = qrBitmap
-        if (bmp != null) {
-            AeroCard {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Color.White)
-                            .border(1.dp, c.divider, RoundedCornerShape(14.dp))
-                            .padding(14.dp),
-                    ) {
-                        Image(
-                            bitmap = bmp.asImageBitmap(),
-                            contentDescription = "Wi-Fi QR code",
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.size(220.dp),
-                        )
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    AeroButton(
-                        text = "Export PNG",
-                        icon = Icons.Outlined.Download,
-                        variant = AeroButtonVariant.ACCENT,
-                        onClick = { saveLauncher.launch("aerokit_wifi_qr.png") },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-        }
     }
 }

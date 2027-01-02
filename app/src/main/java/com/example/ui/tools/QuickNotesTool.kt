@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
 import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.filled.PushPin
@@ -825,7 +826,7 @@ private fun NoteEditorScreen(
                     modifier = Modifier.testTag("editor_checklist_toggle"),
                 ) {
                     Icon(
-                        imageVector = if (isChecklist) Icons.Outlined.Notes else Icons.Outlined.CheckBox,
+                        imageVector = if (isChecklist) Icons.AutoMirrored.Outlined.Notes else Icons.Outlined.CheckBox,
                         contentDescription = if (isChecklist) "Convert to text note" else "Convert to checklist",
                         tint = c.ink,
                         modifier = Modifier.size(20.dp),

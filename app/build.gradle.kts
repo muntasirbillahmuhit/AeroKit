@@ -58,6 +58,12 @@ android {
     }
 
     signingConfigs {
+        create("debugConfig") {
+            storeFile = file("${rootDir}/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         create("release") {
             if (!releaseStoreFile.isNullOrBlank()) {
                 storeFile = file(releaseStoreFile)
@@ -70,6 +76,7 @@ android {
 
     buildTypes {
         debug {
+            signingConfig = signingConfigs.getByName("debugConfig")
             // Keep arm64-v8a and x86_64 for local device & emulator testing.
             ndk {
                 abiFilters += listOf("arm64-v8a", "x86_64")
@@ -139,6 +146,5 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
     implementation(libs.androidx.webkit)
-    implementation(libs.mlkit.text.recognition)
     testImplementation(libs.junit)
 }

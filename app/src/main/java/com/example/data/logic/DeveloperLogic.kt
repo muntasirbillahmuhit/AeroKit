@@ -84,6 +84,12 @@ object DeveloperLogic {
     private val MAILTO_PREFIX_REGEX = Regex("^mailto:", RegexOption.IGNORE_CASE)
     private val TEL_PREFIX_REGEX = Regex("^tel:", RegexOption.IGNORE_CASE)
     private val RETAIL_BARCODE_FORMATS = setOf("EAN_13", "EAN_8", "UPC_A", "UPC_E")
+    private val UTC_ISO_FORMAT = object : ThreadLocal<SimpleDateFormat>() {
+        override fun initialValue(): SimpleDateFormat =
+            SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+            }
+    }
 
     @OptIn(ExperimentalSerializationApi::class)
     private val pretty2 = Json { prettyPrint = true; prettyPrintIndent = "  " }
@@ -125,7 +131,7 @@ object DeveloperLogic {
         val isMillis = forceMillis ?: (num < -99_999_999_999L || num > 99_999_999_999L)
         val millis = if (isMillis) num else num * 1000L
         val date = Date(millis)
-        val utcFmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+        val utcFmt = UTC_ISO_FORMAT.get() ?: SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("UTC")
         }
         val localFmt = SimpleDateFormat("EEE, MMM d, yyyy HH:mm:ss z", Locale.getDefault())

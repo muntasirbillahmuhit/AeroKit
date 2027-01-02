@@ -160,13 +160,34 @@ fun DocumentScannerTool(vm: AeroViewModel) {
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
         scope.launch {
             isImporting = true
-            val imported = withContext(Dispatchers.IO) {
-                uris.mapNotNull { decodeCappedBitmap(context, it, maxEdge = 1800) }
+            val newPages = withContext(Dispatchers.IO) {
+                val built = mutableListOf<ScannedPage>()
+                for (uri in uris) {
+                    val bitmap = decodeCappedBitmap(context, uri, maxEdge = 1800) ?: continue
+                    val page = withContext(Dispatchers.Default) {
+                        val autoQuad = detectQuadFromBitmap(bitmap)
+                        val base = ScannedPage(
+                            id = "pg_${System.nanoTime()}",
+                            sourceBitmap = bitmap,
+                            quad = autoQuad,
+                            applyCrop = false,
+                            filter = ScanFilter.GRAYSCALE,
+                            brightness = 0.04f,
+                            contrast = 1.25f,
+                        )
+                        base.copy(processedPreview = renderScannedPage(base, maxEdge = 1280))
+                    }
+                    built.add(page)
+                }
+                built
             }
-            if (imported.isEmpty()) {
+            if (newPages.isEmpty()) {
                 vm.showToast("Could not decode selected photo(s)", ToastTone.ERROR)
             } else {
-                imported.forEach { addBitmapAsPage(it) }
+                pages = pages + newPages
+                selectedIndex = pages.lastIndex
+                showCropEditor = false
+                vm.haptic(12L)
             }
             isImporting = false
         }
@@ -234,9 +255,11 @@ fun DocumentScannerTool(vm: AeroViewModel) {
                 var imageCaptureRef by remember { mutableStateOf<ImageCapture?>(null) }
                 var cameraProviderRef by remember { mutableStateOf<ProcessCameraProvider?>(null) }
                 var capturing by remember { mutableStateOf(false) }
+                val disposedRef = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
 
                 DisposableEffect(cameraExecutor) {
                     onDispose {
+                        disposedRef.set(true)
                         runCatching { cameraProviderRef?.unbindAll() }
                         cameraExecutor.shutdown()
                     }
@@ -254,7 +277,7 @@ fun DocumentScannerTool(vm: AeroViewModel) {
                             val previewView = PreviewView(ctx)
                             val future = ProcessCameraProvider.getInstance(ctx)
                             future.addListener({
-                                if (cameraExecutor.isShutdown) return@addListener
+                                if (disposedRef.get() || cameraExecutor.isShutdown) return@addListener
                                 runCatching {
                                     val provider = future.get()
                                     cameraProviderRef = provider
@@ -298,6 +321,10 @@ fun DocumentScannerTool(vm: AeroViewModel) {
                                     val bmp = decodeCappedBitmapFromFile(temp, maxEdge = 1800)
                                     temp.delete()
                                     ContextCompat.getMainExecutor(context).execute {
+                                        if (disposedRef.get()) {
+                                            bmp?.recycle()
+                                            return@execute
+                                        }
                                         capturing = false
                                         if (bmp != null) {
                                             addBitmapAsPage(bmp)
@@ -311,6 +338,7 @@ fun DocumentScannerTool(vm: AeroViewModel) {
                                 override fun onError(exception: ImageCaptureException) {
                                     temp.delete()
                                     ContextCompat.getMainExecutor(context).execute {
+                                        if (disposedRef.get()) return@execute
                                         capturing = false
                                         vm.showToast("Capture failed: ${exception.message}", ToastTone.ERROR)
                                     }

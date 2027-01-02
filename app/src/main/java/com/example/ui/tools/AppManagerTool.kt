@@ -451,7 +451,7 @@ private fun loadInstalledApps(context: Context): List<InstalledAppEntry> {
             isSystemApp = isSys,
             isUpdatedSystemApp = isUpdatedSys,
             targetSdk = appInfo.targetSdkVersion,
-            minSdk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) appInfo.minSdkVersion else null,
+            minSdk = appInfo.minSdkVersion,
             firstInstallTimeMs = pkg.firstInstallTime,
             lastUpdateTimeMs = pkg.lastUpdateTime,
             uid = appInfo.uid,

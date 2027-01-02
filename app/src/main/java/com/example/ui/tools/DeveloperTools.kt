@@ -3,9 +3,11 @@ package com.example.ui.tools
 import com.example.data.AeroMimeTypes
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,10 +25,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,9 +50,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.*
 import com.example.data.logic.DeveloperLogic
 import com.example.data.logic.PasswordConfig
+import com.example.data.logic.QrSafetyLogic
+import com.example.data.logic.WifiQrLogic
 import com.example.state.AeroViewModel
 import com.example.ui.components.*
 import com.example.ui.theme.AeroMono
+import com.example.ui.theme.AeroSans
 import com.example.ui.theme.AeroTheme
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.MultiFormatReader
@@ -118,24 +126,37 @@ fun JsonFormatterTool(vm: AeroViewModel) {
 }
 
 @Composable
-fun QrGeneratorTool(vm: AeroViewModel) {
+fun QrGeneratorTool(vm: AeroViewModel, initialTab: String? = null) {
     val c = AeroTheme.colors
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val tool = remember { ToolRegistry.toolById("qr_generator")!! }
     val favs by vm.favoriteIds.collectAsStateWithLifecycle()
 
+    var activeTab by remember(initialTab) { mutableIntStateOf(if (initialTab == "wifi") 1 else 0) }
     var payload by remember { mutableStateOf("") }
+    var ssid by remember { mutableStateOf("") }
+    var wifiPassword by remember { mutableStateOf("") }
+    var wifiSecurity by remember { mutableStateOf(WifiQrLogic.SecurityType.WPA) }
+    var wifiHidden by remember { mutableStateOf(false) }
+
     val spec = remember { DeveloperLogic.BARCODE_SYMBOLOGIES.first() }
+    val wifiPayloadRes = remember(ssid, wifiPassword, wifiSecurity, wifiHidden) {
+        if (ssid.isBlank()) null else WifiQrLogic.buildPayload(ssid, wifiPassword, wifiSecurity, wifiHidden)
+    }
+    val effectivePayload = if (activeTab == 0) payload else wifiPayloadRes?.getOrNull().orEmpty()
     var rendered by remember { mutableStateOf<Result<Bitmap>?>(null) }
 
     LaunchedEffect(Unit) {
-        AeroSession.consumeHandoff("qr_generator")?.let { payload = it.text }
+        AeroSession.consumeHandoff("qr_generator")?.let {
+            payload = it.text
+            activeTab = 0
+        }
     }
 
-    LaunchedEffect(spec, payload) {
-        rendered = if (payload.isBlank()) null
-        else withContext(Dispatchers.Default) { DeveloperLogic.renderBarcodeBitmap(spec, payload) }
+    LaunchedEffect(spec, effectivePayload) {
+        rendered = if (effectivePayload.isBlank()) null
+        else withContext(Dispatchers.Default) { DeveloperLogic.renderBarcodeBitmap(spec, effectivePayload) }
     }
 
     val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(AeroMimeTypes.PNG)) { uri ->
@@ -147,7 +168,7 @@ fun QrGeneratorTool(vm: AeroViewModel) {
                     ctx.contentResolver.openOutputStream(uri)?.use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
                         ?: error("Unable to open output stream")
                 }
-                vm.showToast("Saved ${spec.label} PNG", ToastTone.OK)
+                vm.showToast(if (activeTab == 1) "Saved Wi-Fi QR PNG" else "Saved ${spec.label} PNG", ToastTone.OK)
             }.onFailure { vm.showToast("Failed to save PNG", ToastTone.ERROR) }
         }
     }
@@ -155,29 +176,71 @@ fun QrGeneratorTool(vm: AeroViewModel) {
     StandardToolScreen(horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
         StandardToolHeader(title = tool.name, subtitle = tool.shortSubtitle, onBack = { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs)
 
-        AeroCard {
-            AeroTextField(value = payload, onValueChange = { payload = it }, label = "QR Code Content", placeholder = spec.hint, singleLine = false, minLines = 3, mono = true)
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AeroButton("Export PNG", icon = Icons.Outlined.Download, variant = AeroButtonVariant.ACCENT, compact = true, enabled = rendered?.isSuccess == true, onClick = {
-                    saveLauncher.launch("aerokit_qrcode.png")
-                })
-                if (payload.isNotEmpty()) {
-                    AeroButton("Clear", variant = AeroButtonVariant.GHOST, compact = true, onClick = { payload = "" })
+        SegmentedOptionBar(
+            options = listOf("Text / URL", "Wi-Fi"),
+            selectedIndex = activeTab,
+            onSelect = { activeTab = it },
+            modifier = Modifier.testTag("qr_generator_mode_tabs"),
+        )
+
+        if (activeTab == 0) {
+            AeroCard {
+                AeroTextField(value = payload, onValueChange = { payload = it }, label = "QR Code Content", placeholder = spec.hint, singleLine = false, minLines = 3, mono = true)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AeroButton("Export PNG", icon = Icons.Outlined.Download, variant = AeroButtonVariant.ACCENT, compact = true, enabled = rendered?.isSuccess == true, onClick = {
+                        saveLauncher.launch("aerokit_qrcode.png")
+                    })
+                    if (payload.isNotEmpty()) {
+                        AeroButton("Clear", variant = AeroButtonVariant.GHOST, compact = true, onClick = { payload = "" })
+                    }
                 }
+            }
+        } else {
+            ToolInfoBanner(
+                text = "Wi-Fi credentials stay strictly local on your device and are never logged or transmitted.",
+                icon = Icons.Outlined.WifiPassword,
+            )
+            AeroCard {
+                AeroTextField(ssid, { ssid = it }, label = "Network Name (SSID)", placeholder = "MyHomeWiFi", modifier = Modifier.testTag("wifi_qr_ssid"))
+                Spacer(Modifier.height(10.dp))
+                val types = WifiQrLogic.SecurityType.entries
+                SegmentedOptionBar(
+                    options = listOf("WPA/WPA2/3", "WEP", "Open"),
+                    selectedIndex = types.indexOf(wifiSecurity),
+                    onSelect = { wifiSecurity = types[it] },
+                )
+                if (wifiSecurity != WifiQrLogic.SecurityType.NONE) {
+                    Spacer(Modifier.height(10.dp))
+                    AeroTextField(wifiPassword, { wifiPassword = it }, label = "Password", placeholder = "Network password…", mono = true)
+                }
+                Spacer(Modifier.height(6.dp))
+                ToggleSwitchRow("Hidden Network", wifiHidden, { wifiHidden = it })
+                Spacer(Modifier.height(10.dp))
+                AeroButton(
+                    text = "Export PNG",
+                    icon = Icons.Outlined.Download,
+                    variant = AeroButtonVariant.ACCENT,
+                    compact = true,
+                    enabled = rendered?.isSuccess == true,
+                    onClick = { saveLauncher.launch("aerokit_wifi_qr.png") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            wifiPayloadRes?.onFailure { err ->
+                AeroCard { Text(err.message ?: "Invalid Wi-Fi configuration", color = c.accent, fontFamily = AeroSans, fontSize = 13.sp) }
             }
         }
 
-        if (rendered != null) {
+        rendered?.let { cur ->
             AeroCard {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                    val cur = rendered!!
                     if (cur.isFailure) {
                         Text(cur.exceptionOrNull()?.message ?: "Unable to generate QR code", color = c.accent, fontFamily = AeroMono, fontSize = 12.sp)
                     } else {
                         val bmp = cur.getOrThrow()
                         Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White).border(1.dp, c.divider, RoundedCornerShape(12.dp)).padding(12.dp)) {
-                            Image(bmp.asImageBitmap(), contentDescription = "QR code", contentScale = ContentScale.Fit, modifier = Modifier.heightIn(max = 260.dp).fillMaxWidth())
+                            Image(bmp.asImageBitmap(), contentDescription = if (activeTab == 1) "Wi-Fi QR code" else "QR code", contentScale = ContentScale.Fit, modifier = Modifier.heightIn(max = 260.dp).fillMaxWidth())
                         }
                     }
                 }
@@ -199,7 +262,13 @@ fun QrScannerTool(vm: AeroViewModel) {
         mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
     var cameraActive by remember { mutableStateOf(false) }
+    var manualPayload by remember { mutableStateOf("") }
     var scanned by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var showConfirmOpen by remember { mutableStateOf(false) }
+
+    val safetyReport = remember(scanned) {
+        scanned?.first?.let { QrSafetyLogic.analyzePayload(it) }
+    }
 
     val camPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         hasCamPerm = granted
@@ -213,6 +282,7 @@ fun QrScannerTool(vm: AeroViewModel) {
                 withContext(Dispatchers.IO) {
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
                     var sample = 1
                     while (bounds.outWidth / sample > 1600 || bounds.outHeight / sample > 1600) sample *= 2
                     val opts = BitmapFactory.Options().apply { inSampleSize = sample }
@@ -226,6 +296,7 @@ fun QrScannerTool(vm: AeroViewModel) {
                 }
             }.onSuccess { result ->
                 if (result != null) {
+                    manualPayload = result.first
                     scanned = result
                     vm.haptic(14L)
                     vm.showToast("Decoded ${result.second}", ToastTone.OK)
@@ -238,6 +309,11 @@ fun QrScannerTool(vm: AeroViewModel) {
 
     StandardToolScreen(horizontalPadding = 16.dp, verticalPadding = 16.dp, sectionSpacing = 14.dp) {
         StandardToolHeader(title = tool.name, subtitle = tool.shortSubtitle, onBack = { vm.goBack() }, toolId = tool.id, isFavorite = tool.id in favs)
+
+        ToolInfoBanner(
+            text = "Decoded QR payloads are inspected locally for risky schemes and never opened automatically. Always confirm before opening any external link.",
+            icon = Icons.Outlined.GppMaybe,
+        )
 
         AeroCard {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -260,8 +336,10 @@ fun QrScannerTool(vm: AeroViewModel) {
             if (cameraActive && hasCamPerm) {
                 val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
                 var cameraProviderRef by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+                val disposedRef = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
                 DisposableEffect(cameraExecutor) {
                     onDispose {
+                        disposedRef.set(true)
                         runCatching { cameraProviderRef?.unbindAll() }
                         cameraExecutor.shutdown()
                     }
@@ -273,7 +351,7 @@ fun QrScannerTool(vm: AeroViewModel) {
                             val previewView = PreviewView(context)
                             val future = ProcessCameraProvider.getInstance(context)
                             future.addListener({
-                                if (cameraExecutor.isShutdown) return@addListener
+                                if (disposedRef.get() || cameraExecutor.isShutdown) return@addListener
                                 runCatching {
                                     val provider = future.get()
                                     cameraProviderRef = provider
@@ -285,12 +363,15 @@ fun QrScannerTool(vm: AeroViewModel) {
                                         .also { ia ->
                                             ia.setAnalyzer(cameraExecutor) { proxy ->
                                                 try {
+                                                    if (disposedRef.get()) return@setAnalyzer
                                                     val plane = proxy.planes[0]
                                                     val bytes = ByteArray(plane.buffer.remaining())
                                                     plane.buffer.get(bytes)
                                                     val source = PlanarYUVLuminanceSource(bytes, proxy.width, proxy.height, 0, 0, proxy.width, proxy.height, false)
                                                     val res = reader.decode(BinaryBitmap(HybridBinarizer(source)))
                                                     previewView.post {
+                                                        if (disposedRef.get()) return@post
+                                                        manualPayload = res.text
                                                         scanned = res.text to res.barcodeFormat.name
                                                         cameraActive = false
                                                         vm.haptic(18L)
@@ -312,21 +393,94 @@ fun QrScannerTool(vm: AeroViewModel) {
                     )
                 }
             }
+
+            Spacer(Modifier.height(12.dp))
+            AeroTextField(
+                value = manualPayload,
+                onValueChange = { manualPayload = it },
+                label = "Or paste QR payload to inspect",
+                placeholder = "https://example.com or javascript:…",
+                mono = true,
+                singleLine = false,
+                minLines = 2,
+                modifier = Modifier.testTag("qr_safety_input"),
+            )
+            Spacer(Modifier.height(8.dp))
+            AeroButton(
+                text = "Inspect Safety",
+                variant = AeroButtonVariant.PRIMARY,
+                compact = true,
+                enabled = manualPayload.isNotBlank(),
+                onClick = {
+                    scanned = manualPayload to "MANUAL"
+                    vm.haptic(10L)
+                },
+                modifier = Modifier.fillMaxWidth().testTag("qr_safety_inspect_button"),
+            )
         }
 
         scanned?.let { (text, fmt) ->
             val cls = DeveloperLogic.classifyScannedPayload(text, fmt)
+            val report = safetyReport
+            val isRisky = report != null && (report.riskLevel == QrSafetyLogic.RiskLevel.HIGH || report.riskLevel == QrSafetyLogic.RiskLevel.CAUTION)
             AeroCard {
                 AeroSectionHeader(cls.type, count = fmt)
+                if (report != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (isRisky) c.accent.copy(alpha = 0.1f) else c.surface2)
+                            .border(1.dp, if (isRisky) c.accent.copy(alpha = 0.4f) else c.divider, RoundedCornerShape(10.dp))
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                            .testTag("qr_safety_badge"),
+                    ) {
+                        Text(
+                            text = report.riskLevel.label,
+                            color = if (isRisky) c.accent else c.ink,
+                            fontFamily = AeroMono,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.5.sp,
+                            letterSpacing = 0.8.sp,
+                        )
+                        Text(report.payloadType, color = c.muted, fontFamily = AeroMono, fontSize = 10.5.sp)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    report.findings.forEach { finding ->
+                        Text("• $finding", color = c.muted, fontFamily = AeroSans, fontSize = 12.5.sp)
+                    }
+                }
                 cls.detailHint?.let {
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(6.dp))
                     Text(it, color = c.muted, fontFamily = AeroMono, fontSize = 11.5.sp)
                 }
                 Spacer(Modifier.height(8.dp))
-                Text(text, color = c.ink, fontFamily = AeroMono, fontSize = 13.5.sp)
+                Text(
+                    text = text,
+                    color = c.ink,
+                    fontFamily = AeroMono,
+                    fontSize = 12.5.sp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(c.surface2)
+                        .padding(10.dp),
+                )
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                     CopyButton(text = text, onCopy = { vm.copyText(it) })
+                    if (report?.canOpenExternally == true) {
+                        AeroButton(
+                            text = "Open Link…",
+                            variant = AeroButtonVariant.SECONDARY,
+                            compact = true,
+                            onClick = { showConfirmOpen = true },
+                            modifier = Modifier.testTag("qr_open_link_confirm_trigger"),
+                        )
+                    }
                     if (AeroSession.looksLikeJson(text)) {
                         AeroButton("Open in JSON", variant = AeroButtonVariant.SECONDARY, compact = true, onClick = {
                             AeroSession.publishHandoff(ToolHandoffPayload("json_formatter", text))
@@ -340,6 +494,39 @@ fun QrScannerTool(vm: AeroViewModel) {
                 }
             }
         }
+    }
+
+    if (showConfirmOpen && safetyReport != null) {
+        AlertDialog(
+            onDismissRequest = { showConfirmOpen = false },
+            containerColor = c.surface,
+            title = { Text("Open External Destination?", color = c.ink, fontFamily = AeroSans, fontWeight = FontWeight.SemiBold) },
+            text = {
+                Text(
+                    text = "Only proceed if you trust this destination:\n\n${safetyReport.rawPayload}",
+                    color = c.muted,
+                    fontFamily = AeroMono,
+                    fontSize = 11.5.sp,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showConfirmOpen = false
+                        runCatching {
+                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(safetyReport.rawPayload)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }.onFailure { vm.showToast("No app can handle this link", ToastTone.ERROR) }
+                    },
+                ) {
+                    Text("Open Anyway", color = c.accent, fontFamily = AeroMono)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirmOpen = false }) {
+                    Text("Cancel", color = c.ink, fontFamily = AeroMono)
+                }
+            },
+        )
     }
 }
 

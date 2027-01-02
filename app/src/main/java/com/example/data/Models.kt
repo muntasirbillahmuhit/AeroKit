@@ -60,16 +60,6 @@ data class SpeedTestRecord(
 )
 
 @Serializable
-data class CacheCleanHistoryItem(
-    val id: String,
-    val timestampMillis: Long,
-    val mode: String,
-    val itemsCleared: Int,
-    val freedBytes: Long,
-    val summary: String,
-)
-
-@Serializable
 data class CalcHistoryEntry(
     val expr: String,
     val result: String,
