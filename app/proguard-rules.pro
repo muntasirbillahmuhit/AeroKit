@@ -29,6 +29,17 @@
     @android.webkit.JavascriptInterface <methods>;
 }
 
+# Strip verbose, debug, and info Android log calls from release bytecode
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+    public static boolean isLoggable(java.lang.String, int);
+}
+
+# Note: ML Kit Text Recognition (com.google.mlkit:text-recognition), CameraX, and
+# Jetpack Compose ship their own consumer ProGuard rules inside their AARs.
+
 # Optional third-party references
 -dontwarn com.google.zxing.**
 -dontwarn androidx.camera.**

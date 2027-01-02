@@ -172,6 +172,8 @@ private fun ToolRouter(vm: AeroViewModel, toolId: String, initialTab: String?) {
         "percentage_calculator" -> PercentageCalculatorTool(vm)
         "age_calculator" -> AgeCalculatorTool(vm)
         "bmi_calculator" -> BmiCalculatorTool(vm)
+        "unit_price_calculator" -> UnitPriceCalculatorTool(vm)
+        "date_difference_calculator" -> DateDifferenceTool(vm)
 
         // Converters
         "length_converter", "weight_converter", "temperature_converter", "currency_converter" ->
@@ -186,18 +188,29 @@ private fun ToolRouter(vm: AeroViewModel, toolId: String, initialTab: String?) {
         "text_repeater" -> TextRepeaterTool(vm)
         "text_encryption" -> TextEncryptionTool(vm)
         "translator" -> TranslatorTool(vm)
+        "text_integrity_checker" -> TextIntegrityCheckerTool(vm)
+        "text_diff_checker" -> TextDiffCheckerTool(vm)
+        "ocr_text_extractor" -> OcrTextExtractorTool(vm)
 
         // Image
         "image_compressor" -> ImageCompressorTool(vm)
         "image_resizer" -> ImageResizerTool(vm)
         "image_cropper" -> ImageCropperTool(vm)
         "color_picker" -> ColorPickerTool(vm)
+        "image_converter" -> ImageConverterTool(vm)
+        "metadata_cleaner" -> MetadataCleanerTool(vm)
+        "exif_viewer" -> ExifViewerTool(vm)
+        "image_color_extractor" -> ImageColorExtractorTool(vm)
+        "image_blur" -> ImageBlurTool(vm)
+        "contrast_checker" -> ContrastCheckerTool(vm)
 
         // PDF
         "merge_pdf" -> MergePdfTool(vm)
         "split_pdf" -> SplitPdfTool(vm)
         "images_to_pdf" -> ImagesToPdfTool(vm)
         "rotate_pdf" -> RotatePdfTool(vm)
+        "document_scanner" -> DocumentScannerTool(vm)
+        "pdf_compressor" -> PdfCompressorTool(vm)
 
         // Network
         "wifi_analyzer" -> WifiAnalyzerTool(vm)
@@ -206,6 +219,11 @@ private fun ToolRouter(vm: AeroViewModel, toolId: String, initialTab: String?) {
         "dns_lookup" -> DnsLookupTool(vm)
         "ip_info" -> IpInfoTool(vm)
         "network_report" -> NetworkReportTool(vm)
+        "subnet_calculator" -> SubnetCalculatorTool(vm)
+        "http_header_inspector" -> HttpHeaderInspectorTool(vm)
+        "connection_monitor" -> ConnectionMonitorTool(vm)
+        "mac_address_lookup" -> MacAddressLookupTool(vm)
+        "tls_checker" -> TlsCheckerTool(vm)
 
         // Productivity
         "clock" -> WorldClockTool(vm)
@@ -217,6 +235,8 @@ private fun ToolRouter(vm: AeroViewModel, toolId: String, initialTab: String?) {
         "voice_recorder" -> VoiceRecorderTool(vm)
         "video_to_audio" -> VideoToAudioTool(vm)
         "timezone_converter" -> TimeZoneConverterTool(vm)
+        "audio_tag_editor" -> AudioTagEditorTool(vm)
+        "video_thumbnail_extractor" -> VideoThumbnailExtractorTool(vm)
 
         // Sensors
         "compass" -> CompassTool(vm)
@@ -228,6 +248,9 @@ private fun ToolRouter(vm: AeroViewModel, toolId: String, initialTab: String?) {
         "flashlight" -> FlashlightTool(vm)
         "tone_generator" -> ToneGeneratorTool(vm)
         "step_tracker" -> StepTrackerTool(vm)
+        "proximity_tester" -> ProximityTesterTool(vm)
+        "compass_calibrator" -> CompassCalibratorTool(vm)
+        "gps_satellite_monitor" -> GpsSatelliteMonitorTool(vm)
 
         // Developer
         "json_formatter" -> JsonFormatterTool(vm)
@@ -238,6 +261,11 @@ private fun ToolRouter(vm: AeroViewModel, toolId: String, initialTab: String?) {
         "timestamp_converter" -> TimestampConverterTool(vm)
         "base64_encoder" -> Base64EncoderTool(vm)
         "haptic_tester" -> VibrationMeterTool(vm)
+        "file_hash" -> FileHashTool(vm)
+        "qr_safety_checker" -> QrSafetyCheckerTool(vm)
+        "totp_generator" -> TotpGeneratorTool(vm)
+        "random_number_generator" -> RandomNumberGeneratorTool(vm)
+        "wifi_qr_generator" -> WifiQrGeneratorTool(vm)
 
         // System
         "device_info" -> DeviceInfoTool(vm)
@@ -247,6 +275,14 @@ private fun ToolRouter(vm: AeroViewModel, toolId: String, initialTab: String?) {
         "sensor_tester" -> SensorTesterTool(vm)
         "root_checker" -> RootCheckerTool(vm)
         "location_detector" -> LocationDetectorTool(vm)
+        "apk_analyzer" -> ApkAnalyzerTool(vm)
+        "app_manager" -> AppManagerTool(vm)
+        "file_inspector" -> FileInspectorTool(vm)
+        "refresh_rate_monitor" -> RefreshRateMonitorTool(vm)
+        "camera_tester" -> CameraTesterTool(vm)
+        "multi_touch_tester" -> MultiTouchTesterTool(vm)
+        "usb_otg_detector" -> UsbOtgDetectorTool(vm)
+        "secure_deletion_guide" -> SecureDeletionGuideTool(vm)
 
         else -> AeroEmptyState(
             icon = Icons.Outlined.Build,
