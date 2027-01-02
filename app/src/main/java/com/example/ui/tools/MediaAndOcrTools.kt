@@ -486,7 +486,7 @@ fun OcrTextExtractorTool(vm: AeroViewModel) {
                                 override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
                                     val bmp = BitmapFactory.decodeFile(temp.absolutePath)
                                     temp.delete()
-                                    context.mainExecutor.execute {
+                                    ContextCompat.getMainExecutor(context).execute {
                                         cameraActive = false
                                         if (bmp != null) runOcr(bmp)
                                     }
@@ -494,7 +494,7 @@ fun OcrTextExtractorTool(vm: AeroViewModel) {
 
                                 override fun onError(exception: ImageCaptureException) {
                                     temp.delete()
-                                    context.mainExecutor.execute {
+                                    ContextCompat.getMainExecutor(context).execute {
                                         vm.showToast("Capture failed", ToastTone.ERROR)
                                     }
                                 }

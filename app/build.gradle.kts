@@ -9,13 +9,6 @@ val releaseStorePassword = providers.environmentVariable("RELEASE_STORE_PASSWORD
 val releaseKeyAlias = providers.environmentVariable("RELEASE_KEY_ALIAS").orNull
 val releaseKeyPassword = providers.environmentVariable("RELEASE_KEY_PASSWORD").orNull
 
-// Enable ABI splits when building Release APKs (produces arm64-v8a, armeabi-v7a, and universal APKs)
-// while keeping Debug builds at the standard app-debug.apk path for emulator and IDE compatibility.
-val enableReleaseAbiSplits = gradle.startParameter.taskNames.any { task ->
-    val lower = task.lowercase()
-    lower.contains("assemblerelease") || lower.contains("packagerelease") || lower.contains("installrelease")
-} || providers.gradleProperty("enableAbiSplits").map { it.equals("true", ignoreCase = true) }.orElse(false).get()
-
 val validateReleaseSigning = tasks.register("validateReleaseSigning") {
     doLast {
         val missing = buildList {
@@ -77,30 +70,23 @@ android {
 
     buildTypes {
         debug {
-            // Keep arm64-v8a, armeabi-v7a, and x86_64 for local & emulator testing; drop obsolete 32-bit x86.
-            if (!enableReleaseAbiSplits) {
-                ndk {
-                    abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
-                }
+            // Keep arm64-v8a and x86_64 for local device & emulator testing.
+            ndk {
+                abiFilters += listOf("arm64-v8a", "x86_64")
             }
         }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            // Single arm64-v8a Release APK (app-release.apk).
+            ndk {
+                abiFilters += listOf("arm64-v8a")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
             signingConfig = signingConfigs.getByName("release")
-        }
-    }
-
-    splits {
-        abi {
-            isEnable = enableReleaseAbiSplits
-            reset()
-            include("arm64-v8a", "armeabi-v7a")
-            isUniversalApk = true
         }
     }
 
@@ -118,10 +104,6 @@ android {
         jniLibs {
             // Keep uncompressed page-aligned .so files for Android 15/16 16 KB page-size compliance.
             useLegacyPackaging = false
-            if (enableReleaseAbiSplits) {
-                // Ensure the Universal Release APK also excludes x86/x86_64 native libs.
-                excludes += listOf("**/x86/**", "**/x86_64/**")
-            }
         }
         resources {
             excludes += listOf(

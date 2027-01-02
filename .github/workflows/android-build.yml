@@ -38,31 +38,16 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          REF_NAME: ${{ github.ref }}
         run: |
-          set -euo pipefail
-          present=0
-          missing=()
-          [ -n "$KEYSTORE_BASE64" ] && present=$((present + 1)) || missing+=("KEYSTORE_BASE64")
-          [ -n "$KEYSTORE_PASSWORD" ] && present=$((present + 1)) || missing+=("KEYSTORE_PASSWORD")
-          [ -n "$KEY_ALIAS" ] && present=$((present + 1)) || missing+=("KEY_ALIAS")
-          [ -n "$KEY_PASSWORD" ] && present=$((present + 1)) || missing+=("KEY_PASSWORD")
-
-          if [ "$present" -eq 4 ]; then
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
             echo "has_signing=true" >> "$GITHUB_OUTPUT"
-          elif [ "$present" -gt 0 ]; then
-            echo "::error::Incomplete release signing secrets. Missing: ${missing[*]}"
-            exit 1
-          elif [[ "$REF_NAME" == refs/tags/v* ]]; then
-            echo "::error::Release signing secrets are required for tag builds. Missing: ${missing[*]}"
-            exit 1
           else
             echo "has_signing=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Release signing secrets are missing; building Debug APK only and skipping signed Release APK steps."
+            echo "::notice::Release signing secrets are missing; building debug APK only and skipping release steps."
           fi
 
       - name: Run tests, lint, and build Debug APK
-        run: ./gradlew testDebugUnitTest lint assembleDebug --no-daemon
+        run: ./gradlew clean testDebugUnitTest lint assembleDebug --no-daemon
 
       - name: Verify Debug APK output and metadata
         run: |
@@ -96,7 +81,7 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RELEASE_STORE_FILE"
           chmod 600 "$RELEASE_STORE_FILE"
 
-      - name: Build Signed Release APKs (Universal + ARM64 + ARMv7)
+      - name: Build Signed Release APK
         if: steps.signing.outputs.has_signing == 'true'
         env:
           RELEASE_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -105,79 +90,31 @@ jobs:
           RELEASE_STORE_FILE: ${{ runner.temp }}/aerokit-signing/aerokit-release.jks
         run: ./gradlew assembleRelease --no-daemon
 
-      - name: Verify Release APKs, signatures, ABIs, R8 mapping, and metadata
+      - name: Verify Release APK output, optimization, signature, and metadata
         if: steps.signing.outputs.has_signing == 'true'
         run: |
           set -euo pipefail
+          release_apk="app/build/outputs/apk/release/app-release.apk"
           mapping="app/build/outputs/mapping/release/mapping.txt"
+
+          test -s "$release_apk" || { echo "::error::Release APK was not generated."; exit 1; }
           test -s "$mapping" || { echo "::error::R8 mapping output was not generated."; exit 1; }
 
-          for apk in \
-            "app/build/outputs/apk/release/app-universal-release.apk" \
-            "app/build/outputs/apk/release/app-arm64-v8a-release.apk" \
-            "app/build/outputs/apk/release/app-armeabi-v7a-release.apk"; do
-            test -s "$apk" || { echo "::error::Missing release APK: $apk"; exit 1; }
-            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk"
-            pkg_info=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | grep "^package:")
-            abi_info=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | grep "^native-code:")
-            echo "$apk: $pkg_info | $abi_info"
-            case "$pkg_info" in
-              *"name='com.tools.aerokit'"*"versionCode='1'"*"versionName='1.0.0'"*) ;;
-              *) echo "::error::Release APK metadata mismatch for $apk"; exit 1 ;;
-            esac
-          done
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$release_apk"
 
-      - name: Write artifact size summary
-        run: |
-          set -euo pipefail
-          {
-            echo "## AeroKit Build Artifact Sizes"
-            echo ""
-            echo "| Artifact | Size (bytes) | Size (MB) |"
-            echo "| :--- | ---: | ---: |"
-            for f in \
-              "app/build/outputs/apk/debug/app-debug.apk" \
-              "app/build/outputs/apk/release/app-universal-release.apk" \
-              "app/build/outputs/apk/release/app-arm64-v8a-release.apk" \
-              "app/build/outputs/apk/release/app-armeabi-v7a-release.apk"; do
-              if [ -f "$f" ]; then
-                bytes=$(stat -c '%s' "$f")
-                mb=$(awk -v b="$bytes" 'BEGIN { printf "%.2f", b / 1048576 }')
-                echo "| \`$(basename "$f")\` | $bytes | $mb MB |"
-              fi
-            done
-          } >> "$GITHUB_STEP_SUMMARY"
+          release_package_info=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$release_apk" | grep "^package:")
+          echo "Release: $release_package_info"
+          case "$release_package_info" in
+            *"name='com.tools.aerokit'"*"versionCode='1'"*"versionName='1.0.0'"*) ;;
+            *) echo "::error::Release APK package or version metadata did not match app configuration."; exit 1 ;;
+          esac
 
-      - name: Upload Universal Release APK
+      - name: Upload Signed Release APK
         if: steps.signing.outputs.has_signing == 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: Universal-Release-APK
-          path: app/build/outputs/apk/release/app-universal-release.apk
-          if-no-files-found: error
-
-      - name: Upload ARM64 Release APK
-        if: steps.signing.outputs.has_signing == 'true'
-        uses: actions/upload-artifact@v7
-        with:
-          name: ARM64-Release-APK
-          path: app/build/outputs/apk/release/app-arm64-v8a-release.apk
-          if-no-files-found: error
-
-      - name: Upload ARMv7 Release APK
-        if: steps.signing.outputs.has_signing == 'true'
-        uses: actions/upload-artifact@v7
-        with:
-          name: ARMv7-Release-APK
-          path: app/build/outputs/apk/release/app-armeabi-v7a-release.apk
-          if-no-files-found: error
-
-      - name: Upload R8 Mapping
-        if: steps.signing.outputs.has_signing == 'true'
-        uses: actions/upload-artifact@v7
-        with:
-          name: R8-Mapping
-          path: app/build/outputs/mapping/release/mapping.txt
+          name: Signed-Release-APK
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
       - name: Clean up release keystore

@@ -297,7 +297,7 @@ fun DocumentScannerTool(vm: AeroViewModel) {
                                 override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
                                     val bmp = decodeCappedBitmapFromFile(temp, maxEdge = 1800)
                                     temp.delete()
-                                    context.mainExecutor.execute {
+                                    ContextCompat.getMainExecutor(context).execute {
                                         capturing = false
                                         if (bmp != null) {
                                             addBitmapAsPage(bmp)
@@ -310,7 +310,7 @@ fun DocumentScannerTool(vm: AeroViewModel) {
 
                                 override fun onError(exception: ImageCaptureException) {
                                     temp.delete()
-                                    context.mainExecutor.execute {
+                                    ContextCompat.getMainExecutor(context).execute {
                                         capturing = false
                                         vm.showToast("Capture failed: ${exception.message}", ToastTone.ERROR)
                                     }
